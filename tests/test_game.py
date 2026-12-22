@@ -220,6 +220,23 @@ def test_match_codes_are_long_enough_not_to_be_guessed():
     assert re.fullmatch("[A-HJKMNP-Z]{6}", a["room"]) and len(a["token"]) == 16 and a["token"] != b["token"] and (a["seat"], b["seat"]) == (0, 1)
 
 
+def test_batters_hold_the_bat_the_right_way_round():
+    """Right-handers have the left hand on top; the game mirrors the figure for left-handers."""
+    code = f"""globalThis.matchMedia = () => ({{ matches: false }}); const G = await import({json.dumps((WEB / 'ground.js').as_uri())}), p = G.POSES.bat, h = G.grip(p);
+    console.log(JSON.stringify([h.both, h.hands[0].distanceTo(p.toe), h.hands[1].distanceTo(p.toe), p.hands[0].x < p.hands[1].x]));"""
+    r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    both, right, left, right_is_minus_x = json.loads(r.stdout)
+    assert both and left > right and right_is_minus_x
+
+
+def test_every_player_in_a_game_line_up_has_a_known_hand_and_arm():
+    for team in json.loads((WEB / "data.json").read_text(encoding="utf-8"))["teams"].values():
+        sheet, players = team["sheets"][""]["BAT_FIRST"], team["players"]
+        assert all(players[p]["hand"] in ("L", "R") for p in sheet["order"])
+        assert all(players[p]["style"] for p in sheet["sequence"])
+
+
 def test_game_does_not_reuse_the_analyst_pages_ids():
     """Both pages share style.css, where a rule such as #teams on phones would hide the other page's element."""
     ids = set(re.findall(r'id="([\w-]+)"', (WEB / "game.html").read_text(encoding="utf-8")))

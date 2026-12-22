@@ -107,8 +107,8 @@ function drawBoard() {
   let n = 0, from = s.log.length; const full = Math.max(0, Math.ceil(s.balls / 6) - 1) * 6;
   for (let i = s.log.length - 1, legal = s.balls; i >= 0; i--) { if (!s.log[i].x) legal--; if (legal < full) break; from = i; n++; }
   $('balls').innerHTML = s.log.slice(from).map(b => `<li class="${b.w ? 'out' : b.r >= 4 ? 'big' : ''}">${mark(b)}</li>`).join('');
-  const name = k => { const p = batter(k), c = s.cards[k]; return p ? `${p.name.split(' ').at(-1)} ${c?.runs ?? 0} (${c?.balls ?? 0})` : ''; };
-  $('pair').innerHTML = [`${name(s.striker)}*`, name(s.partner), s.bowlers.length ? `v ${bowlerNow().name.split(' ').at(-1)}` : ''].map(x => `<span>${esc(x)}</span>`).join(' ');
+  const name = k => { const p = batter(k), c = s.cards[k]; return p ? [`${p.name.split(' ').at(-1)} ${c?.runs ?? 0} (${c?.balls ?? 0})${k === s.striker ? '*' : ''}`, p.hand === 'L' ? '<abbr title="Left-hand bat">LHB</abbr>' : '<abbr title="Right-hand bat">RHB</abbr>'] : ['', '']; };
+  $('pair').innerHTML = [name(s.striker), name(s.partner), s.bowlers.length ? [`v ${bowlerNow().name.split(' ').at(-1)}`, /left/i.test(bowlerNow().style) ? 'left-arm' : 'right-arm'] : ['', '']].map(([a, b]) => `<span>${esc(a)} <small>${b}</small></span>`).join(' ');
 }
 function drawResult() {
   const w = S.result.winner; $('winner').textContent = w === null ? S.result.text : `${w === me.seat ? 'You win' : `${S.names[w]} wins`} ${S.result.text}`;
@@ -240,7 +240,7 @@ function place() {
   G.stumps.forEach(s => { s.rotation.x = 0; });
   pair.forEach((f, i) => { const s = batter(i ? inn().partner : inn().striker)?.hand === 'L' ? -1 : 1; f.side = s; f.g.scale.x = 1.12 * s; dress(f, shape('bat')); });
   pair[0].g.position.set(.3 * pair[0].side, 0, -8.75); pair[0].g.rotation.y = -.9 * pair[0].side;
-  pair[1].g.position.set(1.9, 0, 9.4); pair[1].g.rotation.y = Math.PI - .5;
+  pair[1].g.position.set(1.9 * men[9].arm, 0, 9.4); pair[1].g.rotation.y = Math.PI - .5 * men[9].arm;   // clear of the bowler's run-up
 }
 const swingLegs = t => { const c = (t * 4.4) % 2; return c > 1 ? 2 - c : c; };
 function bowler(t) {
@@ -272,7 +272,7 @@ function rally(tl) {                                         // fielders and run
   for (const c of act.calls) { const s = Math.max(c, free); if (tl < s) break; trip++; k = Math.min(1, (Math.min(tl, out.end) - s) / C.RUN); free = s + C.RUN; }
   if (trip < 0) return;
   pair.forEach((f, i) => {
-    const from = (i + trip) % 2 ? 9.2 : -8.75, x = i ? 1.7 : -1.7; f.g.position.set(x, 0, from + (-from * 2) * k);
+    const from = (i + trip) % 2 ? 9.2 : -8.75, x = (i ? 1.7 : -1.7) * men[9].arm; f.g.position.set(x, 0, from + (-from * 2) * k);
     if (k < 1) { f.g.rotation.y = from < 0 ? 0 : Math.PI; dress(f, still('batRun', swingLegs(tl))); } else dress(f, shape('bat'));
   });
 }

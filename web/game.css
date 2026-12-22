@@ -49,3 +49,5 @@
   #need, #pair { font-size: .82rem; } .panel { left: .7rem; right: .7rem; bottom: max(.7rem, env(safe-area-inset-bottom)); justify-content: space-between; } #bowling .ctl { flex: 1; width: auto; } #batting .ctl { width: 8rem; } #pitch { width: 5rem; }
 }
 @media (max-height: 460px) { #pitch { height: 10rem; } .game .opts button { min-height: 34px; } #meter { height: .6rem; } }
+#pair abbr { text-decoration: none; }
+@media (max-width: 720px) { #board { grid-template-columns: auto minmax(0, 1fr); row-gap: .15rem; } .total, #pair { grid-column: 1 / -1; } .total b { min-width: 0; } #balls { order: 1; } #pair { text-align: left; } #pair span { margin-right: .5rem; } }

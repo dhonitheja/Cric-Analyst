@@ -48,7 +48,7 @@ export const POSES = {
     elbows: [v(-.33, .97, .3), v(.33, .97, .3)], hands: [v(-.09, .8, .52), v(.09, .8, .52)] },
   bat: { hip: v(0, .93, 0), chest: v(0, 1.4, 0), head: v(0, 1.74, .03),
     knees: [v(-.13, .5, .04), v(.15, .5, .07)], feet: [v(-.15, .06, 0), v(.2, .06, .05)],
-    elbows: [v(-.33, 1.12, .12), v(.33, 1.12, .12)], hands: [v(-.03, .95, .33), v(.04, .9, .34)], toe: v(.03, .05, .5) },
+    elbows: [v(-.33, 1.12, .12), v(.33, 1.12, .12)], hands: [v(-.02, .88, .34), v(.03, .98, .32)], toe: v(.03, .05, .5) },
   bowl: { hip: v(0, .92, 0), chest: v(.03, 1.38, .06), head: v(.06, 1.71, .12),
     knees: [v(-.16, .52, -.2), v(.14, .55, .3)], feet: [v(-.2, .12, -.58), v(.16, .06, .46)],
     elbows: [v(-.27, 1.74, .02), v(.42, 1.3, .3)], hands: [v(-.24, 2.03, .06), v(.4, 1.5, .5)] },
@@ -112,9 +112,16 @@ function limb(a, b, r1, r2) {
   return [g, ball(a, r1), ball(b, r2)];
 }
 const TORSO = [[0, -.06], [.125, -.05], [.15, .03], [.148, .14], [.17, .3], [.192, .42], [.182, .49], [.13, .545], [.065, .575], [0, .58]];
+/** How a batter holds the bat. Poses are right-handed: the left hand is at the top of the handle and the right below it.
+    Mirroring the figure makes a left-hander, right hand on top. While running, the bat is in the right hand alone. */
+export function grip(p) {
+  const both = p.hands[0].distanceTo(p.hands[1]) < .25, top = p.hands[both ? 1 : 0], dir = top.clone().sub(p.toe).normalize();
+  return { both, dir, end: top.clone().addScaledVector(dir, .06), hands: both ? [top.clone().addScaledVector(dir, -.1), top] : p.hands };
+}
 const shapes = {};
 export function shape(key, pose = key, p = POSES[key]) {
   if (shapes[key]) return shapes[key];
+  const bat = pose === 'bat' && grip(p); if (bat) p = { ...p, hands: bat.hands };
   const g = { shirt: [], trousers: [], skin: [], white: [], wood: [], trim: [], hair: [] };
   const spine = p.chest.clone().sub(p.hip), lean = new T.Quaternion().setFromUnitVectors(UP, spine.clone().normalize());
   const k = spine.length() / .46, put = geo => geo.applyQuaternion(lean).translate(p.hip.x, p.hip.y, p.hip.z);
@@ -152,8 +159,8 @@ export function shape(key, pose = key, p = POSES[key]) {
     g.trim.push(new T.SphereGeometry(.14, 24, 14, 0, Math.PI * 2, 0, Math.PI * .56).scale(.94, 1, 1.06).translate(top.x, top.y, top.z - .01));
     g.trim.push(ball(v(0, 0, 0), .085, 1.15, .13, .8).rotateX(.4).translate(top.x, top.y + .02, top.z + .135));
     [-.045, -.075, -.105].forEach(y => g.white.push(between(h.clone().add(v(-.09, y, .095)), h.clone().add(v(0, y, .15)), .006), between(h.clone().add(v(0, y, .15)), h.clone().add(v(.09, y, .095)), .006)));
-    const grip = p.hands[0].clone().add(v(.03, .1, 0)), dir = grip.clone().sub(p.toe).normalize(), toe = grip.clone().addScaledVector(dir, -1);
-    g.hair.push(between(grip, grip.clone().lerp(toe, .43), .019));
+    const { dir, end } = bat, toe = end.clone().addScaledVector(dir, -1);
+    g.hair.push(between(end, end.clone().lerp(toe, .43), .019));
     const blade = new T.BoxGeometry(.112, .6, .03).applyQuaternion(new T.Quaternion().setFromUnitVectors(UP, dir));
     const c = toe.clone().addScaledVector(dir, .3), spineAt = f => toe.clone().addScaledVector(dir, f).add(v(0, 0, -.018));
     g.wood.push(blade.translate(c.x, c.y, c.z), between(spineAt(.08), spineAt(.5), .026));
