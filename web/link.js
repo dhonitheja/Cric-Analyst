@@ -1,7 +1,7 @@
-/* Joins two browsers directly, with no server of ours. The free PeerJS service introduces them; after that, moves go straight
-   from one browser to the other (or through PeerJS's relay when a network blocks that).
+/* Joins two browsers with no server of ours. Every move travels, encrypted, through two free public message relays (MQTT), so it
+   works on any network that can open web pages, and one relay can be down.
    The player who started the match keeps the list of messages and sends it out, so both screens see the same order. */
-const PREFIX = 'cric-analyst-', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', PING = 2000, QUIET = 7000, MAX = 4000;   // no I, L or O: easy to misread
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', PING = 2000, QUIET = 7000, MAX = 4000;   // no I, L or O: easy to misread
 const random = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => LETTERS[x % LETTERS.length]).join('');
 export const newMatch = () => ({ room: random(6), token: random(16), seat: 0, seed: crypto.getRandomValues(new Uint32Array(1))[0] >>> 1, guest: '', log: [] });
 export const joinMatch = room => ({ room, token: random(16), seat: 1 });
@@ -41,57 +41,100 @@ export class Guest {
   repeat() { this.fresh = this.synced = true; this.unsent.forEach(m => this.conn?.send({ m })); }
 }
 
-/** on: {start(seed, old), say(message), who([seats taken, starter here, joiner here]), ready(), fail(reason)}. Returns {send}. */
-export function connect(match, on, save) {
-  const hosting = match.seat === 0, since = Date.now(); let peer, opened = false, stopped = false, met = false, heard = 0, trying = null, up = false;
-  const fail = text => { if (!stopped) { stopped = true; clearInterval(beat); peer?.destroy(); on.fail(text); } };
-  const side = hosting ? new Host(match, { say: on.say, save, who: here => on.who([2, true, here]) }) : new Guest({ start: on.start, say: on.say });
-  const wire = conn => ({ conn, send: x => { if (conn.open) conn.send(x); }, close: () => conn.close() });
-
+/* ---------- the free relays: a minimal MQTT 3.1.1 client over a secure websocket ---------- */
+const RELAYS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+const utf = new TextEncoder(), text = s => { const b = utf.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+export function frame(type, body) {
+  const size = []; let n = body.length;
+  do { size.push((n % 128) | (n > 127 ? 128 : 0)); n = Math.floor(n / 128); } while (n);
+  const out = new Uint8Array(1 + size.length + body.length); out[0] = type; out.set(size, 1); out.set(body, 1 + size.length); return out;
+}
+/** Splits received bytes into whole packets; a websocket message can hold several, or part of one. */
+export function frames(bytes) {
+  const list = []; let at = 0;
+  while (at + 1 < bytes.length) {
+    let n = 0, i = at + 1, k = 0;
+    for (;; i++, k++) { if (i >= bytes.length) return { list, rest: bytes.slice(at) }; n += (bytes[i] & 127) * 128 ** k; if (bytes[i] < 128 || k === 3) break; }
+    if (i + 1 + n > bytes.length) break;
+    list.push({ type: bytes[at] >> 4, body: bytes.slice(i + 1, i + 1 + n) }); at = i + 1 + n;
+  }
+  return { list, rest: bytes.slice(at) };
+}
+/** One relay. Reconnects by itself, also after a phone has slept. */
+export function mqtt(url, topic, { up, hear }) {
+  let ws, live = false, closed = false, last = 0, rest = new Uint8Array(0);
+  const put = (type, body) => { if (ws.readyState === 1) ws.send(frame(type, body)); };
   function open() {
-    up = false;
-    peer = hosting ? new window.Peer(PREFIX + match.room) : new window.Peer();
-    peer.on('open', () => { up = opened = true; on.ready?.(); if (!hosting) dial(); });
-    if (hosting) peer.on('connection', c => {
-      const w = wire(c); let last = Date.now();
-      const watch = setInterval(() => { if (Date.now() - last > QUIET) { clearInterval(watch); side.lost(w); c.close(); } else w.send({ ping: 1 }); }, PING);
-      c.on('data', d => { last = Date.now(); if (!d?.ping) side.hear(w, d); });
-      c.on('close', () => { clearInterval(watch); side.lost(w); });
-    });
-    peer.on('disconnected', () => { if (!stopped && !peer.destroyed) setTimeout(() => !stopped && !peer.destroyed && peer.reconnect(), 1500); });
-    peer.on('error', e => {
-      if (stopped) return;
-      if (e.type === 'peer-unavailable') { if (match.joined) drop(); else fail('No match has that code. The player who started it must keep the page open.'); return; }
-      if (e.type === 'browser-incompatible') return fail('This browser cannot connect to another player. Try Chrome, Edge, Firefox or Safari.');
-      if (!opened && e.type !== 'unavailable-id' && Date.now() - since > 12000) return fail('Could not reach the free service that introduces the players. Check the internet connection and try again.');
-      if (!up) { peer.destroy(); setTimeout(() => !stopped && open(), 2000); }    // a refreshed starter waits for the old page to be forgotten
+    if (closed) return;
+    live = false; last = Date.now(); rest = new Uint8Array(0); const mine = ws = new WebSocket(url, 'mqtt'); ws.binaryType = 'arraybuffer';
+    ws.onopen = () => put(0x10, [...text('MQTT'), 4, 2, 0, 60, ...text('ca' + random(18))]);
+    ws.onmessage = e => {
+      if (mine !== ws) return;
+      last = Date.now(); const got = new Uint8Array(e.data), all = new Uint8Array(rest.length + got.length); all.set(rest); all.set(got, rest.length);
+      const f = frames(all); rest = f.rest;
+      for (const { type, body } of f.list) {
+        if (type === 2 && body[1] === 0) put(0x82, [0, 1, ...text(topic), 0]);
+        if (type === 9 && body[2] < 128) { live = true; up(); }
+        if (type === 3) hear(body.slice(2 + body[0] * 256 + body[1]));
+      }
+    };
+    ws.onclose = () => { if (mine === ws) { live = false; setTimeout(() => mine === ws && open(), 1500); } };
+  }
+  const beat = setInterval(() => { if (Date.now() - last > 13000) { const old = ws; open(); old.close(); } else if (live) put(0xc0, []); }, 5000);
+  open();
+  return { send: (to, bytes) => { if (live) put(0x30, [...text(to), ...bytes]); }, close: () => { closed = true; clearInterval(beat); ws.close(); } };
+}
+
+/** The match code becomes a topic that does not reveal it, and a key, so the relays carry only scrambled data. */
+async function secrets(room) {
+  const raw = await crypto.subtle.importKey('raw', utf.encode(room), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf.encode('cric-analyst'), iterations: 200000 }, raw, 384));
+  return { topic: 'cric-analyst/' + Array.from(bits.slice(32), x => x.toString(16).padStart(2, '0')).join(''), key: await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']) };
+}
+
+/** on: {start(seed, old), say(message), who([seats taken, starter here, joiner here]), ready(), fail(reason)}. Returns {send, close}.
+    Everything goes through every relay; numbering each message lets the other side drop copies and notice gaps. */
+export function connect(match, on, save, { relays = RELAYS, relay = mqtt, wait = 120000 } = {}) {
+  const hosting = match.seat === 0, since = Date.now(), calls = new Map(); let nets = [], safe = null, ready = false, stopped = false, mine = null, out = Promise.resolve(), into = Promise.resolve();
+  const close = () => { stopped = true; clearInterval(beat); nets.forEach(n => n.close()); };
+  const fail = reason => { if (!stopped) { close(); on.fail(reason); } };
+  const side = hosting ? new Host(match, { say: on.say, save, who: here => on.who([2, true, here]) }) : new Guest({ start: on.start, say: on.say });
+  function post(packet) {
+    out = out.then(async () => {
+      const iv = crypto.getRandomValues(new Uint8Array(12)), sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, safe.key, utf.encode(JSON.stringify(packet))));
+      const bytes = new Uint8Array(12 + sealed.length); bytes.set(iv); bytes.set(sealed, 12); nets.forEach(n => n.send(`${safe.topic}/${hosting ? 'joiner' : 'starter'}`, bytes));
     });
   }
-  function dial() {
-    if (stopped || !peer.open || trying) return;
-    const c = trying = peer.connect(PREFIX + match.room, { serialization: 'json', reliable: true }), w = wire(c), at = Date.now();
-    trying.at = at;
-    c.on('open', () => { met = true; heard = Date.now(); side.synced = false; side.conn = w; w.send({ hello: match.token }); });
-    c.on('data', d => {
-      if (c !== trying) return;
-      heard = Date.now();
-      if (d?.full) return fail('That match already has two players.');
-      if ('start' in d) { match.joined = true; save(); }
-      if (!d?.ping) side.hear(d);
-      if ('start' in d) on.who([2, true, true]);
-    });
-    c.on('close', () => { if (c === trying) drop(); });
-  }
-  function drop() { trying?.close(); trying = null; side.conn = null; if (match.joined) on.who([2, false, true]); }
+  const call = id => { const c = { id, sent: 0, got: 0, heard: Date.now(), send: d => post({ id, n: ++c.sent, d }), close() {} }; return c; };
+  const hear = bytes => { into = into.then(async () => {
+    let p; try { p = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, safe.key, bytes.slice(12)))); } catch { return; }   // not from this match
+    if (stopped) return;
+    if (hosting && !calls.has(p.id) && p.n === 1) calls.set(p.id, call(p.id));
+    const c = hosting ? calls.get(p.id) : mine?.id === p.id ? mine : null;
+    if (!c || p.n !== c.got + 1) return;                                       // a copy from the other relay, or something before it is missing
+    c.got++; c.heard = Date.now();
+    if (p.d?.ping) return;
+    if (hosting) { side.hear(c, p.d); return; }
+    if (p.d?.full) return fail('That match already has two players.');
+    if ('start' in p.d) { match.joined = true; save(); side.conn = c; }
+    side.hear(p.d);
+    if ('start' in p.d) on.who([2, true, true]);
+  }); };
+  function dial() { mine = call(random(12)); side.synced = false; side.conn = null; mine.send({ hello: match.token }); }
   const beat = setInterval(() => {
-    if (hosting) return;
-    if (side.conn) { if (Date.now() - heard > QUIET) drop(); else side.conn.send({ ping: 1 }); }
-    else if (trying && Date.now() - trying.at > 12000) drop();
-    if (!trying && peer.open && !peer.destroyed) dial();
-    if (!met && Date.now() - since > (match.joined ? 60000 : 30000)) fail('Could not connect to your friend. One of the two networks may block it. Try another Wi-Fi or mobile data.');
+    if (!ready) { if (Date.now() - since > 25000) fail('Could not reach the free relay services. Check the internet connection and try again.'); return; }
+    if (hosting) { for (const [id, c] of calls) if (Date.now() - c.heard > QUIET) { calls.delete(id); side.lost(c); } else c.send({ ping: 1 }); return; }
+    if (Date.now() - mine.heard <= (side.conn ? QUIET : 3500)) { if (side.conn) mine.send({ ping: 1 }); return; }
+    if (side.conn) on.who([2, false, true]);
+    if (!match.joined && Date.now() - since > wait) return fail('No answer from that match. Check the code, and ask your friend to keep the match page open on their screen.');
+    dial();
   }, PING);
 
   if (hosting) { on.start(match.seed, match.log.length); match.log.forEach(on.say); on.who([match.guest ? 2 : 1, true, false]); }
-  open();
-  return { send: m => (hosting ? side.add(m, 0) : side.send(m)) };
+  secrets(match.room).then(s => {
+    if (stopped) return;
+    safe = s; const up = () => { if (!ready) { ready = true; on.ready?.(); if (!hosting) dial(); } };
+    nets = relays.map(url => relay(url, `${s.topic}/${hosting ? 'starter' : 'joiner'}`, { up, hear }));
+  }).catch(() => fail('This browser cannot open a secure connection. Try Chrome, Edge, Firefox or Safari.'));
+  return { send: m => (hosting ? side.add(m, 0) : side.send(m)), close };
 }

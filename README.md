@@ -64,7 +64,7 @@ Add another team: `python scripts/make_squad_template.py "Royal Challengers Beng
 
 Two friends play a live match in the browser, on laptops or phones, wherever they are: one bowls, one bats, then they swap. Two overs and three wickets each. Open `game.html` on the website, press "Start a match" and send your friend the link.
 
-- **No server of ours** (`web/link.js`): the page is plain files, so GitHub Pages can host it. [PeerJS](https://peerjs.com), a free public service, introduces the two browsers, then moves go directly between them, or through PeerJS's relay when a network blocks that. Direct connections let each browser see the other's internet address. If PeerJS is down, no new match can start.
+- **No server of ours** (`web/link.js`): the page is plain files, so GitHub Pages can host it. Moves travel, encrypted with a key made from the match code, through two free public message relays, [HiveMQ](https://www.mqtt-dashboard.com) and [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker). Either one is enough. They come with no guarantee; if both are down, no match can be played.
 - The player who starts the match must keep the page open. Either player can refresh and carry on.
 - **Physics** (`web/sim.js`): gravity, air drag, bounce, swing and spin, simplified. The ball travels to the bat at 55% of real speed, because nobody can react to full speed through a screen. After the hit it moves at real speed.
 - **Skill first:** timing, aim and shot choice decide most of it. The ratings above change the batter's timing window by at most 20% and the bowler's accuracy by at most 32%. Player bodies are generic, not likenesses.
