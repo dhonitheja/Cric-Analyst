@@ -104,14 +104,17 @@ def main() -> None:
         cricinfo = {r["identifier"]: {r[k] for k in ("key_cricinfo", "key_cricinfo_2", "key_cricinfo_3") if r[k]}
                     for r in csv.DictReader(f)}
 
+    by_number = {x: pid for pid, xs in cricinfo.items() for x in xs}
+
     def match(name, page):
         if not (page and (box := infobox(page[1]))):
             return None
         known = cricinfo.get(ids.get(name), set())
-        found = set(re.findall(r"cricinfo[^\s|}]*?(\d{4,})", page[1]))
+        found = set(re.findall(r"cricinfo[^\s|}]*?(\d{5,})", page[1]))
         if known and found and not known & found:
             return None                                    # a namesake
-        return {**box, "page": page[0], "checked": bool(known & found)}
+        pid = ids.get(name) or next((by_number[x] for x in sorted(found) if x in by_number), None)
+        return {**box, "page": page[0], "checked": bool(known & found), **({"id": pid} if pid else {})}
 
     out, todo, searched = {}, list(squad), []
     for title in (lambda n: TITLES.get(n, squad[n]), lambda n: f"{squad[n]} (cricketer)"):
@@ -126,7 +129,7 @@ def main() -> None:
         if m := next((m for h in hits if (m := match(n, h))), None):
             out[n] = m; searched.append((n, m["page"]))
     for n, m in MANUAL.items():
-        out[n] = {**out.get(n, {}), **m}
+        out[n] = {**out.get(n, {}), **m, **({"id": ids[n]} if n in ids else {})}
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         json.dump(dict(sorted(out.items())), f, indent=1, ensure_ascii=False)
     print(f"{len(out)} of {len(squad)} players, {sum(m.get('checked', False) for m in out.values())} checked by Cricinfo number")

@@ -36,8 +36,11 @@ def load_rules(path: str = "configs/tournaments/ipl.json") -> Rules:
                  impact_player=t["impact_player"])
 
 
-def rate_squad(con, squad: pd.DataFrame, as_of: str, cfg: RatingConfig = RatingConfig()):
+def rate_squad(con, squad: pd.DataFrame, as_of: str, cfg: RatingConfig = RatingConfig(), batting: pd.DataFrame | None = None):
+    """batting: optional replacement batting ratings by player name, from world.batting."""
     r = player_ratings(con, squad["player"].tolist(), as_of, cfg)
+    if batting is not None:
+        r[batting.columns] = batting.loc[r.player].to_numpy()
     merged = squad.merge(r, on="player", how="left")
     return merged, slot_exposure(con, as_of, cfg)
 

@@ -2,7 +2,8 @@
 
 These are ordinary coaching fields written by hand, not learned: Cricsheet has no shot directions or
 fielder positions, so nothing here says where a particular batter hits the ball. Three things choose
-the field: how the ball moves to this batter, the phase, and how the two ratings compare.
+the field: how the ball moves to this batter, the phase, and how the two ratings compare. On the website
+the match situation can change the mode, and a chosen bowling plan replaces the movement (web/fields.js).
 
 Metres from the middle of the pitch, for a right-hander batting at z = -8.75 and facing +z.
 Their off side is x < 0. For a left-hander, flip x.
@@ -55,9 +56,65 @@ def _plans() -> dict[str, dict[str, tuple[str, str, str]]]:
     }
 
 
-# PLANS[movement][phase][mode] -> nine names from SPOTS
+def _bowling_plans() -> dict[str, dict[str, tuple[str, str, str]]]:
+    """Fields for a chosen way of bowling. The first four are for pace; "wide spin" is for any spinner."""
+    return {
+        "yorkers": {                                                   # hit straight, or squeezed behind the wicket
+            "PP": ("slip, backward point, cover, extra cover, mid-off, mid-on, midwicket, square leg, fine leg",
+                   "short third, backward point, cover, mid-off, mid-on, midwicket, square leg, fine leg, deep cover",
+                   "short third, backward point, cover, extra cover, midwicket, square leg, short fine leg, long-off, long-on"),
+            "MID": ("slip, backward point, cover, midwicket, square leg, short fine leg, long-off, long-on, deep midwicket",
+                    "short third, backward point, cover, midwicket, short fine leg, deep cover, long-off, long-on, deep midwicket",
+                    "short third, backward point, cover, short fine leg, deep cover, long-off, long-on, deep midwicket, deep square leg"),
+            "DEATH": ("short third, backward point, cover, extra cover, midwicket, short fine leg, long-off, long-on, deep midwicket",
+                      "short third, backward point, cover, midwicket, short fine leg, long-off, long-on, deep midwicket, deep square leg",
+                      "short third, backward point, extra cover, short fine leg, deep cover, long-off, long-on, deep midwicket, deep square leg")},
+        "short": {                                                     # pulled and hooked, or edged over the slips
+            "PP": ("slip, gully, short leg, backward point, cover, mid-off, mid-on, fine leg, deep square leg",
+                   "slip, backward point, cover, mid-off, mid-on, midwicket, square leg, fine leg, deep square leg",
+                   "short third, backward point, cover, mid-off, mid-on, midwicket, square leg, fine leg, deep square leg"),
+            "MID": ("slip, gully, backward point, cover, mid-off, midwicket, fine leg, deep square leg, deep midwicket",
+                    "slip, backward point, cover, mid-off, midwicket, deep third, fine leg, deep square leg, deep midwicket",
+                    "backward point, cover, mid-off, midwicket, deep third, deep point, fine leg, deep square leg, deep midwicket"),
+            "DEATH": ("slip, backward point, cover, mid-off, midwicket, deep third, fine leg, deep square leg, deep midwicket",
+                      "short third, backward point, cover, mid-off, deep cover, long-on, fine leg, deep square leg, deep midwicket",
+                      "backward point, cover, mid-off, mid-on, deep third, deep cover, fine leg, deep square leg, deep midwicket")},
+        "wide": {                                                      # the off side is packed
+            "PP": ("slip, gully, backward point, cover, extra cover, mid-off, mid-on, midwicket, deep point",
+                   "slip, backward point, cover, extra cover, mid-off, mid-on, midwicket, deep third, deep cover",
+                   "short third, backward point, cover, extra cover, mid-off, mid-on, midwicket, deep point, deep extra cover"),
+            "MID": ("slip, backward point, cover, extra cover, mid-off, midwicket, deep third, deep cover, long-on",
+                    "short third, backward point, cover, extra cover, midwicket, deep point, deep extra cover, long-off, long-on",
+                    "short third, backward point, extra cover, midwicket, deep point, deep extra cover, long-off, long-on, deep midwicket"),
+            "DEATH": ("short third, backward point, cover, extra cover, midwicket, deep point, deep extra cover, long-off, long-on",
+                      "short third, backward point, cover, short fine leg, deep point, deep extra cover, long-off, long-on, deep midwicket",
+                      "backward point, cover, midwicket, short fine leg, deep third, deep point, deep extra cover, long-off, long-on")},
+        "slower": {                                                    # mistimed high to the leg side and straight
+            "PP": ("slip, backward point, cover, extra cover, mid-off, mid-on, midwicket, square leg, deep midwicket",
+                   "short third, backward point, cover, mid-off, mid-on, midwicket, short fine leg, deep midwicket, deep square leg",
+                   "short third, backward point, cover, extra cover, mid-off, midwicket, short fine leg, long-on, deep midwicket"),
+            "MID": ("backward point, cover, extra cover, mid-off, midwicket, short fine leg, long-on, deep midwicket, deep square leg",
+                    "short third, backward point, cover, extra cover, short fine leg, long-off, long-on, deep midwicket, deep square leg",
+                    "short third, backward point, cover, short fine leg, deep cover, long-off, long-on, cow corner, deep square leg"),
+            "DEATH": ("short third, backward point, cover, extra cover, short fine leg, long-off, long-on, deep midwicket, deep square leg",
+                      "short third, backward point, extra cover, short fine leg, deep cover, long-off, long-on, cow corner, deep square leg",
+                      "backward point, cover, midwicket, short fine leg, deep cover, long-off, long-on, cow corner, deep square leg")},
+        "wide spin": {
+            "PP": ("slip, backward point, cover, extra cover, mid-off, mid-on, midwicket, square leg, deep cover",
+                   "short third, backward point, cover, extra cover, mid-off, mid-on, midwicket, deep cover, deep midwicket",
+                   "short third, backward point, cover, extra cover, mid-on, midwicket, short fine leg, deep point, long-off"),
+            "MID": ("slip, backward point, cover, extra cover, mid-off, midwicket, deep cover, long-on, deep midwicket",
+                    "short third, backward point, cover, extra cover, midwicket, deep point, deep extra cover, long-off, long-on",
+                    "short third, backward point, cover, midwicket, deep point, deep extra cover, long-off, long-on, deep midwicket"),
+            "DEATH": ("short third, backward point, cover, extra cover, midwicket, deep point, deep extra cover, long-off, long-on",
+                      "short third, backward point, cover, midwicket, deep point, deep extra cover, long-off, long-on, deep midwicket",
+                      "backward point, cover, extra cover, midwicket, deep third, deep point, deep extra cover, long-off, long-on")},
+    }
+
+
+# PLANS[movement or bowling plan][phase][mode] -> nine names from SPOTS
 PLANS = {m: {ph: dict(zip(MODES, (p.split(", ") for p in three))) for ph, three in phases.items()}
-         for m, phases in _plans().items()}
+         for m, phases in (_plans() | _bowling_plans()).items()}
 
 
 def movement(kind: str, hand: str) -> str:

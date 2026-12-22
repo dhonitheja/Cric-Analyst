@@ -117,6 +117,14 @@
           <div class="picks"><label>Batter <select id="batter"></select></label><label>Bowler <select id="bowler"></select></label></div>
           <p id="duel" class="duel" role="status"></p>
           <div class="seg" id="phase" role="group" aria-label="Part of the innings"></div>
+          <div class="picks extra"><label>Match situation <select id="match"><option value="">Not set</option><option value="first">Batting first</option><option value="chase">Chasing</option></select></label><label>Bowling plan <select id="plan"></select></label></div>
+          <div id="score" class="score" hidden>
+            <label>Overs <input id="s-over" type="number" inputmode="numeric" min="0" max="19"></label>
+            <label>Score <input id="s-runs" type="number" inputmode="numeric" min="0" max="350"></label>
+            <label>Wickets <input id="s-wickets" type="number" inputmode="numeric" min="0" max="9"></label>
+            <label id="s-target-box">Target <input id="s-target" type="number" inputmode="numeric" min="1" max="350"></label>
+            <label class="tick"><input id="s-fresh" type="checkbox"> The batter has just come in</label>
+          </div>
           <p id="why" class="why" role="status"></p>
           <dl id="places" class="places"></dl>
           <button id="faceoff-start" class="solid" type="button">See this field in 3D</button>
@@ -124,9 +132,9 @@
         </div>
         <svg id="map" class="map" viewBox="-73 -73 146 146" role="img" aria-labelledby="map-title"></svg>
       </div>
-      <p class="note measure">These are ordinary coaching fields, chosen by three things: how the ball moves to this batter, the part of the innings, and how the two players' ratings compare. Our data has no shot directions, so the field cannot show where a particular batter likes to hit.</p>
+      <p class="note measure">These are ordinary coaching fields, chosen by how the ball moves to this batter, the part of the innings and how the two players' ratings compare. Those ratings use T20 internationals and 19 leagues, not only the IPL. A match situation or bowling plan you enter then changes them by simple rules. Our data has no shot directions or bowling plans, so the field cannot show where a particular batter likes to hit.</p>
       <h3>Who has met whom</h3>
-      <p class="measure">Runs scored, with balls faced in brackets, and a cross for each time the bowler got them out. Solid cells have 20 balls or more. Faded cells have fewer, which is too few to read much into. Pick a cell to see its field.</p>
+      <p class="measure">Runs scored, with balls faced in brackets, and a cross for each time the bowler got them out. "IPL" is the IPL only. "All" adds T20 internationals and 18 other leagues, and is shown when it has more. Pairs who never met in the IPL show "All" alone. Solid cells have 20 balls or more in total. Faded cells have fewer, which is too few to read much into. Pick a cell to see its field.</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Batter against bowler records"><table id="matrix" class="matrix"></table></div>
       <p class="note measure">This is history, not a forecast. In our tests, past meetings barely predicted the next one, so they do not affect the team above.</p>
     </div>

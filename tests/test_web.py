@@ -103,3 +103,9 @@ def test_fields_shown_are_legal():
         assert len(outside) <= most
         assert all((x**2 + z**2) ** .5 < 66 for x, z in spots)                 # inside the rope
         assert sum(x > 0 and z < -8.75 for x, z in spots) <= 2                 # behind square on the leg side
+
+
+def test_all_t20_records_contain_the_ipl_ones():
+    ipl, every = DATA["h2h"], DATA["h2hAll"]
+    assert len(every) > len(ipl)
+    assert all(pair in every and all(a <= b for a, b in zip(r, every[pair])) for pair, r in ipl.items())

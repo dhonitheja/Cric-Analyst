@@ -52,6 +52,7 @@ python -m cricket_ai.pick configs/squads/ipl_2027/csk.json --brief --venue Chida
 python scripts/backtest.py                                    # reproduces the results below
 python scripts/backtest.py --pool observed                    # past appearances only; writes data/backtest_observed.csv
 python scripts/backtest.py --pool dated --rosters rosters.json # independently sourced match-day rosters
+python scripts/backtest.py --batting world                    # batting rated on all T20s, compared with the run above
 python scripts/backtest_order.py                              # next-batter backtest, IPL 2025-26
 python scripts/backtest_bowl.py                               # next-bowler backtest, IPL 2025-26
 python -m pytest -q                                           # rule, leakage, briefing and backtest tests
@@ -100,6 +101,17 @@ Agreement was highest for Royal Challengers Bengaluru and Gujarat Titans (9.6 ea
 
 **Assumptions.** Captains are not in the data, so no captain was locked. The actual team was not held to our keeper and six-bowler rules, and anyone who bowled that day was allowed to bowl. Overseas and keeper status come from Cricsheet records (`configs/player_facts.json`); two players with only IPL matches on record, A Mhatre and M Tiwari, are unknown and counted as not overseas.
 
+### Would worldwide batting data pick better teams?
+
+No, on this test. Batting was re-rated on all T20s (see Website for the data) and every match was picked again:
+
+| Players in common, of 12 | IPL batting data | All-T20 batting data | Difference (95% interval) |
+|---|---|---|---|
+| Everyone used that season (271 sheets) | 9.13 | 9.08 | -0.05 (-0.17 to +0.07) |
+| Only players already seen that season (128 sheets) | 10.00 | 9.98 | -0.02 (-0.16 to +0.11) |
+
+It was worse in 2025 and better in 2026, which looks like chance. The higher-scoring actual team won just as often as before (53.2%). The all-T20 ratings do predict a batter's next IPL season better, but that did not bring the picks closer to the teams captains chose. The rule set before the run was to switch only for a clear gain, so the picker still uses IPL data. This measures agreement with captains, not whether a team was right.
+
 ## If the innings does not go to plan
 
 The batting order is a starting plan; captains change it with the match situation. The first team sheet therefore also says who should bat next in three situations: 3 down after 5 overs, 3 down after 11, and 5 down after 17. For each choice of next batter it works out the expected runs in the rest of the innings, ball by ball, from scoring and dismissal rates by phase. It suggests a change only if that adds at least 1 run, and shows how often that player has moved up before.
@@ -146,6 +158,7 @@ Checked on 1,728 overs from the 7th on in IPL 2025 and 2026 chases, using only e
 
 ```bash
 python -m http.server 8000 -d web      # then open http://localhost:8000
+python -m cricket_ai.world             # other T20 data for fields and records, about 45 MB, one minute
 python scripts/export_web.py           # rebuild web/data.json after new data, squads or solver changes (about 2.5 minutes)
 ```
 
@@ -154,6 +167,9 @@ The chosen team stands on a 3D ground in batting order. You can switch team and 
 - It is a static page (HTML, CSS, JavaScript and a bundled copy of Three.js), so any static host can serve it. It loads nothing from other sites.
 - Every team sheet is solved in advance by the Python engine. The page itself never picks a player, and it covers one absence at a time.
 - The briefing on the page is always the template, so the site makes no paid API calls.
+- Fields are ordinary coaching fields, not learned: the data has no shot directions or fielder positions. The bowler type, phase and ratings choose the field. An entered match situation can make it more attacking or defensive, and a bowling plan (yorkers, short, wide, slower balls) swaps in its own field.
+- Fields and all-T20 records use 8,286 matches: the IPL, internationals between full members and 18 other leagues. Each league is adjusted for its gap to the IPL. **The team picker does not use this data** (see "Would worldwide batting data pick better teams?"). Rating players before each season and comparing with what they then did (`scripts/check_world.py`), the correlation for batting rose from 0.23 with IPL data alone to 0.28 on IPL 2025-26, and for bowling barely moved (0.19 to 0.20). The weights were chosen on 2023-24.
+- 24 of the 249 players could not be matched to a Cricsheet ID, so they have no T20 record on the page.
 - Figures are generic poses based on each player's job, not likenesses. Without WebGL the page still works, minus the 3D ground.
 
 ## Coach briefing
@@ -178,7 +194,7 @@ GitHub Actions runs everything except the leakage tests, which need the database
 - Ratings don't yet adjust for venue, dew, opposition or batter-vs-bowler matchups (the next-over helper uses matchups as a small nudge).
 - A newcomer with no IPL record has no usual batting position, so the solver can place them anywhere at no cost. Proven bowlers who have never batted are assumed to bat at 10.
 - The IPL 2027 squads (`configs/squads/ipl_2027/`) cover all ten teams and come from team announcements, Wikipedia, a fan-made site and press reports after the 16 December 2026 auction; each file names its sources. Overseas and wicketkeeper flags are hand-entered. Injuries and later replacements are not tracked.
-- 48 of the 249 players in the ten squads have never played in the IPL. The website lists them but never picks them; `pick.py` still can, as a tie-break with nothing behind it.
+- 48 of the 249 players in the ten squads have never played in the IPL. The website lists them, with their other T20 records where known, but never picks them; `pick.py` still can, as a tie-break with nothing behind it.
 - Delhi have only five bowlers with enough recent IPL balls to pass the usual bar, and the rules need six. For a squad that short, the bar is halved, so some Delhi bowling ratings rest on little data.
 - Scores are model estimates for comparing options, not match predictions.
 

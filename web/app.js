@@ -1,4 +1,5 @@
 // Page logic. Everything shown comes from data.json, written by scripts/export_web.py.
+import { fieldFor, phaseOf } from './fields.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const signed = n => (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n);
@@ -19,7 +20,7 @@ const CALLED = { 'SA Yadav': 'Suryakumar', 'Tilak Varma': 'Tilak', 'Noor Ahmad':
 const THIN = 60;   // recency-weighted balls; below this a rating is mostly assumption
 
 const data = await fetch('data.json').then(r => { if (!r.ok) throw new Error(`data.json: ${r.status}`); return r.json(); });
-const state = { team: 'mi', toss: 'BAT_FIRST', out: '', swapped: false, picked: null, foe: 'csk', side: 'mi', phase: 'PP', whole: true, aerial: false, over: 0 };
+const state = { team: 'mi', toss: 'BAT_FIRST', out: '', swapped: false, picked: null, foe: 'csk', side: 'mi', phase: 'PP', plan: '', match: '', score: { over: 0, runs: 0, wickets: 0, target: 180, fresh: false }, whole: true, aerial: false, over: 0 };
 let stage = null;
 
 const squad = () => data.teams[state.team].players;
@@ -94,6 +95,8 @@ function bars(title, vals, n) {
       return `<span>${name}</span><div class="axis"><i class="${x < 0 ? 'neg' : 'pos'}" style="width:${w}%"></i></div><b>${signed(x)}</b>`;
     }).join('')}</div>`;
 }
+const t20 = w => [w.faced ? `${w.runs.toLocaleString()} runs at a strike rate of ${(100 * w.runs / w.faced).toFixed(1)}` : '',
+  w.balls >= 30 ? `${w.wickets} wickets at ${(6 * w.conceded / w.balls).toFixed(2)} an over` : ''].filter(Boolean).join(' and ');
 function drawCard() {
   const card = $('card'), p = state.picked;
   card.hidden = !p; document.body.classList.toggle('reading', !!p);
@@ -108,6 +111,7 @@ function drawCard() {
     <h2>${full(p)}</h2><p class="role">${role(p)}</p>
     <p>${job ? job[0].toUpperCase() + job.slice(1) + '. ' : ''}${why}</p>
     ${line ? `<dl class="career">${line}</dl>` : '<p>No IPL matches with bat or ball yet.</p>'}
+    ${q.world && t20(q.world) ? `<p>In all T20s we have: ${t20(q.world)}, in ${q.world.matches} matches.</p>` : ''}
     ${bars('Batting', q.bat, q.batN)}${q.bowls ? bars('Bowling', q.bowl, q.bowlN) : ''}
     <p class="note">Runs per 100 balls better (+) or worse (\u2212) than the IPL average. Recent matches count more.</p>
     <button class="quiet rule" type="button">Rule out ${surname(p)}</button>`;
@@ -142,9 +146,9 @@ function startDuel() {
   stopInnings(); Object.assign(state, { picked: null, aerial: false, acting: true }); drawCard(); drawFly();
   $('ground').scrollIntoView(); document.body.classList.add('playing'); $('faceoff').hidden = false;
   const A = data.teams[bats].players, B = data.teams[foe].players;
-  $('faceoff-text').innerHTML = `<b>${esc(A[b].name)} against ${esc(B[w].name)}</b> ${PHASES.find(p => p[0] === state.phase)[1]}`;
+  $('faceoff-text').innerHTML = `<b>${esc(A[b].name)} against ${esc(B[w].name)}</b> ${[state.match ? `${state.score.runs}/${state.score.wickets} after ${state.score.over}${state.match === 'chase' ? `, chasing ${state.score.target}` : ''}` : PHASES.find(p => p[0] === state.phase)[1], state.plan && PLAN[state.plan].toLowerCase()].filter(Boolean).join(', ')}`;
   state.whole = true; $('whole').textContent = 'Close-up';
-  stage.duel(bats, surname(b, A), surname(w, B), { ...fieldFor(A[b], B[w]), leftBat: A[b].hand === 'L', leftArm: /left/i.test(B[w].style), spin: B[w].kind !== 'pace' }); $('again').focus({ preventScroll: true });
+  stage.duel(bats, surname(b, A), surname(w, B), { ...theField(A[b], B[w]), leftBat: A[b].hand === 'L', leftArm: /left/i.test(B[w].style), spin: B[w].kind !== 'pace' }); $('again').focus({ preventScroll: true });
 }
 function stopDuel() {
   if (!state.acting) return;
@@ -236,27 +240,41 @@ function drawBowling() {
   }).join('');
 }
 
-/* The field for one batter, one bowler and one part of the innings. */
-function fieldFor(q, r) {
-  const F = data.fields, i = PHASES.findIndex(p => p[0] === state.phase), move = F.moves[r.kind + q.hand];
-  const gap = q.bat[i] - r.bowl[i], [low, high] = F.cuts[state.phase], mode = gap <= low ? 'attack' : gap >= high ? 'defend' : 'standard';
-  const spots = F.plans[move][state.phase][mode].map(name => ({ name, x: F.spots[name][0] * (q.hand === 'L' ? -1 : 1), z: F.spots[name][1], out: Math.hypot(F.spots[name][0], Math.max(Math.abs(F.spots[name][1]) - 10.06, 0)) > 27.43 }));
-  return { move, mode, spots };
-}
+const PLAN = { '': 'Normal', yorkers: 'Yorkers', short: 'Short balls', wide: 'Wide outside off', slower: 'Slower balls' };
+const START = { PP: 0, MID: 6, DEATH: 15 };
+const theField = (q, r) => fieldFor(data.fields, q, r, { phase: state.phase, plan: state.plan, match: state.match && { ...state.score, chase: state.match === 'chase' } });
 function drawField(q, r) {
-  segment($('phase'), PHASES.map(([k, n]) => [k, n]), state.phase, k => { state.phase = k; drawField(q, r); });
-  const { move, mode, spots } = fieldFor(q, r), left = q.hand === 'L', list = s => s.map(p => p.name).join(', ');
-  const thin = [q.batN < THIN && q.name, r.bowlN < THIN && r.name].filter(Boolean);
+  const S = state.score, redraw = () => drawField(q, r);
+  segment($('phase'), PHASES.map(([k, n]) => [k, n]), state.phase, k => { state.phase = k; S.over = $('s-over').value = START[k]; redraw(); });
+  const plans = Object.keys(PLAN).filter(k => r.kind === 'pace' || k === '' || k === 'wide');
+  if (!plans.includes(state.plan)) state.plan = '';
+  $('plan').innerHTML = plans.map(k => `<option value="${k}">${PLAN[k]}</option>`).join(''); $('plan').value = state.plan;
+  $('plan').onchange = e => { state.plan = e.target.value; redraw(); };
+  $('match').onchange = e => {
+    if (!state.match) { S.over = START[state.phase]; S.runs = 8 * S.over; S.wickets = Math.round(S.over / 5); }   // an ordinary score to start from
+    state.match = e.target.value; show(); redraw();
+  };
+  const show = () => { ['over', 'runs', 'wickets', 'target'].forEach(k => { $('s-' + k).value = S[k]; }); $('s-fresh').checked = S.fresh; };
+  $('score').hidden = !state.match; $('s-target-box').hidden = state.match !== 'chase';
+  $('score').oninput = () => {                           // half-typed numbers keep the last good value
+    ['over', 'runs', 'wickets', 'target'].forEach(k => { const x = $('s-' + k); if (x.value !== '' && x.validity.valid) S[k] = +x.value; });
+    S.fresh = $('s-fresh').checked; state.phase = phaseOf(S.over); redraw();
+  };
+  $('score').onchange = show;
+  const { move, mode, rated, why, spots } = theField(q, r), left = q.hand === 'L', list = s => s.map(p => p.name).join(', ');
+  const thin = [(q.world ?? q).batN < THIN && q.name, (r.world ?? r).bowlN < THIN && r.name].filter(Boolean);
   $('why').innerHTML = `<b>${{ attack: 'Attacking field', standard: 'Balanced field', defend: 'Defensive field' }[mode]}</b> ${esc(r.style)} to a ${left ? 'left' : 'right'}-hander${move === 'pace' ? '' : `, so the ball mostly turns ${move === 'in' ? 'in to' : 'away from'} the bat`}. `
-    + { attack: 'The ratings favour the bowler more than most pairings, so this field looks for wickets.', standard: 'The ratings are close to a typical pairing.', defend: 'The ratings favour the batter more than most pairings, so this field saves boundaries.' }[mode]
-    + (thin.length ? ` There is little recent IPL data on ${thin.map(esc).join(' or ')}, so treat this as a starting point.` : '');
+    + { attack: 'The ratings favour the bowler more than most pairings.', standard: 'The ratings are close to a typical pairing.', defend: 'The ratings favour the batter more than most pairings.' }[rated]
+    + ` ${why.join(' ')} ` + { attack: 'This field looks for wickets.', standard: 'This field balances wickets and runs.', defend: 'This field saves boundaries.' }[mode]
+    + { '': '', yorkers: ' Yorkers get hit straight or squeezed behind the wicket, so fielders cover those areas.', short: ' Short balls get pulled, hooked or top-edged, so fielders go deep on the leg side.', wide: ' With the ball wide outside off, most fielders are on the off side.', slower: ' Slower balls get mistimed high, straight or to the leg side, so fielders wait there.' }[state.plan]
+    + (thin.length ? ` There is little recent T20 data on ${thin.map(esc).join(' or ')}, so treat this as a starting point.` : '');
   const out = spots.filter(p => p.out), ring = spots.filter(p => !p.out);
   $('places').innerHTML = `<div><dt>Inside the circle</dt><dd>${list(ring)}, plus the bowler and wicketkeeper</dd></div><div><dt>On the boundary</dt><dd>${list(out)} <small>(${out.length} of the ${state.phase === 'PP' ? 2 : 5} allowed)</small></dd></div>`;
   const keep = r.kind === 'pace' ? -17.5 : -12.2, catcher = p => data.fields.catchers.includes(p.name);
-  const leg = left ? -1 : 1, beside = { keeper: leg, bowler: leg };
+  const leg = left ? -1 : 1, beside = { keeper: leg, bowler: leg, 'extra cover': -leg };
   const dot = (x, z, name, c = '') => {                 // words keep clear of each other and of the edge
     const s = Math.sign(x), out = Math.abs(x) > 40, back = name === 'slip' || name === 'short third' || name === 'short fine leg';
-    const [tx, tz, end] = name === 'slip' ? [x, z - 3.2, 0] : name === 'gully' ? [x + leg, z - 3.2, -leg] : back ? [x - 4 * s, z - 3.2, s] : name in beside ? [x + 3.2 * beside[name], z + (name === 'bowler' ? 3 : 1.4), beside[name]]
+    const [tx, tz, end] = name === 'slip' ? [x, z - 3.2, 0] : name === 'gully' ? [x + leg, z - 3.2, -leg] : back ? [x - 4 * s, z - 3.2, s] : name in beside ? [x + 3.2 * beside[name], z + (name === 'keeper' ? 1.4 : 3), beside[name]]
       : out ? [72 * s, z + 6.6, -s] : [x, z + (z < -45 ? 7 : 6.6), 0];
     return `<g class="${c}"><circle cx="${x}" cy="${z}" r="2"/><text x="${tx}" y="${tz}" text-anchor="${end ? end > 0 ? 'start' : 'end' : 'middle'}">${esc(name)}</text></g>`;
   };
@@ -271,16 +289,16 @@ function drawDuels() {
   const A = data.teams[side].players, B = data.teams[other].players;
   dropdown($('foe'), teams.filter(k => k !== state.team), state.foe, k => { stopDuel(); Object.assign(state, { foe: k, side: side === state.team ? side : k }); stage?.versus(k); drawDuels(); });
   segment($('side'), [state.team, state.foe].map(k => [k, `${SHORT[k]} batting`]), side, k => { state.side = k; drawDuels(); });
-  const pairs = data.h2h, faced = (b, w) => pairs[`${b}|${w}`];
-  const bowlers = data.teams[other].bowlers.filter(w => data.teams[side].batters.some(b => faced(b, w)));
-  const met = data.teams[side].batters.filter(b => bowlers.some(w => faced(b, w)));
+  const ipl = (b, w) => data.h2h[`${b}|${w}`], all = (b, w) => data.h2hAll[`${b}|${w}`] ?? ipl(b, w);   // all includes the IPL
+  const can = [data.teams[side].batters.filter(p => A[p].hand), Object.keys(B).filter(p => B[p].kind).sort((x, y) => (B[y].world ?? B[y]).bowlN - (B[x].world ?? B[x]).bowlN)];
+  const bowlers = can[1].filter(w => can[0].some(b => all(b, w))), met = can[0].filter(b => bowlers.some(w => all(b, w)));
+  const cell = (name, r) => `<span><small>${name}</small> ${r[1]} <small>(${r[0]})</small>${r[2] ? `<em aria-label="out ${r[2]}">${r[2] > 3 ? `${r[2]}\u00d7` : '\u00d7'.repeat(r[2])}</em>` : ''}</span>`;
   $('matrix').innerHTML = `<thead><tr><td></td>${bowlers.map(w => `<th scope="col">${surname(w, B)}</th>`).join('')}</tr></thead><tbody>`
     + met.map(b => `<tr><th scope="row">${esc(A[b].name)}</th>` + bowlers.map(w => {
-      const r = faced(b, w);
-      if (!r) return '<td></td>';
-      return `<td><button type="button" class="${r[0] >= 20 ? 'firm' : 'faint'}" data-b="${esc(b)}" data-w="${esc(w)}">${r[1]} <small>(${r[0]})</small>${r[2] ? `<em aria-label="out ${r[2]}">${'\u00d7'.repeat(r[2])}</em>` : ''}</button></td>`;
+      const i = ipl(b, w), t = all(b, w);
+      if (!t) return '<td></td>';
+      return `<td><button type="button" class="${t[0] >= 20 ? 'firm' : 'faint'}" data-b="${esc(b)}" data-w="${esc(w)}">${i ? cell('IPL', i) : ''}${i && i[0] === t[0] ? '' : cell('All', t)}</button></td>`;
     }).join('') + '</tr>').join('') + '</tbody>';
-  const can = [data.teams[side].batters.filter(p => A[p].hand), Object.keys(B).filter(p => B[p].kind).sort((x, y) => B[y].bowlN - B[x].bowlN)];
   [['batter', A, can[0]], ['bowler', B, can[1]]].forEach(([id, P, names]) => {
     $(id).innerHTML = names.map(p => `<option value="${esc(p)}">${esc(P[p].name)}</option>`).join('');
     $(id).onchange = () => show($('batter').value, $('bowler').value);
@@ -288,13 +306,15 @@ function drawDuels() {
   const lost = [...Object.values(A), ...Object.values(B)].filter(q => !q.hand).map(q => q.name);
   $('no-style').textContent = lost.length ? `Not listed, because no batting hand or bowling style was found: ${new Intl.ListFormat('en-GB').format(lost)}.` : '';
   const show = (b, w) => {
-    const [n, runs, outs] = faced(b, w) ?? [0, 0, 0]; state.duel = [b, w];
-    $('duel').innerHTML = `<b>${esc(A[b].name)} against ${esc(B[w].name)}</b> ${!n ? 'They have not met in the IPL.' : `${runs} runs off ${n} balls, strike rate ${(100 * runs / n).toFixed(1)}, out ${outs === 0 ? 'never' : outs === 1 ? 'once' : outs + ' times'}.${n < 20 ? ' Low sample.' : ''}`}`;
+    const i = ipl(b, w), t = all(b, w); state.duel = [b, w];
+    const line = (name, r) => `<span><i>${name}</i> ${r[1]} runs off ${r[0]} ${r[0] === 1 ? 'ball' : 'balls'}, strike rate ${(100 * r[1] / r[0]).toFixed(1)}, out ${r[2] === 0 ? 'never' : r[2] === 1 ? 'once' : r[2] + ' times'}.${r[0] < 20 ? ' Low sample.' : ''}</span>`;
+    $('duel').innerHTML = `<b>${esc(A[b].name)} against ${esc(B[w].name)}</b>` + (!t ? '<span>They have not met in the IPL or any other T20 we have.</span>'
+      : (i ? line('IPL', i) : '<span><i>IPL</i> They have not met.</span>') + (i && i[0] === t[0] ? '<span><i>All T20s</i> The same: they have met only in the IPL.</span>' : line('All T20s', t)));
     $('batter').value = b; $('bowler').value = w; drawField(A[b], B[w]);
     $('matrix').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.b === b && x.dataset.w === w));
   };
   $('matrix').onclick = e => { const x = e.target.closest('button'); if (x) { show(x.dataset.b, x.dataset.w); $('batter').closest('.field-grid').scrollIntoView(); } };
-  const most = met.flatMap(b => bowlers.filter(w => faced(b, w)).map(w => [b, w])).sort((x, y) => faced(...y)[0] - faced(...x)[0])[0];
+  const most = met.flatMap(b => bowlers.filter(w => all(b, w)).map(w => [b, w])).sort((x, y) => all(...y)[0] - all(...x)[0])[0];
   show(...most);
 }
 

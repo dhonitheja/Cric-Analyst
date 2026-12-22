@@ -19,12 +19,15 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 
 import duckdb
+import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from cricket_ai import world  # noqa: E402
 from cricket_ai.pick import load_rules, rate_squad  # noqa: E402
 from cricket_ai.solver import solve  # noqa: E402
 
+WORLD_DB = world.DB
 DB, FACTS, SEASONS = "data/ipl.duckdb", "configs/player_facts.json", ("2025", "2026")
 
 
@@ -57,7 +60,7 @@ def read_match(path: str) -> dict:
             "ids": {p: ids[p] for ps in info["players"].values() for p in ps}, "teams": teams}
 
 
-def evaluate(con, match: dict, pools: dict, facts: dict) -> list[dict]:
+def evaluate(con, match: dict, pools: dict, facts: dict, batting: dict | None = None) -> list[dict]:
     """One row per team: the model's team and score, and the actual team's score."""
     rules, rows = load_rules(), []
     for team, t in match["teams"].items():
@@ -82,7 +85,7 @@ def evaluate(con, match: dict, pools: dict, facts: dict) -> list[dict]:
             "player": p, "overseas": facts[i]["overseas"] is True, "captain": False,
             "wicketkeeper": (facts[i]["first_stumping"] or "9999") < match["date"],
         } for p, i in pool.items()])
-        rated, exposure = rate_squad(con, squad, match["date"])
+        rated, exposure = rate_squad(con, squad, match["date"], batting=batting and batting[match["date"]])
 
         keeper_rule = rules if rated.wicketkeeper.any() else replace(rules, min_wicketkeepers=0)
         ours = solve(rated, exposure, t["scenario"], keeper_rule)
@@ -106,11 +109,31 @@ def evaluate(con, match: dict, pools: dict, facts: dict) -> list[dict]:
     return rows
 
 
+def world_batting(matches: list[dict], pools: dict) -> dict:
+    """All-T20 batting ratings for every pool player on each match date, from matches before that date."""
+    ids = {p: i for pool in pools.values() for p, i in pool.items()}
+    con = duckdb.connect(WORLD_DB, read_only=True)
+    return {d: world.batting(con, ids, d) for d in sorted({m["date"] for m in matches})}
+
+
+def compare(path: str, df: pd.DataFrame) -> None:
+    """Same team sheets, IPL-only batting ratings against all-T20 ones. The interval resamples whole matches."""
+    base = pd.read_csv(path, dtype={"match_id": str, "season": str})
+    both = df.merge(base[["match_id", "team", "common"]], on=["match_id", "team"], suffixes=("", "_ipl")).dropna(subset=["common", "common_ipl"])
+    gap = (both.common - both.common_ipl).groupby(both.match_id).agg(["sum", "size"]).to_numpy()
+    draws = gap[np.random.default_rng(0).integers(len(gap), size=(10_000, len(gap)))].sum(axis=1)
+    lo, hi = np.percentile(draws[:, 0] / draws[:, 1], [2.5, 97.5])
+    d = both.common - both.common_ipl
+    print(f"\nAll-T20 batting against IPL-only, same {len(both)} sheets: {both.common.mean():.3f} against {both.common_ipl.mean():.3f}, "
+          f"difference {d.mean():+.3f} (95% interval {lo:+.3f} to {hi:+.3f}); better {(d > 0).sum()}, worse {(d < 0).sum()}, same {(d == 0).sum()}")
+    print(d.groupby(both.season).mean().round(3).to_string())
+
+
 def _work(args):
-    matches, pools, facts = args
+    matches, pools, facts, batting = args
     con = duckdb.connect(DB, read_only=True)
     con.execute("SET threads = 1")
-    return [r for m in matches for r in evaluate(con, m, pools, facts)]
+    return [r for m in matches for r in evaluate(con, m, pools, facts, batting)]
 
 
 def season_pools(matches: list[dict]) -> dict:
@@ -267,6 +290,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pool", choices=("season", "observed", "dated"), default="season")
     ap.add_argument("--rosters", help="dated roster JSON; required with --pool dated")
+    ap.add_argument("--batting", choices=("ipl", "world"), default="ipl",
+                    help="world: rate batting on all T20s (needs data/world.duckdb and the matching ipl run first)")
     a = ap.parse_args()
     if a.pool == "dated" and not a.rosters:
         ap.error("--pool dated requires --rosters")
@@ -280,16 +305,20 @@ def main() -> None:
     with open(FACTS, encoding="utf-8") as f:
         facts = json.load(f)
     workers = min(6, max(1, (os.cpu_count() or 2) // 2))
-    jobs = [(matches[i::workers * 3], pools, facts) for i in range(workers * 3)]
+    batting = world_batting(matches, pools) if a.batting == "world" else None
+    jobs = [(matches[i::workers * 3], pools, facts, batting) for i in range(workers * 3)]
     with ProcessPoolExecutor(workers) as ex:
         df = pd.DataFrame([r for rows in ex.map(_work, jobs) for r in rows])
     df = df.sort_values(["date", "match_id", "team"]).reset_index(drop=True)
-    out = "data/backtest.csv" if a.pool == "season" else f"data/backtest_{a.pool}.csv"
+    base = "data/backtest.csv" if a.pool == "season" else f"data/backtest_{a.pool}.csv"
+    out = base.replace(".csv", "_world.csv") if a.batting == "world" else base
     df.to_csv(out, index=False)
-    if a.pool == "season":
+    if a.pool == "season" and a.batting == "ipl":
         chart(df.common.dropna().astype(int), "docs/backtest.svg")
     print(f"Pool: {a.pool}; wrote {out}")
     report(df)
+    if a.batting == "world":
+        compare(base, df)
 
 
 if __name__ == "__main__":

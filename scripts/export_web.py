@@ -1,6 +1,6 @@
 """Write everything the website shows to web/data.json.
 
-    python scripts/export_web.py      # needs data/ipl.duckdb and data/backtest.csv
+    python scripts/export_web.py      # needs data/ipl.duckdb, data/world.duckdb and data/backtest.csv
 
 The site is static, so each "what if this player is out?" answer is solved here in advance,
 one absence at a time. The briefing is always the free template, never the paid LLM.
@@ -23,6 +23,7 @@ from cricket_ai.fields import CATCHERS, PLANS, SPOTS, movement  # noqa: E402
 from cricket_ai.pick import fill_gaps, load_rules, load_squad, rate_squad  # noqa: E402
 from cricket_ai.situations import batting_options, batting_rates  # noqa: E402
 from cricket_ai.solver import PHASE_OVERS, PHASES, solve  # noqa: E402
+from cricket_ai.world import COMPETITIONS, DB as WORLD_DB, records, shrink, world_ratings  # noqa: E402
 
 DB, AS_OF, OUT = "data/ipl.duckdb", "2027-03-01", "web/data.json"
 TEAMS = {t: f"configs/squads/ipl_2027/{t}.json" for t in ("csk", "dc", "gt", "kkr", "lsg", "mi", "pbks", "rcb", "rr", "srh")}
@@ -106,9 +107,28 @@ def careers(con, players: list[str]) -> dict:
     return out
 
 
-def style(p: str, r: pd.Series, s: dict, played: bool) -> dict:
+def world(ids: dict[str, str]) -> tuple[dict[str, dict], dict[str, list[int]], dict]:
+    """All-T20 ratings and career totals per player, batter-v-bowler totals, and what the database covers."""
+    con = duckdb.connect(WORLD_DB, read_only=True)
+    r = world_ratings(con, list(ids.values()), AS_OF)
+    r["rate"] = shrink(r)
+    rate = r.set_index(["id", "kind", "phase"])
+    prior = {k: float(shrink(pd.DataFrame({"kind": [k], "n": [0.0], "sv": [0.0]})).iloc[0]) for k in ("bat", "bowl")}
+    career, pairs = records(con, list(ids.values()), AS_OF)
+    out = {}
+    for p, i in ids.items():
+        rates = {k: [round(100 * float(rate.rate.get((i, k, ph), prior[k]))) for ph in PHASES] for k in ("bat", "bowl")}
+        seen = {f"{k}N": round(sum(float(rate.n.get((i, k, ph), 0)) for ph in PHASES)) for k in ("bat", "bowl")}
+        out[p] = rates | seen | ({c: int(v) for c, v in career.loc[i].items()} if i in career.index else {"matches": 0})
+    name = {i: p for p, i in ids.items()}
+    n, last = con.execute("SELECT count(DISTINCT match_id), max(date) FROM deliveries WHERE date < CAST(? AS DATE)", [AS_OF]).fetchone()
+    return (out, {f"{name[a]}|{name[b]}": [int(x) for x in v] for a, b, *v in pairs.itertuples(index=False)},
+            {"matches": n, "last": str(last), "comps": list(COMPETITIONS.values())})
+
+
+def style(p: str, r: pd.Series, s: dict, played: bool, w: dict | None) -> dict:
     """Batting hand, and bowling type for anyone who would be given the ball. None where no source was found."""
-    bowls = r.can_bowl or r.bowl_n >= 30 or (not played and re.search(r"bowl|all.?round", s.get("role", ""), re.I))
+    bowls = r.can_bowl or r.bowl_n >= 30 or (w or {}).get("balls", 0) >= 60 or (not played and re.search(r"bowl|all.?round", s.get("role", ""), re.I))
     return {"hand": s.get("hand"), "kind": s.get("kind") if bowls else None, "style": s.get("bowling") if bowls else ""}
 
 
@@ -117,7 +137,7 @@ def fields(teams: dict) -> dict:
     in runs per 100 balls, over every top-seven batter against every bowler in another team."""
     cuts = {}
     for i, ph in enumerate(PHASES):
-        gaps = [a["bat"][i] - b["bowl"][i] for t in teams for u in teams if t != u
+        gaps = [a["world"]["bat"][i] - b["world"]["bowl"][i] for t in teams for u in teams if t != u
                 for a in teams[t]["players"].values() if a["rated"] and a["slot"] and a["slot"] < 8
                 for b in teams[u]["players"].values() if b["bowls"]]
         cuts[ph] = [round(float(np.percentile(gaps, q))) for q in (100 / 3, 200 / 3)]
@@ -128,6 +148,8 @@ def fields(teams: dict) -> dict:
 def main() -> None:
     with open("configs/player_styles.json", encoding="utf-8") as f:
         styles = json.load(f)
+    squad_names = [p["name"] for path in TEAMS.values() for p in json.load(open(path, encoding="utf-8"))["players"]]
+    ww, pairs, cover = world({p: styles[p]["id"] for p in squad_names if styles.get(p, {}).get("id")})
     con = duckdb.connect(DB, read_only=True)
     squads = {k: load_squad(path) for k, path in TEAMS.items()}
     new = {k: unrated(con, sq.player.tolist()) for k, (_, sq) in squads.items()}
@@ -149,7 +171,7 @@ def main() -> None:
                             "slot": None if pd.isna(r.at[p, "usual_pos"]) else float(r.at[p, "usual_pos"]),
                             "bat": per100(p, "bat"), "batN": round(float(r.at[p, "bat_n"])),
                             "bowl": per100(p, "bowl"), "bowlN": round(float(r.at[p, "bowl_n"])), **life[p],
-                            **style(p, r.loc[p], styles.get(p, {}), p not in new[k])}
+                            **style(p, r.loc[p], styles.get(p, {}), p not in new[k], ww.get(p)), "world": ww.get(p)}
                         for p in r.index},
             "sheets": {out or "": solved[k, out] for kk, out in jobs if kk == k},
         }
@@ -159,13 +181,14 @@ def main() -> None:
 
     side = {p: k for k, t in teams.items() for p in t["players"]}
     _, rec = pair_records(con, [p for t in teams.values() for p in t["bowlers"]], list(side), AS_OF)
+    allt20 = {k: v for k, v in pairs.items() if side[k.split("|")[0]] != side[k.split("|")[1]]}
     h2h = {f"{ba}|{bo}": list(v) for (bo, ba), v in rec.items() if v[0] and side[ba] != side[bo]}
 
     bt = pd.read_csv("data/backtest.csv")
     common = bt[bt.status == "ok"].common.astype(int).value_counts().sort_index()
     matches, last = con.execute("SELECT count(*), max(date) FROM matches WHERE date < CAST(? AS DATE)", [AS_OF]).fetchone()
     balls = con.execute("SELECT count(*) FROM deliveries").fetchone()[0]
-    data = {"meta": {"matches": matches, "balls": balls, "last": str(last)}, "teams": teams, "h2h": h2h, "fields": fields(teams),
+    data = {"meta": {"matches": matches, "balls": balls, "last": str(last), "world": cover}, "teams": teams, "h2h": h2h, "h2hAll": allt20, "fields": fields(teams),
             "backtest": {str(k): int(v) for k, v in common.items()}}
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
