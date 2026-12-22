@@ -1,0 +1,241 @@
+{
+  "team": "Gujarat Titans",
+  "season": "2027",
+  "note": "Squad after the auction, from a fan-made site: https://ipl2027.com.in/teams/gt-ipl-2027-team/ . Retained players, trades and buys compared with https://en.wikipedia.org/wiki/List_of_2027_Indian_Premier_League_personnel_changes . Wikipedia shows two of the three buys; Yash Rathod rests on the fan site alone. Checked 22 December 2026. Players without IPL matches use their full name: check it against Cricsheet once they have played.",
+  "players": [
+    {
+      "name": "Shubman Gill",
+      "display_name": "Shubman Gill",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": true,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "B Sai Sudharsan",
+      "display_name": "Sai Sudharsan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Yash Rathod",
+      "display_name": "Yash Rathod",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "JC Buttler",
+      "display_name": "Jos Buttler",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "T Banton",
+      "display_name": "Tom Banton",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Kumar Kushagra",
+      "display_name": "Kumar Kushagra",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Anuj Rawat",
+      "display_name": "Anuj Rawat",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "JO Holder",
+      "display_name": "Jason Holder",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "R Tewatia",
+      "display_name": "Rahul Tewatia",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Washington Sundar",
+      "display_name": "Washington Sundar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "GD Phillips",
+      "display_name": "Glenn Phillips",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Arshad Khan",
+      "display_name": "Arshad Khan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Suryansh Shedge",
+      "display_name": "Suryansh Shedge",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "J Yadav",
+      "display_name": "Jayant Yadav",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "N Sindhu",
+      "display_name": "Nishant Sindhu",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Md Kounain Quraishi",
+      "display_name": "Md Kounain Quraishi",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Rashid Khan",
+      "display_name": "Rashid Khan",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Mohammed Siraj",
+      "display_name": "Mohammed Siraj",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "K Rabada",
+      "display_name": "Kagiso Rabada",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "M Prasidh Krishna",
+      "display_name": "Prasidh Krishna",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "HV Patel",
+      "display_name": "Harshal Patel",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "A Nortje",
+      "display_name": "Anrich Nortje",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "R Sai Kishore",
+      "display_name": "R Sai Kishore",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Ashok Sharma",
+      "display_name": "Ashok Sharma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "MJ Suthar",
+      "display_name": "Manav Suthar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    }
+  ],
+  "left": {
+    "Gurnoor Brar": "traded to Punjab",
+    "Shahrukh Khan": "released",
+    "Ishant Sharma": "released",
+    "Luke Wood": "released",
+    "Connor Esterhuizen": "released",
+    "Prithvi Raj Yarra": "released",
+    "Kulwant Khejroliya": "released"
+  }
+}

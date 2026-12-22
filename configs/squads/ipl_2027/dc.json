@@ -1,0 +1,245 @@
+{
+  "team": "Delhi Capitals",
+  "season": "2027",
+  "note": "Squad after the auction, from a fan-made site: https://ipl2027.com.in/teams/dc-ipl-2027-team/ . Retained players, trades and buys compared with https://en.wikipedia.org/wiki/List_of_2027_Indian_Premier_League_personnel_changes . Checked 22 December 2026. Players without IPL matches use their full name: check it against Cricsheet once they have played.",
+  "players": [
+    {
+      "name": "KL Rahul",
+      "display_name": "KL Rahul",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": true,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Ashutosh Sharma",
+      "display_name": "Ashutosh Sharma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "DA Miller",
+      "display_name": "David Miller",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Sameer Rizvi",
+      "display_name": "Sameer Rizvi",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "PP Shaw",
+      "display_name": "Prithvi Shaw",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Ashwin Hebbar",
+      "display_name": "Ashwin Hebbar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "SU Parakh",
+      "display_name": "Sahil Parakh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "bought back"
+    },
+    {
+      "name": "RR Pant",
+      "display_name": "Rishabh Pant",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "T Stubbs",
+      "display_name": "Tristan Stubbs",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "AR Patel",
+      "display_name": "Axar Patel",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Paul Walter",
+      "display_name": "Paul Walter",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Sukhdeep Singh Bajwa",
+      "display_name": "Sukhdeep Singh Bajwa",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "V Nigam",
+      "display_name": "Vipraj Nigam",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "M Tiwari",
+      "display_name": "Madhav Tiwari",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "T Vijay",
+      "display_name": "Tripurana Vijay",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Aryaman Singh Dhaliwal",
+      "display_name": "Aryaman Singh Dhaliwal",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Sonny Baker",
+      "display_name": "Sonny Baker",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Auqib Nabi",
+      "display_name": "Auqib Nabi",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Mukesh Kumar",
+      "display_name": "Mukesh Kumar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Mahli Beardman",
+      "display_name": "Mahli Beardman",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "L Ngidi",
+      "display_name": "Lungi Ngidi",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "KA Jamieson",
+      "display_name": "Kyle Jamieson",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "JD Unadkat",
+      "display_name": "Jaydev Unadkat",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Zeeshan Ansari",
+      "display_name": "Zeeshan Ansari",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "Vivek Shelar",
+      "display_name": "Vivek Shelar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    }
+  ],
+  "left": {
+    "Kuldeep Yadav": "traded to Lucknow",
+    "T Natarajan": "traded to Hyderabad",
+    "Mitchell Starc": "released",
+    "Nitish Rana": "released",
+    "Pathum Nissanka": "released",
+    "Abishek Porel": "released",
+    "Ben Duckett": "released",
+    "Dushmantha Chameera": "released",
+    "Rehan Ahmed": "released",
+    "Karun Nair": "released",
+    "Ajay Mandal": "released"
+  }
+}

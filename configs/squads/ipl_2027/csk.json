@@ -1,0 +1,246 @@
+{
+  "team": "Chennai Super Kings",
+  "season": "2027",
+  "note": "Squad after the 16 December 2026 auction, from press reports: https://www.cricketwinner.com/cricket-news/csk-ipl-2027-auction-players-bought-top-buys-remaining-purse-final-squad/ and https://www.esquireindia.co.in/culture/sports/csk-rcb-and-mi-full-squad-for-ipl-2027-check-list-of-players-bought-in-mini-auction-and-more . Checked 22 December 2026. Players without IPL matches use their full name: check it against Cricsheet once they have played.",
+  "players": [
+    {
+      "name": "RD Gaikwad",
+      "display_name": "Ruturaj Gaikwad",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": true,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SV Samson",
+      "display_name": "Sanju Samson",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "A Mhatre",
+      "display_name": "Ayush Mhatre",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Urvil Patel",
+      "display_name": "Urvil Patel",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Kartik Sharma",
+      "display_name": "Kartik Sharma",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "S Dube",
+      "display_name": "Shivam Dube",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SN Khan",
+      "display_name": "Sarfaraz Khan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "D Brevis",
+      "display_name": "Dewald Brevis",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "J Overton",
+      "display_name": "Jamie Overton",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "PR Veer",
+      "display_name": "Prashant Veer",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "bought back"
+    },
+    {
+      "name": "RS Ghosh",
+      "display_name": "Ramakrishna Ghosh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "A Kamboj",
+      "display_name": "Anshul Kamboj",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Noor Ahmad",
+      "display_name": "Noor Ahmad",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "RD Chahar",
+      "display_name": "Rahul Chahar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Mukesh Choudhary",
+      "display_name": "Mukesh Choudhary",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Gurjapneet Singh",
+      "display_name": "Gurjapneet Singh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "AJ Hosein",
+      "display_name": "Akeal Hosein",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "S Gopal",
+      "display_name": "Shreyas Gopal",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Jack Edwards",
+      "display_name": "Jack Edwards",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "Samant Jakhar",
+      "display_name": "Samant Jakhar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "TU Deshpande",
+      "display_name": "Tushar Deshpande",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Avesh Khan",
+      "display_name": "Avesh Khan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Nathan Smith",
+      "display_name": "Nathan Smith",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "N Rana",
+      "display_name": "Nitish Rana",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Daksh Kamra",
+      "display_name": "Daksh Kamra",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    }
+  ],
+  "left": {
+    "MS Dhoni": "retired",
+    "Khaleel Ahmed": "traded to Hyderabad",
+    "Nathan Ellis": "traded to Hyderabad",
+    "Matt Henry": "released",
+    "Matthew Short": "released",
+    "Spencer Johnson": "released",
+    "Zak Foulkes": "released",
+    "Dian Forrester": "released",
+    "Aman Khan": "released",
+    "Akash Madhwal": "released",
+    "Kuldip Yadav": "released",
+    "Macneil Noronha": "released"
+  }
+}

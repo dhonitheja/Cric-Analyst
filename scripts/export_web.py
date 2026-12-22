@@ -1,0 +1,176 @@
+"""Write everything the website shows to web/data.json.
+
+    python scripts/export_web.py      # needs data/ipl.duckdb and data/backtest.csv
+
+The site is static, so each "what if this player is out?" answer is solved here in advance,
+one absence at a time. The briefing is always the free template, never the paid LLM.
+"""
+import json
+import os
+import re
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
+
+import duckdb
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from cricket_ai.bowl import pair_records  # noqa: E402
+from cricket_ai.explain import build_facts, template_briefing  # noqa: E402
+from cricket_ai.fields import CATCHERS, PLANS, SPOTS, movement  # noqa: E402
+from cricket_ai.pick import fill_gaps, load_rules, load_squad, rate_squad  # noqa: E402
+from cricket_ai.situations import batting_options, batting_rates  # noqa: E402
+from cricket_ai.solver import PHASE_OVERS, PHASES, solve  # noqa: E402
+
+DB, AS_OF, OUT = "data/ipl.duckdb", "2027-03-01", "web/data.json"
+TEAMS = {t: f"configs/squads/ipl_2027/{t}.json" for t in ("csk", "dc", "gt", "kkr", "lsg", "mi", "pbks", "rcb", "rr", "srh")}
+SCENARIOS = ("BAT_FIRST", "BOWL_FIRST")
+
+
+def unrated(con, players: list[str]) -> set[str]:
+    """Players with no IPL match before AS_OF. The model knows nothing about them, so any pick would be a coin toss."""
+    seen = con.execute("""SELECT DISTINCT player FROM match_players JOIN matches USING (match_id)
+                          WHERE date < CAST(? AS DATE) AND list_contains(?, player)""", [AS_OF, players]).fetchall()
+    return set(players) - {p for p, in seen}
+
+
+def legal_order(overs: dict[str, dict[str, int]]) -> list[str]:
+    """One over-by-over order that keeps the solver's overs per phase, nobody twice in a row."""
+    left = {(p, ph): n for p, o in overs.items() for ph, n in o.items()}
+    phases = [ph for ph in PHASES for _ in range(PHASE_OVERS[ph])]
+
+    def fill(done: list[str]) -> list[str] | None:
+        if len(done) == len(phases):
+            return done
+        ph = phases[len(done)]
+        # most overs left first, so nobody is stranded with back-to-back overs
+        for p in sorted(overs, key=lambda b: -left[b, ph]):
+            if left[p, ph] and (not done or done[-1] != p):
+                left[p, ph] -= 1
+                if found := fill(done + [p]):
+                    return found
+                left[p, ph] += 1
+        return None
+
+    return fill([])
+
+
+def sheet(con, team, rated, exposure, scenario, rules, rates) -> dict | None:
+    found = solve(rated, exposure, scenario, rules)
+    if not found:
+        return None
+    s = found[0]
+    keep = solve(rated, exposure, scenario, rules, locked_in=[s.replaced])
+    facts = build_facts(team, AS_OF, rated, s, keep[0] if keep else None, None)
+    return {
+        "xi": s.xi, "impact": s.impact_player, "replaced": s.replaced, "order": s.batting_order,
+        "overs": s.overs, "sequence": legal_order(s.overs),
+        "score": round(s.objective, 1), "bat": round(s.batting_value, 1), "bowl": round(s.bowling_value, 1),
+        "briefing": template_briefing(facts),
+        "options": [{"title": o.situation.title, "overs": o.situation.overs_done, "wickets": o.situation.wickets,
+                     "usual": o.usual, "best": o.best, "gain": round(o.gain, 1), "balls": round(o.balls),
+                     "closest": o.closest, "cost": round(o.closest_cost, 1)}
+                    for o in batting_options(con, s.batting_order, AS_OF, rates)],
+    }
+
+
+@lru_cache(maxsize=1)
+def rated_team(key: str) -> tuple:
+    con = duckdb.connect(DB, read_only=True)
+    con.execute("SET threads = 1")
+    cfg, squad = load_squad(TEAMS[key])
+    known = squad[~squad.player.isin(unrated(con, squad.player.tolist()))]
+    rated, exposure = rate_squad(con, known, AS_OF)
+    return con, cfg["team"], fill_gaps(rated), exposure, batting_rates(con, known.player.tolist(), AS_OF)
+
+
+def work(job: tuple[str, str | None]) -> dict:
+    """Both team sheets for one team with one player (or nobody) unavailable."""
+    key, out = job
+    con, team, rated, exposure, rates = rated_team(key)
+    rated = rated[rated.player != out]
+    return {sc: sheet(con, team, rated, exposure, sc, load_rules(), rates) for sc in SCENARIOS}
+
+
+def careers(con, players: list[str]) -> dict:
+    out = {p: {"runs": 0, "faced": 0, "wickets": 0, "balls": 0, "conceded": 0} for p in players}
+    q = """SELECT {who}, {cols} FROM deliveries JOIN matches USING (match_id)
+           WHERE date < CAST(? AS DATE) AND list_contains(?, {who}) GROUP BY 1"""
+    for p, r, f in con.execute(q.format(who="batter", cols="sum(runs_batter), sum(faced_ball)"), [AS_OF, players]).fetchall():
+        out[p] |= {"runs": int(r), "faced": int(f)}
+    for p, w, b, c in con.execute(q.format(who="bowler", cols="sum(bowler_wicket), sum(legal_ball), sum(bowler_runs)"),
+                                  [AS_OF, players]).fetchall():
+        out[p] |= {"wickets": int(w), "balls": int(b), "conceded": int(c)}
+    return out
+
+
+def style(p: str, r: pd.Series, s: dict, played: bool) -> dict:
+    """Batting hand, and bowling type for anyone who would be given the ball. None where no source was found."""
+    bowls = r.can_bowl or r.bowl_n >= 30 or (not played and re.search(r"bowl|all.?round", s.get("role", ""), re.I))
+    return {"hand": s.get("hand"), "kind": s.get("kind") if bowls else None, "style": s.get("bowling") if bowls else ""}
+
+
+def fields(teams: dict) -> dict:
+    """Field plans, and where "attack" and "defend" start: the outer thirds of (batter - bowler) rating gaps,
+    in runs per 100 balls, over every top-seven batter against every bowler in another team."""
+    cuts = {}
+    for i, ph in enumerate(PHASES):
+        gaps = [a["bat"][i] - b["bowl"][i] for t in teams for u in teams if t != u
+                for a in teams[t]["players"].values() if a["rated"] and a["slot"] and a["slot"] < 8
+                for b in teams[u]["players"].values() if b["bowls"]]
+        cuts[ph] = [round(float(np.percentile(gaps, q))) for q in (100 / 3, 200 / 3)]
+    return {"spots": SPOTS, "plans": PLANS, "cuts": cuts, "catchers": sorted(CATCHERS),
+            "moves": {k + h: movement(k, h) for k in ("pace", "off", "leg") for h in "RL"}}
+
+
+def main() -> None:
+    with open("configs/player_styles.json", encoding="utf-8") as f:
+        styles = json.load(f)
+    con = duckdb.connect(DB, read_only=True)
+    squads = {k: load_squad(path) for k, path in TEAMS.items()}
+    new = {k: unrated(con, sq.player.tolist()) for k, (_, sq) in squads.items()}
+    jobs = [(k, out) for k, (_, sq) in squads.items() for out in [None, *(p for p in sq.player if p not in new[k])]]
+    with ProcessPoolExecutor(min(6, max(1, (os.cpu_count() or 2) // 2))) as ex:
+        solved = dict(zip(jobs, ex.map(work, jobs, chunksize=11)))
+
+    teams = {}
+    for k, (cfg, sq) in squads.items():
+        r = fill_gaps(rate_squad(con, sq, AS_OF)[0]).set_index("player")
+        life = careers(con, sq.player.tolist())
+        per100 = lambda p, kind: [round(100 * float(r.at[p, f"{kind}_{ph}"])) for ph in PHASES]
+        teams[k] = {
+            "name": cfg["team"], "season": cfg["season"], "left": cfg["left"],
+            "players": {p: {"name": r.at[p, "display_name"], "overseas": bool(r.at[p, "overseas"]),
+                            "keeper": bool(r.at[p, "wicketkeeper"]), "captain": bool(r.at[p, "captain"]),
+                            "joined": r.at[p, "joined"], "rated": p not in new[k],
+                            "bowls": bool(r.at[p, "can_bowl"]),
+                            "slot": None if pd.isna(r.at[p, "usual_pos"]) else float(r.at[p, "usual_pos"]),
+                            "bat": per100(p, "bat"), "batN": round(float(r.at[p, "bat_n"])),
+                            "bowl": per100(p, "bowl"), "bowlN": round(float(r.at[p, "bowl_n"])), **life[p],
+                            **style(p, r.loc[p], styles.get(p, {}), p not in new[k])}
+                        for p in r.index},
+            "sheets": {out or "": solved[k, out] for kk, out in jobs if kk == k},
+        }
+
+        teams[k]["batters"] = r.sort_values("usual_pos").index.tolist()
+        teams[k]["bowlers"] = r[r.can_bowl].sort_values("bowl_n", ascending=False).index.tolist()
+
+    side = {p: k for k, t in teams.items() for p in t["players"]}
+    _, rec = pair_records(con, [p for t in teams.values() for p in t["bowlers"]], list(side), AS_OF)
+    h2h = {f"{ba}|{bo}": list(v) for (bo, ba), v in rec.items() if v[0] and side[ba] != side[bo]}
+
+    bt = pd.read_csv("data/backtest.csv")
+    common = bt[bt.status == "ok"].common.astype(int).value_counts().sort_index()
+    matches, last = con.execute("SELECT count(*), max(date) FROM matches WHERE date < CAST(? AS DATE)", [AS_OF]).fetchone()
+    balls = con.execute("SELECT count(*) FROM deliveries").fetchone()[0]
+    data = {"meta": {"matches": matches, "balls": balls, "last": str(last)}, "teams": teams, "h2h": h2h, "fields": fields(teams),
+            "backtest": {str(k): int(v) for k, v in common.items()}}
+    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"Wrote {OUT}: {os.path.getsize(OUT) / 1024:.0f} KB, {len(jobs) * 2} team sheets")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,105 @@
+"""The website's data must be as legal as the solver's answers, for every player ruled out."""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from cricket_ai.solver import PHASE_OVERS
+from scripts.export_web import TEAMS, legal_order
+
+WEB = Path("web")
+DATA = json.loads((WEB / "data.json").read_text(encoding="utf-8"))
+SHEETS = [(t, out, sc, s) for t, team in DATA["teams"].items()
+          for out, pair in team["sheets"].items() for sc, s in pair.items()]
+
+
+def test_every_absence_is_solved():
+    for key, path in TEAMS.items():
+        squad = {p["name"] for p in json.loads(Path(path).read_text(encoding="utf-8"))["players"] if p["available"]}
+        assert set(DATA["teams"][key]["players"]) == squad
+        rated = {p for p, q in DATA["teams"][key]["players"].items() if q["rated"]}
+        assert set(DATA["teams"][key]["sheets"]) == rated | {""}
+
+
+def test_only_players_with_ipl_data_are_picked():
+    for team, _, _, s in SHEETS:
+        assert all(DATA["teams"][team]["players"][p]["rated"] for p in [*s["xi"], s["impact"]])
+
+
+@pytest.mark.parametrize("key,size,overseas,captain", [
+    ("csk", 25, 6, "RD Gaikwad"), ("dc", 25, 7, "KL Rahul"), ("gt", 25, 7, "Shubman Gill"), ("kkr", 25, 8, "BA Stokes"),
+    ("lsg", 25, 6, "N Pooran"), ("mi", 24, 7, "RG Sharma"), ("pbks", 25, 8, "SS Iyer"), ("rcb", 25, 8, "RM Patidar"),
+    ("rr", 25, 8, "R Parag"), ("srh", 25, 8, "PJ Cummins")])
+def test_squads_are_ipl_2027(key, size, overseas, captain):
+    """Totals as reported after the December 2026 auction. Nobody is both in the squad and gone."""
+    team = DATA["teams"][key]
+    P = team["players"]
+    assert team["season"] == "2027" and len(P) == size and sum(p["overseas"] for p in P.values()) == overseas
+    assert [p for p in P if P[p]["captain"]] == [captain]
+    assert not {p["name"] for p in P.values()} & set(team["left"])
+
+
+@pytest.mark.parametrize("team,out,scenario,s", SHEETS, ids=[f"{t}-{o or 'all'}-{sc}" for t, o, sc, _ in SHEETS])
+def test_sheet_is_legal(team, out, scenario, s):
+    P = DATA["teams"][team]["players"]
+    twelve = {*s["xi"], s["impact"]}
+    after = twelve - {s["replaced"]}
+    fielding, batting = (after, set(s["xi"])) if scenario == "BAT_FIRST" else (set(s["xi"]), after)
+    assert len(s["xi"]) == 11 and len(twelve) == 12 and s["replaced"] in s["xi"] and out not in twelve
+    assert sum(P[p]["overseas"] for p in twelve) <= 4
+    assert set(s["order"]) == batting and len(s["order"]) == 11
+    assert any(P[p]["keeper"] for p in fielding) and sum(P[p]["bowls"] for p in fielding) >= 6
+    captain = next(p for p in P if P[p]["captain"])
+    assert captain == out or (captain in s["xi"] and captain != s["replaced"])
+    q = s["sequence"]
+    assert len(q) == 20 and set(q) <= fielding and all(a != b for a, b in zip(q, q[1:]))
+    assert all(q.count(p) <= 4 and P[p]["bowls"] for p in q)
+    start = 0
+    for ph, n in PHASE_OVERS.items():
+        assert all(q[start:start + n].count(p) == o[ph] for p, o in s["overs"].items())
+        start += n
+
+
+def test_nobody_is_in_two_squads():
+    names = [p for team in DATA["teams"].values() for p in team["players"]]
+    assert len(DATA["teams"]) == 10 and len(names) == len(set(names))
+
+
+def test_every_pair_of_teams_has_met():
+    """The match-up table opens on the most common meeting, so each pairing needs at least one."""
+    side = {p: k for k, team in DATA["teams"].items() for p in team["players"]}
+    met = {tuple(side[p] for p in pair.split("|")) for pair in DATA["h2h"]}
+    assert met == {(a, b) for a in DATA["teams"] for b in DATA["teams"] if a != b}
+
+
+def test_every_team_has_a_name_and_colours():
+    js, stage, css = ((WEB / f).read_text(encoding="utf-8") for f in ("app.js", "stage.js", "style.css"))
+    for key in DATA["teams"]:
+        assert re.search(rf"\b{key}: '", js) and re.search(rf"\b{key}: {{ shirt", stage)
+        assert f"\n[data-team={key}]" in css and f"[data-theme=day][data-team={key}]" in css
+
+
+def test_legal_order_gives_up_when_impossible():
+    assert legal_order({"a": {"PP": 6, "MID": 9, "DEATH": 5}}) is None
+
+
+def test_page_and_script_agree():
+    """Every element the script looks up exists, and nothing is loaded from another site."""
+    html, js = ((WEB / f).read_text(encoding="utf-8") for f in ("index.html", "app.js"))
+    assert set(re.findall(r"\$\('([\w-]+)'\)", js)) <= set(re.findall(r'id="([\w-]+)"', html))
+    assert not re.findall(r'(?:src|href)="https?://', html)
+    for f in re.findall(r'(?:src|href)="([\w./-]+\.\w+)"', html):
+        assert (WEB / f).exists()
+
+
+def test_fields_shown_are_legal():
+    """The 3D fields are for show, but still obey the 30-yard circle and the leg-side rule."""
+    js = (WEB / "stage.js").read_text(encoding="utf-8")
+    for name, most in (("tight", 2), ("spread", 5)):
+        spots = json.loads(re.search(rf"{name}: (\[\[.*?\]\])", js)[1])
+        assert len(spots) == 9          # plus the bowler and the keeper
+        outside = [(x, z) for x, z in spots if (x**2 + max(abs(z) - 10.06, 0) ** 2) ** .5 > 27.43]
+        assert len(outside) <= most
+        assert all((x**2 + z**2) ** .5 < 66 for x, z in spots)                 # inside the rope
+        assert sum(x > 0 and z < -8.75 for x, z in spots) <= 2                 # behind square on the leg side
