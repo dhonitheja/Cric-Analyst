@@ -9,11 +9,49 @@ import duckdb
 import pytest
 
 from cricket_ai.solver import solve
-from scripts.backtest import DB, FACTS, evaluate, read_match, season_pools
+from scripts.backtest import DB, FACTS, evaluate, read_match, season_pools, observed_pools, dated_pools
 from scripts.build_player_facts import classify
 from tests.test_rules import RULES, check, exposure, random_squad
 
 needs_db = pytest.mark.skipif(not (os.path.exists(DB) and os.path.isdir("data/raw")), reason="data not built")
+
+
+def test_observed_pool_never_sees_future_players():
+    def match(mid, date, players):
+        return {"match_id": mid, "date": date, "season": "2025", "ids": {p: p for p in players},
+                "teams": {"A": {"xi": players, "swap": None}}}
+    a = match("1", "2025-01-01", ["a", "b"])
+    b = match("2", "2025-01-02", ["b", "c"])
+    pools = observed_pools([b, a])
+    assert pools["1", "A"] == {}
+    assert pools["2", "A"] == {"a": "a", "b": "b"}
+
+
+def test_dated_pool_requires_coverage(tmp_path):
+    path = tmp_path / "rosters.json"
+    path.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="Missing dated roster"):
+        dated_pools([{"match_id": "1", "teams": {"A": {}}}], str(path))
+
+
+def test_dated_pool_checks_identity_and_publication(tmp_path):
+    names = [f"P{i}" for i in range(12)]
+    registry = {f"id{i}": {name} for i, name in enumerate(names)}
+    match = {"match_id": "1", "date": "2025-03-22", "ids": {}, "teams": {"A": {}}}
+    players = {name: {"id": f"id{i}", "url": "https://example.org/squad", "published": "2025-03-20"}
+               for i, name in enumerate(names)}
+    path = tmp_path / "rosters.json"
+    def load():
+        path.write_text(json.dumps({"1": {"A": {"players": players}}}), encoding="utf-8")
+        return dated_pools([match], str(path), registry)
+    assert load()["1", "A"] == {name: f"id{i}" for i, name in enumerate(names)}
+    players["P0"]["published"] = "2025-03-22"
+    with pytest.raises(ValueError, match="not before match"):
+        load()
+    players["P0"]["published"] = "2025-03-20"
+    players["P0"]["id"] = "id1"
+    with pytest.raises(ValueError, match="Unknown Cricsheet name/ID"):
+        load()
 
 
 def test_fixed_swap_is_respected():
