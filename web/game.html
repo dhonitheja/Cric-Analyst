@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Two-over match</title>
-<meta name="description" content="A two-player cricket match: one bowls, one bats, live over the same Wi-Fi.">
+<meta name="description" content="A two-player cricket match: one bowls, one bats, live from two browsers.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="game.css">
@@ -24,15 +24,16 @@
 <main id="card" class="sheet">
   <section id="start">
     <h1>Two-over match</h1>
-    <p>Play a friend on the same Wi-Fi. One bowls, one bats, then you swap. Two overs and three wickets each.</p>
+    <p>Play a friend live, wherever they are. One bowls, one bats, then you swap. Two overs and three wickets each.</p>
     <label for="name">Your name</label>
     <input id="name" maxlength="18" autocomplete="nickname">
     <button id="create" class="main" type="button">Start a match</button>
     <form id="join">
       <label for="code">Or enter your friend's code</label>
-      <div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" required pattern="[A-Za-z]{4}" title="Four letters"><button type="submit">Join</button></div>
+      <div class="row"><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required pattern="[A-Za-z]{6}" title="Six letters"><button type="submit">Join</button></div>
     </form>
     <p id="error" role="alert"></p>
+    <p class="note">Starting or joining uses PeerJS, a free service, to connect the two browsers. Your friend's browser can see your internet address.</p>
     <details><summary>How to play</summary>
       <p><b>Bowling.</b> Pick a ball, tap the pitch where it should land, then press Bowl. Press Release when the bar reaches the bright mark. The closer you are, the straighter it goes. Too late is a no-ball.</p>
       <p><b>Batting.</b> The round map shows the field. Point where you want to hit, then tap the map just before the ball reaches you. Inside the dashed circle is along the ground, outside is in the air, and next to the batter is a block.</p>
@@ -40,12 +41,17 @@
       <p><b>Keys.</b> Bowling: arrows move the target, 1 to 4 pick the ball, Space bowls and releases. Batting: arrows aim, L switches between ground and air, B blocks, Space swings, R runs.</p>
     </details>
   </section>
+  <section id="joining" hidden>
+    <h2>Joining the match</h2>
+    <p role="status">Connecting to your friend. This can take a few seconds.</p>
+  </section>
   <section id="invite" hidden>
     <h2>Ask your friend to join</h2>
-    <p>On the same Wi-Fi, they open this address:</p>
+    <p>Send them this link. They can be anywhere with internet.</p>
     <p id="link"></p>
+    <button id="share" class="main" type="button">Send link</button>
     <p>Match code <b id="room"></b></p>
-    <p class="note">Waiting for them to join.</p>
+    <p id="waiting" class="note" role="status"></p>
   </section>
   <section id="squads" hidden>
     <h2>Pick your team</h2>
@@ -81,6 +87,7 @@
   <div class="ctl"><p id="aimed"></p><button id="run" class="main" type="button" hidden>Run</button></div>
   <svg id="map" viewBox="-70 -70 140 140" role="img" aria-label="Where to hit. Use the arrow keys to aim and Space to swing." tabindex="0"></svg>
 </section>
+<script src="vendor/peerjs.js"></script>
 <script type="module" src="game.js"></script>
 </body>
 </html>

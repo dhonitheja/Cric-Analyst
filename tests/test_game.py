@@ -1,14 +1,10 @@
-"""The two-player match: physics and rules in web/sim.js (run in Node), and the server that joins the two players."""
-import http.client
+"""The two-player match: physics and rules in web/sim.js (run in Node), and the connection in web/link.js."""
 import json
 import re
 import subprocess
-import threading
 from pathlib import Path
 
 import pytest
-
-from cricket_ai.game import MAX_BODY, make_server
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 
@@ -138,74 +134,63 @@ def test_page_and_script_agree():
     assert not re.findall(r'(?:src|href)="https?://', html)
 
 
-# ---------- the server ----------
+# ---------- the connection between the two browsers (web/link.js) ----------
 
-@pytest.fixture
-def port():
-    server = make_server("127.0.0.1", 0)
-    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .02}, daemon=True).start()
-    yield server.server_port
-    server.shutdown()
-    server.server_close()
-
-
-def post(port, path, body="{}", kind="application/json"):
-    c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-    c.request("POST", path, body, {"Content-Type": kind})
-    r = c.getresponse()
-    return r.status, json.loads(r.read())
+LINK = f"import {{ Host, Guest, newMatch, joinMatch }} from {json.dumps((WEB / 'link.js').as_uri())};"
+PAIR = """
+const wire = () => { const w = { got: [], open: true, send: x => { if (w.open) w.got.push(structuredClone(x)); }, close: () => { w.open = false; } }; return w; };
+const match = newMatch(), told = [], here = [];
+const host = new Host(match, { say: m => told.push(m), who: h => here.push(h), save() {} });
+const guest = (log = []) => ({ log, old: null, side: new Guest({ start: (seed, old) => { log.old = old; }, say: m => log.push(m) }) });
+// Joins guest g through fresh wires; pump() carries everything both ways until it is quiet.
+const join = (g, token) => { const down = wire(), up = wire(); g.side.synced = false; g.side.conn = up; host.hear(down, { hello: token });
+  const pump = () => { while (down.got.length || up.got.length) { down.got.splice(0).forEach(d => g.side.hear(d)); up.got.splice(0).forEach(d => host.hear(down, d)); } }; pump(); return { down, up, pump }; };
+"""
 
 
-def listen(port, p, last=None):
-    c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-    c.request("GET", f"/api/events?room={p['room']}&token={p['token']}", headers={} if last is None else {"Last-Event-ID": str(last)})
-    return c.getresponse()
+def link(body: str):
+    code = f"{LINK}\nconst out = (() => {{ {PAIR} {body} }})();\nconsole.log(JSON.stringify(out));"
+    r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
 
 
-def messages(r, n):
-    out = []
-    kind = ""
-    while len(out) < n:
-        line = r.readline().decode().strip()
-        if line.startswith("event:"):
-            kind = line[7:]
-        elif line.startswith("data:") and not kind:
-            out.append(json.loads(line[6:]))
-        elif not line:
-            kind = ""
-    return out
+def test_both_players_see_the_same_messages_in_the_same_order():
+    a, b = link("""host.add({ i: 0 }, 0); const g = guest(), w = join(g, 'G');
+        g.side.send({ i: 1, by: 0 }); host.add({ i: 2 }, 0); w.pump(); g.side.send({ i: 3 }); w.pump(); return [told, g.log];""")
+    assert a == b and sorted(m["i"] for m in a) == [0, 1, 2, 3]
+    assert {m["i"]: m["by"] for m in a} == {0: 0, 1: 1, 2: 0, 3: 1}            # nobody can speak as the other player
 
 
-def test_two_players_share_a_room(port):
-    _, a = post(port, "/api/create")
-    status, b = post(port, f"/api/join?room={a['room']}")
-    assert status == 200 and (a["seat"], b["seat"]) == (0, 1) and a["token"] != b["token"]
-    assert post(port, f"/api/join?room={a['room']}")[0] == 409              # a third player
-    assert post(port, "/api/join?room=ZZZZ1")[0] == 404
-    ears = listen(port, b)
-    for i in range(3):
-        assert post(port, f"/api/send?room={a['room']}&token={a['token']}", json.dumps({"k": "n", "i": i, "by": 1}))[0] == 200
-    assert messages(ears, 3) == [{"k": "n", "i": i, "by": 0} for i in range(3)]     # nobody can speak as the other player
-    assert [m["i"] for m in messages(listen(port, b, last=0), 2)] == [1, 2]         # picks up after a dropped connection
+def test_a_dropped_connection_loses_and_repeats_nothing():
+    a, b, left = link("""const g = guest(); let w = join(g, 'G'); g.side.send({ i: 0 }); w.pump();
+        g.side.send({ i: 1 }); w.up.got.splice(0).forEach(d => host.hear(w.down, d)); w.down.got.length = 0;   // arrived, but the answer was lost
+        g.side.send({ i: 2 }); w.up.got.length = 0;                                                            // lost on the way to the starter
+        g.side.conn = null; host.lost(w.down); g.side.send({ i: 3 }); host.add({ i: 4 }, 0);                    // both carry on while apart
+        w = join(g, 'G'); return [told.map(m => m.i), g.log.map(m => m.i), g.side.unsent.length];""")
+    assert a == b and left == 0 and sorted(a) == [0, 1, 2, 3, 4]
 
 
-def test_strangers_and_bad_messages_are_refused(port):
-    _, a = post(port, "/api/create")
-    send = f"/api/send?room={a['room']}&token={a['token']}"
-    assert post(port, f"/api/send?room={a['room']}&token=wrong")[0] == 403
-    assert listen(port, {"room": a["room"], "token": "wrong"}).status == 403
-    assert post(port, send, "[1]")[0] == 400 and post(port, send, "{")[0] == 400
-    assert post(port, send, "{}", "text/plain")[0] == 415                   # what another website could send unasked
-    assert post(port, send, "x" * (MAX_BODY + 1))[0] == 413
+def test_a_refreshed_player_catches_up():
+    a, b, old = link("""const g = guest(); let w = join(g, 'G'); g.side.send({ i: 0 }); host.add({ i: 1 }, 0); w.pump();
+        const again = guest(); again.side.start = (seed, old) => { again.log.old = old; again.side.send({ i: 2 }); };
+        w = join(again, 'G'); return [told, again.log, again.log.old];""")
+    assert a == b and old == 2 and sorted(m["i"] for m in a) == [0, 1, 2] and a[-1]["i"] == 2
 
 
-def test_server_only_shares_the_website(port):
-    def get(path):
-        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-        c.request("GET", path)
-        return c.getresponse().status
-    assert get("/game.html") == 200 and get("/data.json") == 200
-    assert [get(p) for p in ("/fonts/", "/../README.md", "/..%2FREADME.md", "/%2e%2e/cricket_ai/game.py")] == [404] * 4
+def test_a_third_browser_is_refused_and_cannot_speak():
+    full, count, here = link("""const g = guest(); join(g, 'G'); const w = wire(); host.hear(w, { hello: 'X' }); host.hear(w, { m: { i: 9 } });
+        host.hear(w, null); host.hear(w, { hello: '' }); return [w.got, told.length, here];""")
+    assert full == [{"full": True}] and count == 0 and here == [True]
+
+
+def test_bad_or_huge_messages_are_ignored():
+    assert link("const g = guest(), w = join(g, 'G'); for (const m of [1, 'x', [1], null, { x: 'y'.repeat(20000) }]) host.hear(w.down, { m }); return told.length;") == 0
+
+
+def test_match_codes_are_long_enough_not_to_be_guessed():
+    a, b = link("return [newMatch(), joinMatch('ABCDEF')];")
+    assert re.fullmatch("[A-HJKMNP-Z]{6}", a["room"]) and len(a["token"]) == 16 and a["token"] != b["token"] and (a["seat"], b["seat"]) == (0, 1)
 
 
 def test_game_does_not_reuse_the_analyst_pages_ids():

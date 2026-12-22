@@ -1,8 +1,9 @@
-/* The two-player match: screens, controls and the 3D replay. Physics and rules are in sim.js; the server only passes messages. */
+/* The two-player match: screens, controls and the 3D replay. Physics and rules are in sim.js, the connection in link.js. */
 import * as T from './vendor/three.js';
 import { KIT, calm, createGround, prepare, shape, still, v } from './ground.js';
 import { MODES, spotsFor } from './fields.js';
 import * as C from './sim.js';
+import { connect, joinMatch, newMatch } from './link.js';
 
 const $ = id => document.getElementById(id), now = () => performance.now() / 1000;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -11,40 +12,20 @@ const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 const data = await (await fetch('data.json')).json();
 
 /* ---------- talking to the other player ---------- */
-let me = JSON.parse(sessionStorage.getItem('match') || 'null'), S = null, who = [0, false, false], outbox = Promise.resolve(), first = true;
-async function api(path) {
-  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => null);
-  if (!r) throw Error('Cannot reach the game. Is it still running on the other computer?');
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw Error(body.error || 'The game server is not running here. Start it with: python -m cricket_ai.game');
-  return body;
-}
-function send(m) {                                          // one at a time, in order, and again if the Wi-Fi drops
-  outbox = outbox.then(async () => {
-    for (let tries = 0; tries < 20; tries++) {
-      const r = await fetch(`api/send?room=${me.room}&token=${me.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) }).catch(() => null);
-      if (r) return;
-      await new Promise(done => setTimeout(done, 500));
-    }
-  });
-}
-function enter(seat) {
-  me = seat; sessionStorage.setItem('match', JSON.stringify(me)); first = true;
-  const events = new EventSource(`api/events?room=${me.room}&token=${me.token}`);
-  let old = 0, seen = 0;
-  events.addEventListener('start', e => {
-    if (!first) return;
-    first = false; const s = JSON.parse(e.data); S = C.fresh(s.seed); old = s.old;
-    send({ k: 'name', name: $('name').value });
-    if (!old) draw();
-  });
-  events.onmessage = e => { seen++; take(JSON.parse(e.data), seen <= old); if (seen === old) resume(); };
-  events.addEventListener('who', e => { who = JSON.parse(e.data); draw(); });
-  events.onerror = () => {
-    if (events.readyState !== EventSource.CLOSED) return;   // it reconnects by itself
-    // Closing or refreshing the page also lands here. Waiting a moment keeps the seat, because a page that is going away never gets there.
-    setTimeout(() => { sessionStorage.removeItem('match'); me = S = act = null; $('error').textContent = 'That match has ended. Start a new one.'; draw(); }, 800);
+let me = JSON.parse(sessionStorage.getItem('match') || 'null'), S = null, who = [0, false, false], ready = false, link = null, early = [];
+const send = m => (link ? link.send(m) : early.push(m));
+function enter(match) {
+  me = match; ready = false; link = null; early = []; who = [0, false, false]; let old = 0, seen = 0;
+  const save = () => sessionStorage.setItem('match', JSON.stringify(me));
+  save();
+  const on = {
+    start(seed, n) { S = C.fresh(seed); old = n; send({ k: 'name', name: $('name').value }); if (!old) draw(); },
+    say(m) { seen++; take(m, seen <= old); if (seen === old) resume(); },
+    who(w) { who = w; draw(); },
+    ready() { ready = true; draw(); },
+    fail(text) { sessionStorage.removeItem('match'); me = S = act = link = null; $('error').textContent = text; draw(); },
   };
+  link = connect(me, on, save); early.splice(0).forEach(send); draw();
 }
 
 /* ---------- who is who ---------- */
@@ -92,9 +73,9 @@ const timing = e => (Math.abs(e) < .045 ? 'Timed perfectly' : `${Math.abs(e).toF
 
 /* ---------- screens ---------- */
 function draw() {
-  const step = !me || !S ? 'start' : who[0] < 2 ? 'invite' : { teams: 'squads', toss: 'toss', bowler: 'attack', over: 'finish' }[S.phase];
+  const step = !me ? 'start' : !S ? 'joining' : who[0] < 2 ? 'invite' : { teams: 'squads', toss: 'toss', bowler: 'attack', over: 'finish' }[S.phase];
   const hold = act && (S?.phase === 'bowler' || S?.phase === 'over'), playing = S && !['teams', 'toss'].includes(S.phase) && who[0] === 2;
-  for (const id of ['start', 'invite', 'squads', 'toss', 'attack', 'finish']) $(id).hidden = id !== step;
+  for (const id of ['start', 'joining', 'invite', 'squads', 'toss', 'attack', 'finish']) $(id).hidden = id !== step;
   $('card').hidden = !step || !!hold;
   if (S) document.body.dataset.team = S.teams[me.seat] ?? 'mi';
   const gone = S && who[0] === 2 && !who[2 - me.seat];
@@ -102,7 +83,7 @@ function draw() {
   $('board').hidden = !playing; if (playing) drawBoard();
   $('bowling').hidden = !(playing && !batting() && ['ready', 'runup'].includes(S.phase) && (!act || S.phase === 'runup'));
   $('batting').hidden = !(playing && batting() && ['ready', 'runup', 'ball', 'live'].includes(S.phase) && inn().bowlers.length);
-  if (step === 'invite') { const link = `${me.address}?room=${me.room}`; $('link').textContent = link; $('room').textContent = me.room; }
+  if (step === 'invite') { $('link').textContent = invitation(); $('room').textContent = me.room; $('waiting').textContent = ready ? 'Waiting for them to join. Keep this page open.' : 'Getting the match ready.'; $('share').disabled = !ready; }
   if (step === 'squads') {
     const mine = S.teams[me.seat], theirs = S.teams[1 - me.seat], other = S.names[1 - me.seat];
     $('picked').textContent = theirs ? `${other} picked ${data.teams[theirs].name}.` : mine ? `Waiting for ${other} to pick.` : '';
@@ -224,12 +205,12 @@ addEventListener('keydown', e => {
 /* ---------- other buttons ---------- */
 $('name').value = localStorage.getItem('name') ?? '';
 $('name').onchange = () => localStorage.setItem('name', $('name').value);
-const start = path => async e => {
-  e.preventDefault(); $('error').textContent = '';
-  try { enter(await api(path())); } catch (x) { $('error').textContent = x.message; }
+const invitation = () => `${location.origin}${location.pathname}?room=${me.room}`;
+$('create').onclick = () => { $('error').textContent = ''; enter(newMatch()); };
+$('join').onsubmit = e => { e.preventDefault(); $('error').textContent = ''; enter(joinMatch($('code').value.toUpperCase())); };
+$('share').onclick = async () => {
+  try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Two-over match', url: invitation() }); else { await navigator.clipboard.writeText(invitation()); $('share').textContent = 'Link copied'; } } catch { /* they closed the share sheet, or can select the link by hand */ }
 };
-$('create').onclick = start(() => 'api/create');
-$('join').onsubmit = start(() => `api/join?room=${encodeURIComponent($('code').value.toUpperCase())}`);
 $('sides').onclick = e => { const b = e.target.closest('button'); if (b) send({ k: 'team', team: b.dataset.k }); };
 $('choose').onclick = e => { const b = e.target.closest('button'); if (b) send({ k: 'choose', bat: !!b.dataset.bat }); };
 $('bowlers').onclick = e => { const b = e.target.closest('button'); if (b) send({ k: 'bowler', id: b.dataset.p }); };
@@ -347,6 +328,6 @@ const zone = t => part(t, .3, C.CUE + .2) * 100; Object.assign($('meter').lastCh
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize(); setTimeout(() => prepare(), 1500);
 document.body.dataset.team = 'mi';
-const invited = new URLSearchParams(location.search).get('room'); if (invited) $('code').value = invited.slice(0, 4).toUpperCase();
+const invited = new URLSearchParams(location.search).get('room'); if (invited) $('code').value = invited.slice(0, 6).toUpperCase();
 if (me) enter(me); else draw();
 tick();
