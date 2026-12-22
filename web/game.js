@@ -42,7 +42,8 @@ function enter(seat) {
   events.addEventListener('who', e => { who = JSON.parse(e.data); draw(); });
   events.onerror = () => {
     if (events.readyState !== EventSource.CLOSED) return;   // it reconnects by itself
-    sessionStorage.removeItem('match'); me = S = act = null; $('error').textContent = 'That match has ended. Start a new one.'; draw();
+    // Closing or refreshing the page also lands here. Waiting a moment keeps the seat, because a page that is going away never gets there.
+    setTimeout(() => { sessionStorage.removeItem('match'); me = S = act = null; $('error').textContent = 'That match has ended. Start a new one.'; draw(); }, 800);
   };
 }
 
@@ -91,9 +92,9 @@ const timing = e => (Math.abs(e) < .045 ? 'Timed perfectly' : `${Math.abs(e).toF
 
 /* ---------- screens ---------- */
 function draw() {
-  const step = !me || !S ? 'start' : who[0] < 2 ? 'invite' : { teams: 'teams', toss: 'toss', bowler: 'attack', over: 'finish' }[S.phase];
+  const step = !me || !S ? 'start' : who[0] < 2 ? 'invite' : { teams: 'squads', toss: 'toss', bowler: 'attack', over: 'finish' }[S.phase];
   const hold = act && (S?.phase === 'bowler' || S?.phase === 'over'), playing = S && !['teams', 'toss'].includes(S.phase) && who[0] === 2;
-  for (const id of ['start', 'invite', 'teams', 'toss', 'attack', 'finish']) $(id).hidden = id !== step;
+  for (const id of ['start', 'invite', 'squads', 'toss', 'attack', 'finish']) $(id).hidden = id !== step;
   $('card').hidden = !step || !!hold;
   if (S) document.body.dataset.team = S.teams[me.seat] ?? 'mi';
   const gone = S && who[0] === 2 && !who[2 - me.seat];
@@ -102,7 +103,7 @@ function draw() {
   $('bowling').hidden = !(playing && !batting() && ['ready', 'runup'].includes(S.phase) && (!act || S.phase === 'runup'));
   $('batting').hidden = !(playing && batting() && ['ready', 'runup', 'ball', 'live'].includes(S.phase) && inn().bowlers.length);
   if (step === 'invite') { const link = `${me.address}?room=${me.room}`; $('link').textContent = link; $('room').textContent = me.room; }
-  if (step === 'teams') {
+  if (step === 'squads') {
     const mine = S.teams[me.seat], theirs = S.teams[1 - me.seat], other = S.names[1 - me.seat];
     $('picked').textContent = theirs ? `${other} picked ${data.teams[theirs].name}.` : mine ? `Waiting for ${other} to pick.` : '';
     $('sides').innerHTML = Object.entries(data.teams).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === mine}" ${k === theirs ? 'disabled' : ''}><i style="background:${KIT[k].shirt}"></i>${esc(t.name)}</button>`).join('');
@@ -126,7 +127,7 @@ function drawBoard() {
   for (let i = s.log.length - 1, legal = s.balls; i >= 0; i--) { if (!s.log[i].x) legal--; if (legal < full) break; from = i; n++; }
   $('balls').innerHTML = s.log.slice(from).map(b => `<li class="${b.w ? 'out' : b.r >= 4 ? 'big' : ''}">${mark(b)}</li>`).join('');
   const name = k => { const p = batter(k), c = s.cards[k]; return p ? `${p.name.split(' ').at(-1)} ${c?.runs ?? 0} (${c?.balls ?? 0})` : ''; };
-  $('pair').textContent = `${name(s.striker)}*  ${name(s.partner)}${s.bowlers.length ? `  v ${bowlerNow().name.split(' ').at(-1)}` : ''}`;
+  $('pair').innerHTML = [`${name(s.striker)}*`, name(s.partner), s.bowlers.length ? `v ${bowlerNow().name.split(' ').at(-1)}` : ''].map(x => `<span>${esc(x)}</span>`).join(' ');
 }
 function drawResult() {
   const w = S.result.winner; $('winner').textContent = w === null ? S.result.text : `${w === me.seat ? 'You win' : `${S.names[w]} wins`} ${S.result.text}`;

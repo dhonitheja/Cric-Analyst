@@ -26,13 +26,15 @@
 #cards { display: grid; gap: 1rem; } #cards table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #cards caption { text-align: left; font: 700 1.4rem Barlow, sans-serif; color: var(--ink); } #cards td { padding: .15rem 0; } #cards td + td { text-align: right; padding-left: .6rem; } #cards small { color: var(--ink3); }
 
 #board { position: absolute; left: 50%; top: max(.7rem, env(safe-area-inset-top)); translate: -50% 0; width: max-content; max-width: calc(100% - 1.4rem); padding: .5rem 1.1rem .6rem; border-radius: 10px; background: var(--glass); display: grid; grid-template-columns: auto auto; column-gap: 1.6rem; align-items: center; }
+.total span { white-space: nowrap; }
 .total { display: flex; align-items: baseline; gap: .6rem; color: var(--ink); } .total b { font: 700 1.25rem Barlow, sans-serif; } .total strong { font: 700 2rem/1 Barlow, sans-serif; font-variant-numeric: tabular-nums; }
 #balls { display: flex; flex-wrap: wrap; gap: .3rem; list-style: none; padding: 0; justify-content: end; min-height: 1.7rem; } #balls li { min-width: 1.7rem; height: 1.7rem; padding: 0 .3rem; border-radius: 1rem; display: grid; place-items: center; background: var(--s3); color: var(--ink); font-size: .85rem; font-weight: 700; }
 #balls .big { background: var(--ink); color: var(--s0); } #balls .out { background: #d4452f; color: #fff; }
 #need { order: 1; font-size: .92rem; } #pair { order: 2; font-size: .92rem; text-align: right; }
 #call { position: absolute; left: 0; right: 0; top: 24%; text-align: center; pointer-events: none; color: #fff; font: 700 clamp(2.6rem, 8vw, 5.5rem)/1 Barlow, sans-serif; text-shadow: 0 2px 18px rgb(0 0 0 / .65); }
 #call small { display: block; margin-top: .5rem; font: 500 1.05rem Inter, sans-serif; }
-#away { position: absolute; left: 50%; bottom: 1rem; translate: -50% 0; z-index: 3; padding: .6rem 1rem; border-radius: 8px; background: #7a2417; color: #fff; }
+#pair span { display: inline-block; white-space: nowrap; }
+#away { position: absolute; left: 50%; top: 9rem; width: max-content; max-width: calc(100% - 2rem); translate: -50% 0; z-index: 3; padding: .6rem 1rem; border-radius: 8px; background: #7a2417; color: #fff; }
 
 .panel { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; align-items: end; gap: 1rem; }
 .panel svg { touch-action: none; cursor: crosshair; }

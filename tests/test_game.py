@@ -206,3 +206,10 @@ def test_server_only_shares_the_website(port):
         return c.getresponse().status
     assert get("/game.html") == 200 and get("/data.json") == 200
     assert [get(p) for p in ("/fonts/", "/../README.md", "/..%2FREADME.md", "/%2e%2e/cricket_ai/game.py")] == [404] * 4
+
+
+def test_game_does_not_reuse_the_analyst_pages_ids():
+    """Both pages share style.css, where a rule such as #teams on phones would hide the other page's element."""
+    ids = set(re.findall(r'id="([\w-]+)"', (WEB / "game.html").read_text(encoding="utf-8")))
+    css = re.sub(r"\{[^}]*\}", "{}", (WEB / "style.css").read_text(encoding="utf-8").replace("@media", ""))
+    assert ids & set(re.findall(r"#([a-z][\w-]*)", css)) <= {"toss"}          # #toss is only styled inside .dock

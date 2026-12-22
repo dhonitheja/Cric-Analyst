@@ -60,6 +60,20 @@ python -m pytest -q                                           # rule, leakage, b
 
 Add another team: `python scripts/make_squad_template.py "Royal Challengers Bengaluru" 2026 configs/squads/ipl_2026/rcb.json`, then fill in the overseas / wicketkeeper / captain flags.
 
+## Two-player match
+
+Two friends on the same Wi-Fi play a live match in the browser, on laptops or phones: one bowls, one bats, then they swap. Two overs and three wickets each.
+
+```
+python -m cricket_ai.game
+```
+
+Open the address it prints, press "Start a match", and send your friend the address it shows. Windows may ask whether Python may use the network: allow private networks, or your friend cannot connect. `--only-here` accepts players on this computer only. Anyone on the same Wi-Fi can open the pages while it runs, and nothing leaves your network.
+
+- **Physics** (`web/sim.js`): gravity, air drag, bounce, swing and spin, simplified. The ball travels to the bat at 55% of real speed, because nobody can react to full speed through a screen. After the hit it moves at real speed.
+- **Skill first:** timing, aim and shot choice decide most of it. The ratings above change the batter's timing window by at most 20% and the bowler's accuracy by at most 32%. Player bodies are generic, not likenesses.
+- **Rules:** wides, no-balls, free hits, catches, bowled, run outs and ties. There is no lbw, stumping, bye or review yet.
+
 ## Backtest: IPL 2025 and 2026
 
 For a stricter availability check, `--pool observed` permits only players who appeared for that team earlier in the season. It has no future-squad leakage, but excludes debutants and only scores matches whose full actual twelve are in that observed pool. It is a conservative proxy, not proof of who was fit or contracted. `--pool dated` requires a sourced roster for every team sheet and writes a separate CSV. Each player needs a Cricsheet name and ID, an HTTPS source URL, and the source's publication date before the match. The loader checks identity and dates, but cannot verify that the page really supports the claim or that a registered player was fit to play. Build this file from independently dated squad and availability sources; do not derive it from the match being evaluated. The figures below remain from the season-pool run until the dated roster is complete and rerun.
