@@ -12,3 +12,21 @@ jobs:
       # Cricsheet does not serve the data zip to GitHub's runners, so tests that need
       # the database (data leakage) are skipped here. Run them locally after ingest.
       - run: python -m pytest -q -rs
+
+  # Puts web/ on GitHub Pages, only from main and only when the tests pass.
+  # Needs Settings > Pages > Source set to "GitHub Actions" once.
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - uses: actions/deploy-pages@v4

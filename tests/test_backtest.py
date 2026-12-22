@@ -43,7 +43,7 @@ def test_dated_pool_requires_coverage(tmp_path):
     path = tmp_path / "rosters.json"
     path.write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="Missing dated roster"):
-        dated_pools([{"match_id": "1", "teams": {"A": {}}}], str(path))
+        dated_pools([{"match_id": "1", "teams": {"A": {}}}], str(path), registry={})
 
 
 def test_dated_pool_checks_identity_and_publication(tmp_path):
