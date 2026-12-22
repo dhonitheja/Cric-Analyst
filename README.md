@@ -72,7 +72,9 @@ Dated roster format (the example shows the shape, not a complete roster):
 }}}}
 ```
 
-The observed-pool run scores 128 of 296 team sheets. On those **same 128 sheets**, the model shares 10.0 of 12 players with the actual team, a random 12 from the pool shares 8.6, and repeating the previous twelve shares 11.0. Another 123 sheets cannot be compared because the actual team includes someone who had not previously appeared for that side that season; 19 have no prior roster, 16 did not use an Impact Player, and 10 produce no legal model team. These results describe a selected subset, so they are not a replacement for a sourced match-day roster backtest.
+The observed-pool run scores 128 of 296 team sheets: the model shares 10.0 of 12 players with the actual team and a random 12 from the pool shares 8.6. On the **same 122 sheets with a previous recorded twelve**, the model shares 10.0, random shares 8.6, and repeating the previous twelve shares 11.0. Both baseline values are saved beside the model result in `data/backtest_observed.csv`. Another 123 sheets cannot be compared because the actual team includes someone who had not previously appeared for that side that season; 19 have no prior roster, 16 did not use an Impact Player, and 10 produce no legal model team. These results describe a selected subset, so they are not a replacement for a sourced match-day roster backtest.
+
+When a squad player has a Cricsheet person ID in `configs/player_styles.json`, the picker now checks that the ID and IPL name agree with earlier match records before assigning ratings. A mismatch stops the run instead of silently giving that player a newcomer prior. The 24 players without an ID or IPL record remain unresolved; check their identity when new match data arrives.
 
 For each of the 148 matches, players were rated using only earlier matches. The solver then picked a team, and we compared it with the team that actually played. **This does not show that the model beats coaches, and on this evidence it does not predict results.**
 

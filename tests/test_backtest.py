@@ -6,14 +6,26 @@ import json
 import os
 
 import duckdb
+import pandas as pd
 import pytest
 
 from cricket_ai.solver import solve
-from scripts.backtest import DB, FACTS, evaluate, read_match, season_pools, observed_pools, dated_pools
+from scripts.backtest import DB, FACTS, evaluate, read_match, season_pools, observed_pools, dated_pools, add_baselines
 from scripts.build_player_facts import classify
 from tests.test_rules import RULES, check, exposure, random_squad
 
 needs_db = pytest.mark.skipif(not (os.path.exists(DB) and os.path.isdir("data/raw")), reason="data not built")
+
+
+def test_baselines_use_previous_actual_even_if_its_model_was_not_scoreable():
+    df = pd.DataFrame([
+        {"match_id": "1", "date": "2025-01-01", "season": "2025", "team": "A", "actual": ["a", "b"], "pool": None, "common": None},
+        {"match_id": "2", "date": "2025-01-02", "season": "2025", "team": "A", "actual": ["a", "c"], "pool": 15, "common": 10},
+    ])
+    result = add_baselines(df)
+    assert pd.isna(result.loc[0, "previous_common"])
+    assert result.loc[1, "previous_common"] == 1
+    assert result.loc[1, "random_common"] == pytest.approx(144 / 15)
 
 
 def test_observed_pool_never_sees_future_players():

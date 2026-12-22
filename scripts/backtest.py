@@ -241,6 +241,17 @@ def chart(common: pd.Series, path: str) -> None:
         f.write("\n".join(out) + "\n")
 
 
+def add_baselines(df: pd.DataFrame) -> pd.DataFrame:
+    """Attach both baselines to the exact sheets on which the model is scored."""
+    out = df.sort_values(["date", "match_id", "team"]).copy()
+    previous = out.groupby(["season", "team"]).actual.shift()
+    out["previous_common"] = [len(set(a) & set(b)) if isinstance(a, list) and isinstance(b, list) else float("nan")
+                              for a, b in zip(out.actual, previous)]
+    out["random_common"] = 144 / out.pool
+    out.loc[out.common.isna(), ["previous_common", "random_common"]] = float("nan")
+    return out.reset_index(drop=True)
+
+
 def report(df: pd.DataFrame) -> None:
     print(f"{df.match_id.nunique()} matches, {len(df)} team sheets")
     print(df.status.value_counts().to_string(), "\n")
@@ -250,16 +261,13 @@ def report(df: pd.DataFrame) -> None:
         return
     print("Most overseas players in an actual team:", int(df.actual_overseas.max()))
     # Yardsticks: a random 12 from the same pool, and simply repeating the team's last 12.
-    chance = (144 / ok.pool).mean()
+    chance = ok.random_common.mean()
     print(f"All scoreable sheets ({len(ok)}): model {ok.common.mean():.2f}, "
           f"random 12 from the same pool {chance:.2f}")
-    sheets = df[df.actual.notna()].sort_values("date")
-    last = sheets.groupby(["season", "team"]).actual.shift()
-    both = sheets[last.notna() & sheets.common.notna()]
-    repeat = [len(set(a) & set(b)) for a, b in zip(both.actual, last[both.index])]
-    if repeat:
+    both = ok[ok.previous_common.notna()]
+    if not both.empty:
         print(f"Same sheets with a previous lineup ({len(both)}): model {both.common.mean():.2f}, "
-              f"random {(144 / both.pool).mean():.2f}, previous twelve {sum(repeat) / len(repeat):.2f}")
+              f"random {both.random_common.mean():.2f}, previous twelve {both.previous_common.mean():.2f}")
     print(ok.groupby("season").common.agg(["mean", "size"]).round(2).to_string(), "\n")
     print(ok.groupby("team").common.mean().sort_values().round(2).to_string(), "\n")
 
@@ -309,7 +317,7 @@ def main() -> None:
     jobs = [(matches[i::workers * 3], pools, facts, batting) for i in range(workers * 3)]
     with ProcessPoolExecutor(workers) as ex:
         df = pd.DataFrame([r for rows in ex.map(_work, jobs) for r in rows])
-    df = df.sort_values(["date", "match_id", "team"]).reset_index(drop=True)
+    df = add_baselines(df)
     base = "data/backtest.csv" if a.pool == "season" else f"data/backtest_{a.pool}.csv"
     out = base.replace(".csv", "_world.csv") if a.batting == "world" else base
     df.to_csv(out, index=False)

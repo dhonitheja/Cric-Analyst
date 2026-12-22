@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
 import duckdb
 import pandas as pd
@@ -23,7 +24,33 @@ def load_squad(path: str) -> tuple[dict, pd.DataFrame]:
         cfg = json.load(f)
     df = pd.DataFrame(cfg["players"]).rename(columns={"name": "player"})
     df = df[df["available"]].copy()
+    styles = Path("configs/player_styles.json")
+    if styles.exists():
+        identities = json.loads(styles.read_text(encoding="utf-8"))
+        df["person_id"] = df["player"].map(lambda p: identities.get(p, {}).get("id"))
     return cfg, df
+
+
+def validate_squad_identity(con, squad: pd.DataFrame, as_of: str) -> None:
+    """Reject name/Cricsheet-ID conflicts before rating a squad."""
+    if squad.player.duplicated().any():
+        raise ValueError(f"Duplicate squad player: {squad.loc[squad.player.duplicated(), 'player'].iloc[0]}")
+    if "person_id" not in squad:
+        return  # Historical backtest pools already come from Cricsheet match registries.
+    known = con.execute("""SELECT DISTINCT mp.player, mp.player_id FROM match_players mp
+                           JOIN matches m USING (match_id) WHERE m.date < CAST(? AS DATE)""", [as_of]).fetchall()
+    names_by_id: dict[str, set[str]] = {}
+    ids_by_name: dict[str, set[str]] = {}
+    for name, person_id in known:
+        names_by_id.setdefault(person_id, set()).add(name)
+        ids_by_name.setdefault(name, set()).add(person_id)
+    for p, person_id in squad[["player", "person_id"]].itertuples(index=False, name=None):
+        if pd.isna(person_id):
+            continue
+        if person_id in names_by_id and p not in names_by_id[person_id]:
+            raise ValueError(f"{p} has Cricsheet ID {person_id}, but IPL records name it {sorted(names_by_id[person_id])}")
+        if p in ids_by_name and person_id not in ids_by_name[p]:
+            raise ValueError(f"{p} has Cricsheet ID {person_id}, but IPL records use {sorted(ids_by_name[p])}")
 
 
 def load_rules(path: str = "configs/tournaments/ipl.json") -> Rules:
@@ -38,6 +65,7 @@ def load_rules(path: str = "configs/tournaments/ipl.json") -> Rules:
 
 def rate_squad(con, squad: pd.DataFrame, as_of: str, cfg: RatingConfig = RatingConfig(), batting: pd.DataFrame | None = None):
     """batting: optional replacement batting ratings by player name, from world.batting."""
+    validate_squad_identity(con, squad, as_of)
     r = player_ratings(con, squad["player"].tolist(), as_of, cfg)
     if batting is not None:
         r[batting.columns] = batting.loc[r.player].to_numpy()

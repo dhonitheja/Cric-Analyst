@@ -1,0 +1,208 @@
+"""The two-player match: physics and rules in web/sim.js (run in Node), and the server that joins the two players."""
+import http.client
+import json
+import re
+import subprocess
+import threading
+from pathlib import Path
+
+import pytest
+
+from cricket_ai.game import MAX_BODY, make_server
+
+WEB = Path(__file__).resolve().parent.parent / "web"
+
+
+def js(body: str):
+    code = f"import * as C from {json.dumps((WEB / 'sim.js').as_uri())};\nconst out = (() => {{ {body} }})();\nconsole.log(JSON.stringify(out));"
+    r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+SETUP = """
+const bowler = { kind: 'pace', style: 'Right-arm fast', bowl: [0, 0, 0] }, right = { hand: 'R', bat: [0, 0, 0] }, left = { hand: 'L', bat: [0, 0, 0] };
+const far = Array.from({ length: 11 }, () => [0, 60, '']);
+const good = (x = 0, z = -4) => ({ ...C.delivery(bowler, 'straight', { x, z }, 0, 1), x, z });
+const start = (s = C.fresh(1)) => [{ k: 'team', by: 0, team: 'mi' }, { k: 'team', by: 1, team: 'csk' }, { k: 'choose', by: s.tossWon, bat: s.tossWon === 0 }, { k: 'bowler', by: 1, id: 'a' }].reduce(C.next, s);
+const ball = (s, r) => [{ k: 'runup', by: 1 - s.bat }, { k: 'ball', by: 1 - s.bat, d: {} }, { k: 'hit', by: s.bat, out: {} }, { k: 'done', by: s.bat, r: { runs: 0, extra: '', wicket: '', ...r } }].reduce(C.next, s);
+const nextOver = (s, id) => C.next(s, { k: 'bowler', by: 1 - s.bat, id });
+"""
+
+
+def test_ball_lands_where_aimed_and_reaches_the_batter():
+    for x, z in ((0, -8), (-.5, -4), (.3, 0)):
+        p, bat, stumps = js(SETUP + f"const d = good({x}, {z}), f = C.flight(d); return [f.at(f.bounce), f.at(f.bat), f.at(f.stumps)];")
+        assert p == pytest.approx([x, .036, z], abs=.01)
+        assert bat[2] == pytest.approx(-8.6) and stumps[2] == pytest.approx(-10.06) and 0 < bat[1] < 2
+
+
+def test_swing_and_spin_move_the_right_way():
+    r = js("""const at = (kind, ball) => { const f = C.flight({ ...C.delivery({ kind, style: 'Right-arm', bowl: [0, 0, 0] }, ball, { x: 0, z: -4 }, 0, 1), x: 0 }); return f.at(f.stumps)[0] - f.at(f.bounce)[0]; };
+        return [at('off', 'stock') - at('off', 'arm'), at('leg', 'stock') - at('leg', 'arm'), at('pace', 'in') - at('pace', 'straight'), at('pace', 'away') - at('pace', 'straight')];""")
+    assert r[0] > 0 > r[1] and r[2] > 0 > r[3]
+
+
+def test_late_release_is_a_no_ball_and_good_timing_is_accurate():
+    r = js("""const b = { kind: 'pace', style: '', bowl: [0, 0, 0] }, miss = tap => { let s = 0; for (let i = 0; i < 400; i++) s += Math.abs(C.delivery(b, 'straight', { x: 0, z: -4 }, tap, i).x); return s / 400; };
+        return [C.delivery(b, 'straight', { x: 0, z: -4 }, .2, 1).noBall, C.delivery(b, 'straight', { x: 0, z: -4 }, null, 1).noBall, C.delivery(b, 'straight', { x: 0, z: -4 }, .05, 1).noBall, miss(0), miss(.15)];""")
+    assert r[:3] == [True, True, False] and r[3] < r[4] / 3
+
+
+def test_missing_a_straight_ball_is_bowled_and_a_wide_is_a_wide():
+    r = js(SETUP + "return [[0, null], [0, { type: 'ground', angle: 0, err: .5 }], [-.5, null], [-1.3, null]].map(([x, shot]) => C.play(good(x, -6), right, shot, far).how);")
+    assert r == ["bowled", "bowled", "left", "wide"]
+
+
+def test_wides_depend_on_the_batters_hand():
+    assert js(SETUP + "return [C.isWide(good(.7, -8), false), C.isWide(good(.7, -8), true), C.isWide(good(-.7, -8), false), C.isWide(good(-.7, -8), true)];") == [True, False, False, True]
+
+
+def test_well_timed_shots_go_where_aimed():
+    r = js(SETUP + """return [right, left].flatMap(b => [-60, 0, 60].map(angle => { const p = C.play(good(angle < 0 ? (b === left ? .4 : -.4) : 0), b, { type: 'ground', angle, err: 0 }, far).path; const q = p[Math.min(20, p.length - 1)]; return [q[0], q[2] + 8.4]; }));""")
+    (off, off_z), (mid, mid_z), (leg, leg_z) = r[:3]
+    assert off < -5 and leg > 5 and abs(mid) < 4 and mid_z > 10          # off side is -x for a right-hander
+    assert r[3][0] > 5 and r[5][0] < -5                                  # and +x for a left-hander
+
+
+def test_lofted_shot_carries_for_six_and_ground_shot_for_four():
+    r = js(SETUP + "const g = [[0, -60, '']]; return ['loft', 'ground'].map(type => { let best = 0; for (let i = 0; i < 40; i++) best = Math.max(best, C.play({ ...good(), seed: i }, right, { type, angle: 0, err: 0 }, g).runs); return best; });")
+    assert r == [6, 4]
+
+
+def test_outcomes_are_sane_for_any_shot():
+    """Random balls and shots: the ball stays above ground and inside the ground, and every ball ends."""
+    bad = js(SETUP + """const roll = C.dice(3), bad = [];
+        const field = [[-20, 3, ''], [19, 4, ''], [-9, 20, ''], [9, 20, ''], [-60, -9, ''], [55, 23, ''], [21, 57, ''], [-21, 57, ''], [11, -24, ''], [-.75, 6.6, 'bowler'], [-.5, -17.5, 'keeper']];
+        for (let i = 0; i < 3000; i++) {
+          const d = C.delivery(bowler, ['straight', 'in', 'away', 'slower'][i % 4], { x: roll() * 3 - 1.5, z: roll() * 10 - 9 }, roll() * .5 - .25, i);
+          const o = C.play(d, i % 2 ? right : left, { type: ['ground', 'loft', 'block'][i % 3], angle: roll() * 360 - 180, err: roll() * .5 - .25 }, field), r = C.verdict(d, right, o, [0, 1, 2, 3], i % 5 === 0);
+          const ok = o.path.every(p => p.every(Number.isFinite) && p[1] >= .03 && Math.hypot(p[0], p[2]) < 67.5) && o.end > 0 && o.end < 25 && [0, 1, 2, 3, 4, 5, 6].includes(r.runs) && JSON.stringify(o).length < 40000;
+          if (!ok) bad.push([i, o.how, o.end, r]);
+        } return bad.slice(0, 3);""")
+    assert bad == []
+
+
+def test_running_and_run_outs():
+    out = "{ path: [[0, 0, 0]], end: 7, runs: 0 }"
+    r = js(f"return [[], [.5], [.5, 1], [.5, 1, 2], [5], [8]].map(c => C.running({out}, c));")
+    assert [(x["runs"], x["runOut"]) for x in r] == [(0, False), (1, False), (2, False), (2, True), (0, True), (0, False)]
+    assert js("return C.running({ path: [[0, 0, 0]], end: 3, runs: 4, boundary: true }, [1]);") == {"runs": 4, "runOut": False}
+
+
+def test_no_ball_and_free_hit_save_the_batter():
+    r = js("const o = { how: 'bowled', path: [], end: .5, runs: 0, wicket: true }; return [[false, false], [true, false], [false, true]].map(([noBall, free]) => C.verdict({ noBall }, {}, o, [], free).wicket);")
+    assert r == ["bowled", "", ""]
+
+
+def test_innings_flow():
+    r = js(SETUP + """let s = start(); const seen = [[s.phase, s.bat]];
+        s = ball(s, { runs: 1 }); seen.push([s.score[0].striker, s.score[0].partner]);
+        s = ball(s, { extra: 'wide' }); seen.push([s.score[0].runs, s.score[0].balls]);
+        s = ball(s, { extra: 'no-ball', runs: 4 }); seen.push([s.score[0].runs, s.freeHit]);
+        s = ball(s, { wicket: 'caught' }); seen.push([s.score[0].wickets, s.score[0].striker, s.freeHit]);
+        for (let i = 0; i < 4; i++) s = ball(s, {}); seen.push([s.phase, s.score[0].balls]);
+        seen.push(nextOver(s, 'a') === s); s = nextOver(s, 'b');
+        for (let i = 0; i < 6; i++) s = ball(s, { runs: 2 }); seen.push([s.phase, s.innings, s.bat, s.score[0].runs]);
+        s = nextOver(s, 'c'); for (let i = 0; i < 3; i++) s = ball(s, { runs: 6 }); seen.push([s.phase, s.score[1].runs]);
+        s = ball(s, { runs: 6 }); seen.push([s.phase, s.result]); return seen;""")
+    assert r == [["ready", 0], [1, 0], [2, 1], [7, True], [1, 2, False], ["bowler", 6], True, ["bowler", 1, 1, 19], ["ready", 18],
+                 ["over", {"winner": 1, "text": "by 3 wickets"}]]
+
+
+def test_all_out_and_tie():
+    r = js(SETUP + """let s = start(); for (let i = 0; i < 3; i++) s = ball(s, { wicket: 'bowled' }); const out = [s.innings, s.score[0].wickets];
+        s = nextOver(s, 'c'); for (let i = 0; i < 6; i++) s = ball(s, {}); s = nextOver(s, 'd'); for (let i = 0; i < 6; i++) s = ball(s, {}); return [out, s.result];""")
+    assert r == [[1, 3], {"winner": None, "text": "Match tied"}]
+
+
+def test_messages_out_of_turn_change_nothing():
+    r = js(SETUP + """const s = start(), up = C.next(s, { k: 'runup', by: 1 }), done = { k: 'done', by: 0, r: { runs: 6, extra: '', wicket: '' } };
+        const live = ball(s, {}) && [{ k: 'ball', by: 1, d: {} }, { k: 'hit', by: 0, out: {} }].reduce(C.next, up);
+        return [C.next(s, { k: 'runup', by: 0 }) === s, C.next(s, done) === s, C.next(live, { ...done, by: 1 }) === live, C.next(live, { ...done, r: { ...done.r, runs: 60 } }) === live, C.next(s, { k: 'team', by: 0, team: 'x' }) === s];""")
+    assert r == [True] * 5
+
+
+def test_every_team_can_play():
+    data = json.loads((WEB / "data.json").read_text(encoding="utf-8"))
+    kinds = js("return Object.keys(C.BALLS);")
+    for t in data["teams"].values():
+        sheet = t["sheets"][""]["BAT_FIRST"]
+        assert len(sheet["order"]) == 11 and all(t["players"][p]["hand"] in ("L", "R") for p in sheet["order"])
+        assert len(set(sheet["sequence"])) >= 2 and all(t["players"][p]["kind"] in kinds for p in sheet["sequence"])
+
+
+def test_page_and_script_agree():
+    html, script = ((WEB / f).read_text(encoding="utf-8") for f in ("game.html", "game.js"))
+    assert set(re.findall(r"\$\('([\w-]+)'\)", script)) <= set(re.findall(r'id="([\w-]+)"', html))
+    assert not re.findall(r'(?:src|href)="https?://', html)
+
+
+# ---------- the server ----------
+
+@pytest.fixture
+def port():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .02}, daemon=True).start()
+    yield server.server_port
+    server.shutdown()
+    server.server_close()
+
+
+def post(port, path, body="{}", kind="application/json"):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    c.request("POST", path, body, {"Content-Type": kind})
+    r = c.getresponse()
+    return r.status, json.loads(r.read())
+
+
+def listen(port, p, last=None):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    c.request("GET", f"/api/events?room={p['room']}&token={p['token']}", headers={} if last is None else {"Last-Event-ID": str(last)})
+    return c.getresponse()
+
+
+def messages(r, n):
+    out = []
+    kind = ""
+    while len(out) < n:
+        line = r.readline().decode().strip()
+        if line.startswith("event:"):
+            kind = line[7:]
+        elif line.startswith("data:") and not kind:
+            out.append(json.loads(line[6:]))
+        elif not line:
+            kind = ""
+    return out
+
+
+def test_two_players_share_a_room(port):
+    _, a = post(port, "/api/create")
+    status, b = post(port, f"/api/join?room={a['room']}")
+    assert status == 200 and (a["seat"], b["seat"]) == (0, 1) and a["token"] != b["token"]
+    assert post(port, f"/api/join?room={a['room']}")[0] == 409              # a third player
+    assert post(port, "/api/join?room=ZZZZ1")[0] == 404
+    ears = listen(port, b)
+    for i in range(3):
+        assert post(port, f"/api/send?room={a['room']}&token={a['token']}", json.dumps({"k": "n", "i": i, "by": 1}))[0] == 200
+    assert messages(ears, 3) == [{"k": "n", "i": i, "by": 0} for i in range(3)]     # nobody can speak as the other player
+    assert [m["i"] for m in messages(listen(port, b, last=0), 2)] == [1, 2]         # picks up after a dropped connection
+
+
+def test_strangers_and_bad_messages_are_refused(port):
+    _, a = post(port, "/api/create")
+    send = f"/api/send?room={a['room']}&token={a['token']}"
+    assert post(port, f"/api/send?room={a['room']}&token=wrong")[0] == 403
+    assert listen(port, {"room": a["room"], "token": "wrong"}).status == 403
+    assert post(port, send, "[1]")[0] == 400 and post(port, send, "{")[0] == 400
+    assert post(port, send, "{}", "text/plain")[0] == 415                   # what another website could send unasked
+    assert post(port, send, "x" * (MAX_BODY + 1))[0] == 413
+
+
+def test_server_only_shares_the_website(port):
+    def get(path):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        c.request("GET", path)
+        return c.getresponse().status
+    assert get("/game.html") == 200 and get("/data.json") == 200
+    assert [get(p) for p in ("/fonts/", "/../README.md", "/..%2FREADME.md", "/%2e%2e/cricket_ai/game.py")] == [404] * 4

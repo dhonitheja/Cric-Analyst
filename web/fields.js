@@ -25,10 +25,13 @@ export function fieldFor(F, q, r, { phase, plan, match }) {
   const gap = (q.world ?? q).bat[i] - (r.world ?? r).bowl[i], [low, high] = F.cuts[phase], rated = gap <= low ? 0 : gap >= high ? 2 : 1;
   const { fix, shift, why } = match ? situation(match) : { shift: 0, why: [] };
   const mode = MODES[fix ?? Math.max(0, Math.min(2, rated + shift))];
-  const key = plan ? plan + (move === 'pace' ? '' : ' spin') : move;
-  const spots = F.plans[key][phase][mode].map(name => {
+  return { move, mode, rated: MODES[rated], why, spots: spotsFor(F, q, r, phase, mode, plan) };
+}
+/** Nine fielders for one plan, mirrored for a left-hander. The bowler and the keeper are extra. */
+export function spotsFor(F, q, r, phase, mode, plan = '') {
+  const move = F.moves[r.kind + q.hand], key = plan ? plan + (move === 'pace' ? '' : ' spin') : move;
+  return F.plans[key][phase][mode].map(name => {
     const [x, z] = F.spots[name];
     return { name, x: q.hand === 'L' ? -x : x, z, out: Math.hypot(x, Math.max(Math.abs(z) - 10.06, 0)) > 27.43 };
   });
-  return { move, mode, rated: MODES[rated], why, spots };
 }

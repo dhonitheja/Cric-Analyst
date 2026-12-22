@@ -74,7 +74,7 @@ def test_every_pair_of_teams_has_met():
 
 
 def test_every_team_has_a_name_and_colours():
-    js, stage, css = ((WEB / f).read_text(encoding="utf-8") for f in ("app.js", "stage.js", "style.css"))
+    js, stage, css = ((WEB / f).read_text(encoding="utf-8") for f in ("app.js", "ground.js", "style.css"))
     for key in DATA["teams"]:
         assert re.search(rf"\b{key}: '", js) and re.search(rf"\b{key}: {{ shirt", stage)
         assert f"\n[data-team={key}]" in css and f"[data-theme=day][data-team={key}]" in css
