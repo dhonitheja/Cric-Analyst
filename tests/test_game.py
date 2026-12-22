@@ -136,7 +136,7 @@ def test_page_and_script_agree():
 
 # ---------- the connection between the two browsers (web/link.js) ----------
 
-LINK = f"import {{ Host, Guest, newMatch, joinMatch }} from {json.dumps((WEB / 'link.js').as_uri())};"
+LINK = f"import {{ Host, Guest, newMatch, joinMatch, connect, frame, frames }} from {json.dumps((WEB / 'link.js').as_uri())};"
 PAIR = """
 const wire = () => { const w = { got: [], open: true, send: x => { if (w.open) w.got.push(structuredClone(x)); }, close: () => { w.open = false; } }; return w; };
 const match = newMatch(), told = [], here = [];
@@ -186,6 +186,33 @@ def test_a_third_browser_is_refused_and_cannot_speak():
 
 def test_bad_or_huge_messages_are_ignored():
     assert link("const g = guest(), w = join(g, 'G'); for (const m of [1, 'x', [1], null, { x: 'y'.repeat(20000) }]) host.hear(w.down, { m }); return told.length;") == 0
+
+
+def test_relay_packets_survive_being_joined_and_cut():
+    sizes, kinds, left = link("""const all = [0, 5, 127, 128, 20000].map(n => frame(0x30, new Uint8Array(n).fill(7))), bytes = new Uint8Array(all.flatMap(f => [...f]));
+        let rest = new Uint8Array(0); const got = [];
+        for (let i = 0; i < bytes.length; i += 997) { const r = frames(new Uint8Array([...rest, ...bytes.slice(i, i + 997)])); got.push(...r.list); rest = r.rest; }
+        return [got.map(f => f.body.length), got.map(f => f.type), rest.length];""")
+    assert sizes == [0, 5, 127, 128, 20000] and set(kinds) == {3} and left == 0
+
+
+def test_two_browsers_play_through_relays_that_copy_drop_and_scramble():
+    """Both relays carry everything; one then dies. Nothing is lost, doubled or readable on the way."""
+    code = LINK + """
+    const nets = [], seen = []; const relay = (url, topic, on) => { const n = { url, topic, on, dead: false }; nets.push(n); setTimeout(on.up, url === 'a' ? 5 : 40);
+      return { send: (to, bytes) => { if (n.dead) return; seen.push(new TextDecoder().decode(bytes)); nets.forEach(m => { if (m.url === url && m.topic === to && !m.dead) setTimeout(() => m.on.hear(bytes), url === 'a' ? 3 : 9); }); }, close() { n.dead = true; } }; };
+    const opt = { relays: ['a', 'b'], relay }, logs = [[], []], pause = ms => new Promise(r => setTimeout(r, ms)), fails = [];
+    const on = i => ({ start() {}, say: m => logs[i].push(m), who() {}, fail: x => fails.push(x) });
+    const m = newMatch(), host = connect(m, on(0), () => {}, opt), guest = connect(joinMatch(m.room), on(1), () => {}, opt); await pause(1500);
+    host.send({ k: 'secret', i: 0 }); guest.send({ i: 1 }); await pause(100); nets.filter(n => n.url === 'a').forEach(n => { n.dead = true; });
+    guest.send({ i: 2 }); host.send({ i: 3 }); await pause(200);
+    const third = connect(joinMatch(m.room), on(1), () => {}, opt); await pause(600); [host, guest, third].forEach(x => x.close());
+    console.log(JSON.stringify([logs, fails, seen.some(s => s.includes('secret') || s.includes(m.room)), nets.some(n => n.topic.includes(m.room))]));"""
+    r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    (a, b), fails, readable, named = json.loads(r.stdout)
+    assert a == b and sorted(m["i"] for m in a) == [0, 1, 2, 3]
+    assert fails == ["That match already has two players."] and not readable and not named
 
 
 def test_match_codes_are_long_enough_not_to_be_guessed():

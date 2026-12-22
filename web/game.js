@@ -206,6 +206,7 @@ addEventListener('keydown', e => {
 $('name').value = localStorage.getItem('name') ?? '';
 $('name').onchange = () => localStorage.setItem('name', $('name').value);
 const invitation = () => `${location.origin}${location.pathname}?room=${me.room}`;
+$('cancel').onclick = () => { link?.close(); sessionStorage.removeItem('match'); location.href = location.pathname; };
 $('create').onclick = () => { $('error').textContent = ''; enter(newMatch()); };
 $('join').onsubmit = e => { e.preventDefault(); $('error').textContent = ''; enter(joinMatch($('code').value.toUpperCase())); };
 $('share').onclick = async () => {
@@ -331,3 +332,6 @@ document.body.dataset.team = 'mi';
 const invited = new URLSearchParams(location.search).get('room'); if (invited) $('code').value = invited.slice(0, 6).toUpperCase();
 if (me) enter(me); else draw();
 tick();
+
+for (const b of [$('create'), $('join').querySelector('button')]) b.disabled = false;   // they do nothing until this file has loaded
+$('create').textContent = 'Start a match';
