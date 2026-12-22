@@ -19,6 +19,7 @@
     <a href="#sheet">Team sheet</a>
     <a href="#moves">Squad changes</a>
     <a href="#bowling">Bowling</a>
+    <a href="#match-plan">Match plan</a>
     <a href="#duels">Fields</a>
     <a href="#proof">Does it work?</a>
     <a href="game.html">Play a match</a>
@@ -104,6 +105,30 @@
       <button id="watch" class="quiet" type="button">Watch it on the ground</button>
       <h3>If the innings goes wrong</h3>
       <dl id="options" class="options"></dl>
+    </div>
+  </section>
+
+  <section id="match-plan" class="band">
+    <div class="wrap">
+      <h2>Plan the match</h2>
+      <p class="measure">Choose an opponent, then plan either innings. Each side uses the team and overs the model picked for it.</p>
+      <label class="against">Against <select id="mp-foe"></select></label>
+      <div class="seg" id="mp-side" role="group" aria-label="Batting side"></div>
+      <h3 id="mp-title"></h3>
+      <p id="mp-text" class="measure" role="status"></p>
+      <table id="mp-bowlers" class="mp-bowlers"></table>
+      <p class="note measure">Each bar is the runs per over the batters should gain or lose compared with this attack's average over, with wickets counted. It uses the ratings of the batters likely to be in at that stage. The gaps are small, and one over can go either way.</p>
+      <h3>What a wicket costs</h3>
+      <p class="measure">From every full first innings since 2023: how many runs teams still added from each position.</p>
+      <div class="mp-when">
+        <label>Overs gone <b id="mp-over-n"></b><input id="mp-over" type="range" min="0" max="19" value="6"></label>
+        <label>Wickets down <b id="mp-down-n"></b><input id="mp-down" type="range" min="0" max="9" value="1"></label>
+      </div>
+      <p id="mp-cost" class="duel measure" role="status"></p>
+      <h3>How the batters have done against each kind of bowling</h3>
+      <p class="measure">Strike rate in T20 internationals and 19 leagues, with balls faced in brackets and the number of times out. Faded cells have under 60 balls. Only bowlers in the ten current squads are counted, because we do not know how everyone else bowls.</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Batters against kinds of bowling"><table id="mp-types" class="matrix"></table></div>
+      <p class="note measure">This is history, not a forecast. Over 42,799 balls of IPL 2023 to 2026, a batter's earlier record against a kind of bowling told us almost nothing about the next season, so it does not affect the plan above. Our data has no ball speeds, lengths, shot directions, pitch, dew or fielder speeds, so the plan leaves them out.</p>
     </div>
   </section>
 

@@ -284,11 +284,56 @@ function drawField(q, r) {
     + spots.map(p => dot(p.x, p.z, p.name, catcher(p) ? 'catch' : '')).join('') + dot(left ? .5 : -.5, r.kind === 'pace' ? keep : -13, 'keeper', 'keep') + dot(0, 13, 'bowler')
     + `<g class="bat"><rect x="-1.6" y="-10.4" width="3.2" height="3.2" rx=".6"/></g>`;
 }
+const chooseFoe = k => { stopDuel(); Object.assign(state, { foe: k, side: state.side === state.team ? state.side : k }); stage?.versus(k); drawPlan(); drawDuels(); };
+const chooseSide = k => { state.side = k; drawPlan(); drawDuels(); };
+const sideItems = () => [state.team, state.foe].map(k => [k, `${SHORT[k]} batting`]);
+
+const KINDS = { 'right pace': 'Right-arm pace', 'left pace': 'Left-arm pace', off: 'Off-spin and left-arm wrist-spin', leg: 'Leg-spin and left-arm spin' };
+/* The model's own overs for one side against the other side's batting order. Edge: runs per over the batters gain, against this attack's average over. */
+function innings(bats) {
+  const bowls = otherSide(bats), other = { BAT_FIRST: 'BOWL_FIRST', BOWL_FIRST: 'BAT_FIRST' };
+  const of = k => data.teams[k].sheets[k === state.team ? state.out : ''][k === state.team ? state.toss : other[state.toss]];
+  const A = data.teams[bats].players, B = data.teams[bowls].players, { order } = of(bats), { sequence } = of(bowls);
+  const raw = sequence.map((w, o) => {
+    const ph = o < 6 ? 0 : o < 15 ? 1 : 2, share = data.plan.share[o];
+    return .063 * order.reduce((sum, b, i) => sum + share[i] * (A[b].bat[ph] - B[w].bowl[ph]), 0);   // 6.3 balls an over, ratings per 100
+  });
+  const mean = raw.reduce((x, y) => x + y) / 20, rows = [...new Set(sequence)].map(w => {
+    const overs = sequence.flatMap((x, o) => (x === w ? [o] : []));
+    return { w, overs, edge: overs.reduce((x, o) => x + raw[o] - mean, 0) / overs.length, thin: B[w].bowlN < THIN };
+  });
+  return { bowls, A, B, order, rows: rows.sort((x, y) => y.edge - x.edge) };
+}
+function drawPlan() {
+  dropdown($('mp-foe'), Object.keys(data.teams).filter(k => k !== state.team), state.foe, chooseFoe);
+  segment($('mp-side'), sideItems(), state.side, chooseSide);
+  const { bowls, A, B, order, rows } = innings(state.side), known = rows.filter(r => !r.thin), name = r => esc(B[r.w].name);
+  const nums = r => new Intl.ListFormat('en-GB').format(r.overs.map(o => `${o + 1}`)), top = Math.max(...rows.map(r => Math.abs(r.edge)), .1);
+  const runs = x => `${Math.abs(x).toFixed(1)} runs an over ${x < 0 ? 'fewer' : 'more'}`;
+  $('mp-title').textContent = `${SHORT[state.side]} batting, ${SHORT[bowls]} bowling`;
+  $('mp-text').innerHTML = known.length > 1 ? `${SHORT[state.side]} should take on <b>${name(known[0])}</b>, planned for ${known[0].overs.length > 1 ? 'overs' : 'over'} ${nums(known[0])}, and play <b>${name(known.at(-1))}</b> with more care. ${SHORT[bowls]} should keep ${name(known.at(-1))} for ${known.at(-1).overs.length > 1 ? 'overs' : 'over'} ${nums(known.at(-1))}.`
+    : 'There is too little data on these bowlers to say whom to attack.';
+  $('mp-bowlers').innerHTML = '<thead><tr><th scope="col">Bowler</th><th scope="col">Overs</th><th scope="col">Runs an over for the batters</th></tr></thead><tbody>'
+    + rows.map(r => `<tr class="${r.thin ? 'thin' : ''}"><th scope="row">${name(r)}${r.thin ? '<small>Little recent IPL data</small>' : ''}</th><td>${r.overs.map(o => o + 1).join(', ')}</td>`
+      + `<td><div><span class="mp-bar" aria-hidden="true"><i class="${r.edge < 0 ? 'less' : 'more'}" style="width:${(Math.abs(r.edge) / top * 50).toFixed(1)}%"></i></span><b title="${runs(r.edge)} than this attack's average">${signed(+r.edge.toFixed(1))}</b></div></td></tr>`).join('') + '</tbody>';
+  $('mp-types').innerHTML = `<thead><tr><td></td>${data.plan.types.map(t => `<th scope="col">${KINDS[t]}</th>`).join('')}</tr></thead><tbody>`
+    + order.map(b => `<tr><th scope="row">${esc(A[b].name)}</th>` + (data.plan.records[b] ?? data.plan.types.map(() => [0])).map(([n, r, out]) =>
+      (n ? `<td class="${n < 60 ? 'faint' : 'firm'}">${Math.round(100 * r / n)} <small>(${n})</small> <small>out ${out}</small></td>` : '<td class="faint">None</td>')).join('') + '</tr>').join('') + '</tbody>';
+  drawCost();
+}
+function drawCost() {
+  const o = +$('mp-over').value, w = +$('mp-down').value, now = data.plan.runs[o][w], cost = w < 9 ? now - data.plan.runs[o][w + 1] : now;
+  $('mp-over-n').textContent = o; $('mp-down-n').textContent = w;
+  $('mp-cost').innerHTML = `<b>${cost < .5 ? 'A wicket costs almost nothing here' : `A wicket costs about ${Math.round(cost)} ${Math.round(cost) === 1 ? 'run' : 'runs'}`}</b><span>Teams went on to add about ${Math.round(now)} more from ${w} down after ${o} ${o === 1 ? 'over' : 'overs'}. `
+    + (cost < 3 ? 'Attack: wickets are cheap.' : cost < 9 ? 'Pick your moments: attack the weaker bowlers, and let the better ones go.' : 'Be careful: losing a wicket hurts more than a quiet over.')
+    + (cost < .5 ? '' : ` A shot that adds a 10% chance of getting out needs to bring about ${(cost / 10).toFixed(1)} extra runs to be worth it.`) + '</span>';
+}
+$('mp-over').oninput = $('mp-down').oninput = drawCost;
 function drawDuels() {
   const side = state.side, other = otherSide(side), teams = Object.keys(data.teams);
   const A = data.teams[side].players, B = data.teams[other].players;
-  dropdown($('foe'), teams.filter(k => k !== state.team), state.foe, k => { stopDuel(); Object.assign(state, { foe: k, side: side === state.team ? side : k }); stage?.versus(k); drawDuels(); });
-  segment($('side'), [state.team, state.foe].map(k => [k, `${SHORT[k]} batting`]), side, k => { state.side = k; drawDuels(); });
+  dropdown($('foe'), teams.filter(k => k !== state.team), state.foe, chooseFoe);
+  segment($('side'), sideItems(), side, chooseSide);
   const ipl = (b, w) => data.h2h[`${b}|${w}`], all = (b, w) => data.h2hAll[`${b}|${w}`] ?? ipl(b, w);   // all includes the IPL
   const can = [data.teams[side].batters.filter(p => A[p].hand), Object.keys(B).filter(p => B[p].kind).sort((x, y) => (B[y].world ?? B[y]).bowlN - (B[x].world ?? B[x]).bowlN)];
   const bowlers = can[1].filter(w => can[0].some(b => all(b, w))), met = can[0].filter(b => bowlers.some(w => all(b, w)));
@@ -332,7 +377,7 @@ function draw() {
   segment($('teams'), Object.keys(data.teams).map(k => [k, k.toUpperCase(), data.teams[k].name]), state.team, chooseTeam);
   dropdown($('team-pick'), Object.keys(data.teams), state.team, chooseTeam);   // the same choice on small screens
   segment($('toss'), Object.entries(TOSS), state.toss, k => { if (k !== state.toss) { Object.assign(state, { toss: k, swapped: false, picked: null }); draw(); stage?.focus(null); } });
-  drawStage(); drawCard(); drawFly(); drawSheet(); drawMoves(); drawBowling();
+  drawStage(); drawCard(); drawFly(); drawSheet(); drawMoves(); drawBowling(); drawPlan();
 }
 
 function setTheme(day) {
