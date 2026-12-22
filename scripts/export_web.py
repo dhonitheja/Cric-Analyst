@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from cricket_ai.bowl import pair_records  # noqa: E402
 from cricket_ai.explain import build_facts, template_briefing  # noqa: E402
 from cricket_ai.fields import CATCHERS, PLANS, SPOTS, movement  # noqa: E402
+from cricket_ai.matchplan import TYPES, facing, innings_values, type_records  # noqa: E402
 from cricket_ai.pick import fill_gaps, load_rules, load_squad, rate_squad  # noqa: E402
 from cricket_ai.situations import batting_options, batting_rates  # noqa: E402
 from cricket_ai.solver import PHASE_OVERS, PHASES, solve  # noqa: E402
@@ -145,6 +146,15 @@ def fields(teams: dict) -> dict:
             "moves": {k + h: movement(k, h) for k in ("pace", "off", "leg") for h in "RL"}}
 
 
+def match_plan(con, teams: dict, styles: dict) -> dict:
+    """What the page needs to plan both innings of any pairing from the two team sheets."""
+    seen = type_records(duckdb.connect(WORLD_DB, read_only=True), styles, AS_OF)
+    names = sorted({p for t in teams.values() for p in t["players"]})
+    return {"share": [[round(float(x), 3) for x in r] for r in facing(con, AS_OF)],
+            "runs": [[round(float(x), 1) for x in r] for r in innings_values(con, AS_OF)],
+            "types": list(TYPES), "records": {p: [seen.get((p, t), (0, 0, 0)) for t in TYPES] for p in names if any((p, t) in seen for t in TYPES)}}
+
+
 def main() -> None:
     with open("configs/player_styles.json", encoding="utf-8") as f:
         styles = json.load(f)
@@ -188,7 +198,7 @@ def main() -> None:
     common = bt[bt.status == "ok"].common.astype(int).value_counts().sort_index()
     matches, last = con.execute("SELECT count(*), max(date) FROM matches WHERE date < CAST(? AS DATE)", [AS_OF]).fetchone()
     balls = con.execute("SELECT count(*) FROM deliveries").fetchone()[0]
-    data = {"meta": {"matches": matches, "balls": balls, "last": str(last), "world": cover}, "teams": teams, "h2h": h2h, "h2hAll": allt20, "fields": fields(teams),
+    data = {"meta": {"matches": matches, "balls": balls, "last": str(last), "world": cover}, "teams": teams, "h2h": h2h, "h2hAll": allt20, "fields": fields(teams), "plan": match_plan(con, teams, styles),
             "backtest": {str(k): int(v) for k, v in common.items()}}
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

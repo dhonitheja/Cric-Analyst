@@ -139,7 +139,7 @@ select { appearance: none; min-height: 44px; padding: 0 2.4rem 0 1.1rem; border:
   background: var(--s3) linear-gradient(45deg, transparent 50%, currentColor 50%) right 1.35rem center / 6px 6px no-repeat; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-position: right 1.3rem center, right .95rem center; }
 option { background: var(--s1); color: var(--ink); }
 #team-pick { display: none; background-color: var(--accent); color: var(--accent-ink); }
-.against { display: flex; align-items: center; gap: .7rem; margin: 1.4rem 0 .8rem; color: var(--ink); font-weight: 550; }
+.against select { min-width: 0; } .against { display: flex; align-items: center; gap: .7rem; margin: 1.4rem 0 .8rem; color: var(--ink); font-weight: 550; }
 .dock #toss button[aria-pressed=true] { background: var(--ink); color: var(--s0); }
 
 /* ---------- sections ---------- */
@@ -195,8 +195,17 @@ option { background: var(--s1); color: var(--ink); }
 .options dd { margin: .3rem 0 0; }
 .options b { display: block; font: 700 1.6rem/1.1 Barlow, sans-serif; color: var(--ink); margin-bottom: .3rem; }
 
-#side { margin: 1.6rem 0 1rem; }
-#side button[aria-pressed=true] { background: var(--ink); color: var(--s0); }
+.mp-bowlers { border-collapse: collapse; width: 100%; max-width: 54rem; margin: 1.4rem 0 1rem; font-variant-numeric: tabular-nums; }
+.mp-bowlers th, .mp-bowlers td { text-align: left; padding: .65rem 1rem .65rem 0; border-bottom: 1px solid var(--line); }
+.mp-bowlers thead th { font-size: .925rem; font-weight: 500; color: var(--ink3); } .mp-bowlers tbody th { color: var(--ink); font-weight: 600; } .mp-bowlers small { display: block; font-weight: 400; color: var(--ink3); }
+.mp-bowlers th:last-child { width: 45%; } .mp-bowlers td div { display: flex; align-items: center; gap: .8rem; } .mp-bowlers td b { color: var(--ink); min-width: 2.4rem; text-align: right; }
+.mp-bar { flex: 1; height: 14px; position: relative; background: linear-gradient(var(--ink3), var(--ink3)) 50% 50% / 1px 100% no-repeat; }
+.mp-bar i { position: absolute; top: 0; height: 100%; } .mp-bar .more { left: 50%; background: var(--pos); border-radius: 0 4px 4px 0; } .mp-bar .less { right: 50%; background: var(--neg); border-radius: 4px 0 0 4px; } .thin .mp-bar i { opacity: .45; }
+.mp-when { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: 40rem; margin: 1.2rem 0; } .mp-when b { color: var(--ink); } .mp-when input { display: block; width: 100%; min-height: 44px; accent-color: var(--accent); }
+#mp-types { min-width: 46rem; margin-top: 1rem; } #mp-types tbody th { background: var(--s0); } #mp-types td { text-align: center; white-space: nowrap; padding: 0 .6rem; } #mp-types thead th { white-space: normal; }
+
+#side, #mp-side { margin: 1.6rem 0 1rem; }
+#mp-side button[aria-pressed=true], #side button[aria-pressed=true] { background: var(--ink); color: var(--s0); }
 .duel b { display: block; font: 700 1.7rem/1.2 Barlow, sans-serif; color: var(--ink); }
 .field-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 2rem clamp(2rem, 5vw, 4.5rem); align-items: start; scroll-margin-top: 5.5rem; margin-top: 1.4rem; }
 .picks { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; } .picks label { font-size: .925rem; color: var(--ink3); } .picks select { width: 100%; margin-top: .25rem; }
