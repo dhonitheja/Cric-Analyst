@@ -1,0 +1,15 @@
+{
+  "name": "IPL",
+  "xi_size": 11,
+  "max_overseas": 4,
+  "max_overs_per_bowler": 4,
+  "min_wicketkeepers": 1,
+  "min_bowling_options": 6,
+  "impact_player": true,
+  "innings_overs": 20,
+  "phase_overs": {
+    "PP": 6,
+    "MID": 9,
+    "DEATH": 5
+  }
+}

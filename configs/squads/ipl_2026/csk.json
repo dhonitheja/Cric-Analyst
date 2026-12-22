@@ -1,0 +1,175 @@
+{
+  "team": "Chennai Super Kings",
+  "season": "2026",
+  "note": "Players who appeared for this team in the IPL 2026 data. Overseas and wicketkeeper flags are hand-entered: verify before relying on them.",
+  "players": [
+    {
+      "name": "RD Gaikwad",
+      "display_name": "Ruturaj Gaikwad",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": true,
+      "available": true
+    },
+    {
+      "name": "SV Samson",
+      "display_name": "Sanju Samson",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "A Mhatre",
+      "display_name": "Ayush Mhatre",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Urvil Patel",
+      "display_name": "Urvil Patel",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Kartik Sharma",
+      "display_name": "Kartik Sharma",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "S Dube",
+      "display_name": "Shivam Dube",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "SN Khan",
+      "display_name": "Sarfaraz Khan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "D Brevis",
+      "display_name": "Dewald Brevis",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "MW Short",
+      "display_name": "Matthew Short",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "J Overton",
+      "display_name": "Jamie Overton",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "PR Veer",
+      "display_name": "Prashant Veer",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "RS Ghosh",
+      "display_name": "Ramakrishna Ghosh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "A Kamboj",
+      "display_name": "Anshul Kamboj",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Noor Ahmad",
+      "display_name": "Noor Ahmad",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "RD Chahar",
+      "display_name": "Rahul Chahar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "KK Ahmed",
+      "display_name": "Khaleel Ahmed",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Mukesh Choudhary",
+      "display_name": "Mukesh Choudhary",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Gurjapneet Singh",
+      "display_name": "Gurjapneet Singh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "MJ Henry",
+      "display_name": "Matt Henry",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "SH Johnson",
+      "display_name": "Spencer Johnson",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "AJ Hosein",
+      "display_name": "Akeal Hosein",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    }
+  ]
+}

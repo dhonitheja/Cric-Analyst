@@ -1,0 +1,199 @@
+{
+  "team": "Mumbai Indians",
+  "season": "2026",
+  "note": "Players who appeared for this team in the IPL 2026 data. Overseas and wicketkeeper flags are hand-entered: verify before relying on them.",
+  "players": [
+    {
+      "name": "RG Sharma",
+      "display_name": "Rohit Sharma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Q de Kock",
+      "display_name": "Quinton de Kock",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "RD Rickelton",
+      "display_name": "Ryan Rickelton",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "SA Yadav",
+      "display_name": "Suryakumar Yadav",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Tilak Varma",
+      "display_name": "Tilak Varma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Naman Dhir",
+      "display_name": "Naman Dhir",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "HH Pandya",
+      "display_name": "Hardik Pandya",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": true,
+      "available": true
+    },
+    {
+      "name": "WG Jacks",
+      "display_name": "Will Jacks",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "SE Rutherford",
+      "display_name": "Sherfane Rutherford",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "C Bosch",
+      "display_name": "Corbin Bosch",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "MJ Santner",
+      "display_name": "Mitchell Santner",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "RA Bawa",
+      "display_name": "Raj Angad Bawa",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "R Minz",
+      "display_name": "Robin Minz",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "DL Chahar",
+      "display_name": "Deepak Chahar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "JJ Bumrah",
+      "display_name": "Jasprit Bumrah",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "TA Boult",
+      "display_name": "Trent Boult",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "SN Thakur",
+      "display_name": "Shardul Thakur",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "AM Ghazanfar",
+      "display_name": "AM Ghazanfar",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "M Markande",
+      "display_name": "Mayank Markande",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Ashwani Kumar",
+      "display_name": "Ashwani Kumar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Krish Bhagat",
+      "display_name": "Krish Bhagat",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "DV Malewar",
+      "display_name": "DV Malewar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Mayank Rawat",
+      "display_name": "Mayank Rawat",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    },
+    {
+      "name": "Raghu Sharma",
+      "display_name": "Raghu Sharma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true
+    }
+  ]
+}

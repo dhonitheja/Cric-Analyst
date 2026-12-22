@@ -1,0 +1,1562 @@
+{
+ "872b03f7": {
+  "name": "A Badoni",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "fcc21ace": {
+  "name": "A Kamboj",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "0890552f": {
+  "name": "A Manohar",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "b2b4f545": {
+  "name": "A Mhatre",
+  "overseas": null,
+  "evidence": "only IPL matches on record",
+  "first_stumping": null
+ },
+ "acdc62f5": {
+  "name": "A Nortje",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "d7017798": {
+  "name": "A Raghuvanshi",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": "2026-05-08"
+ },
+ "14f96089": {
+  "name": "A Zampa",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "2d140b79": {
+  "name": "AA Kulkarni",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "bbd41817": {
+  "name": "AD Russell",
+  "overseas": true,
+  "evidence": "played for West Indies",
+  "first_stumping": null
+ },
+ "350bb1b1": {
+  "name": "AF Milne",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": null
+ },
+ "4d7f517e": {
+  "name": "AJ Hosein",
+  "overseas": true,
+  "evidence": "played for West Indies",
+  "first_stumping": null
+ },
+ "6a26221c": {
+  "name": "AK Markram",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "9ca68676": {
+  "name": "AM Ghazanfar",
+  "overseas": true,
+  "evidence": "no India or Indian domestic record; played in Caribbean Premier League",
+  "first_stumping": null
+ },
+ "29e95537": {
+  "name": "AM Rahane",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "2e171977": {
+  "name": "AR Patel",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "e4cdf230": {
+  "name": "AS Roy",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "8e514b4c": {
+  "name": "Abdul Samad",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "82c10dac": {
+  "name": "Abhinandan Singh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "f29185a1": {
+  "name": "Abhishek Sharma",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "ad3b6e95": {
+  "name": "Abishek Porel",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": "2026-11-16"
+ },
+ "0a67aec0": {
+  "name": "Akash Deep",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "4bd09374": {
+  "name": "Akash Madhwal",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "b483905d": {
+  "name": "Akash Singh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "d8d67045": {
+  "name": "Akshat Raghuwanshi",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "a3b0600d": {
+  "name": "Aniket Verma",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "44aac2f0": {
+  "name": "Arjun Tendulkar",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "12314277": {
+  "name": "Arshad Khan",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "244048f6": {
+  "name": "Arshdeep Singh",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "50c09020": {
+  "name": "Ashok Sharma",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "84d9c311": {
+  "name": "Ashutosh Sharma",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "d45c29b1": {
+  "name": "Ashwani Kumar",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "1ac746c8": {
+  "name": "Atharva Taide",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "7c3c0337": {
+  "name": "Auqib Nabi",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "eef2536f": {
+  "name": "Avesh Khan",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "8f6dd463": {
+  "name": "Azmatullah Omarzai",
+  "overseas": true,
+  "evidence": "no India or Indian domestic record; played in Bangladesh Premier League",
+  "first_stumping": null
+ },
+ "2e81a32d": {
+  "name": "B Kumar",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "449f4e3c": {
+  "name": "B Muzarabani",
+  "overseas": true,
+  "evidence": "played for Zimbabwe",
+  "first_stumping": null
+ },
+ "d5130a30": {
+  "name": "B Sai Sudharsan",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "e1b9f3a9": {
+  "name": "BJ Dwarshuis",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "5d1e7582": {
+  "name": "BKG Mendis",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": "2022-01-18"
+ },
+ "133bbd61": {
+  "name": "Brijesh Sharma",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "172dff15": {
+  "name": "C Bosch",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "fe366f34": {
+  "name": "C Connolly",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "eaa76d3c": {
+  "name": "C Green",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "2cdce1be": {
+  "name": "C Sakariya",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "5b7ab5a9": {
+  "name": "CV Varun",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "844e79d1": {
+  "name": "D Brevis",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "f0af99a7": {
+  "name": "D Ferreira",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": "2023-01-21"
+ },
+ "de7d833e": {
+  "name": "D Madushanka",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": null
+ },
+ "2c25d4f5": {
+  "name": "D Padikkal",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "d67d5f00": {
+  "name": "DA Miller",
+  "overseas": true,
+  "evidence": "played for ICC World XI, South Africa",
+  "first_stumping": "2019-03-19"
+ },
+ "6c79c098": {
+  "name": "DA Payne",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": null
+ },
+ "73ad96ed": {
+  "name": "DJ Hooda",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "23eeb873": {
+  "name": "DL Chahar",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "df5a6881": {
+  "name": "DP Conway",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": "2019-12-30"
+ },
+ "13fc5c6d": {
+  "name": "DS Rathi",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "9e6032fa": {
+  "name": "DV Malewar",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "bcf325d2": {
+  "name": "Dhruv Jurel",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": "2023-10-21"
+ },
+ "5750bcb4": {
+  "name": "E Malinga",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": null
+ },
+ "3355b542": {
+  "name": "F du Plessis",
+  "overseas": true,
+  "evidence": "played for ICC World XI, South Africa",
+  "first_stumping": null
+ },
+ "bf74b130": {
+  "name": "FH Allen",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": "2021-11-26"
+ },
+ "e9c7f0d0": {
+  "name": "Fazalhaq Farooqi",
+  "overseas": true,
+  "evidence": "no India or Indian domestic record; played in Bangladesh Premier League",
+  "first_stumping": null
+ },
+ "3204c99f": {
+  "name": "G Coetzee",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "9a46c4e5": {
+  "name": "GD Phillips",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": "2017-12-13"
+ },
+ "e5437608": {
+  "name": "GF Linde",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "b681e71e": {
+  "name": "GJ Maxwell",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "cc61ee8f": {
+  "name": "Gurjapneet Singh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "235c2bb6": {
+  "name": "H Klaasen",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": "2017-12-01"
+ },
+ "dbe50b21": {
+  "name": "HH Pandya",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "f986ca1a": {
+  "name": "HV Patel",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "c05edf8e": {
+  "name": "Harpreet Brar",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "25228673": {
+  "name": "Harsh Dubey",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "77b1aa15": {
+  "name": "Harshit Rana",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "ebcfef83": {
+  "name": "Himmat Singh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "5bb1a1c4": {
+  "name": "I Sharma",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "752f7486": {
+  "name": "Ishan Kishan",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": "2018-01-10"
+ },
+ "9b6e1b3f": {
+  "name": "J Fraser-McGurk",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "59559bc2": {
+  "name": "J Overton",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": null
+ },
+ "dadbdb68": {
+  "name": "JA Duffy",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": null
+ },
+ "5574750c": {
+  "name": "JC Archer",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": null
+ },
+ "99b75528": {
+  "name": "JC Buttler",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": "2013-09-16"
+ },
+ "1e66c162": {
+  "name": "JD Unadkat",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "3c55c703": {
+  "name": "JG Bethell",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": null
+ },
+ "462411b3": {
+  "name": "JJ Bumrah",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "abb83e27": {
+  "name": "JM Bairstow",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": "2014-06-13"
+ },
+ "800d2d97": {
+  "name": "JM Sharma",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": "2018-01-08"
+ },
+ "0f721006": {
+  "name": "JO Holder",
+  "overseas": true,
+  "evidence": "played for West Indies",
+  "first_stumping": null
+ },
+ "989889ff": {
+  "name": "JP Inglis",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": "2018-01-01"
+ },
+ "03806cf8": {
+  "name": "JR Hazlewood",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "f6d8a7ab": {
+  "name": "K Kartikeya",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "fa2f1dde": {
+  "name": "K Khejroliya",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "e62dd25d": {
+  "name": "K Rabada",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "68c56d09": {
+  "name": "KA Jamieson",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": null
+ },
+ "5b8c830e": {
+  "name": "KH Pandya",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "a2f46292": {
+  "name": "KK Ahmed",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "944533a5": {
+  "name": "KK Nair",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "b17e2f24": {
+  "name": "KL Rahul",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": "2016-04-22"
+ },
+ "e3851766": {
+  "name": "KS Rathore",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": "2026-11-16"
+ },
+ "107c26fb": {
+  "name": "KT Maphaka",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "119678fd": {
+  "name": "KV Sharma",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "62175638": {
+  "name": "Karim Janat",
+  "overseas": true,
+  "evidence": "no India or Indian domestic record; played in Bangladesh Premier League",
+  "first_stumping": null
+ },
+ "7b679de5": {
+  "name": "Kartik Sharma",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "5d2eea49": {
+  "name": "Kartik Tyagi",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "e48a4814": {
+  "name": "Krish Bhagat",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "8d2c70ad": {
+  "name": "Kuldeep Yadav",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "57ca01b3": {
+  "name": "Kumar Kushagra",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": "2021-11-05"
+ },
+ "f834dcfc": {
+  "name": "L Ngidi",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "60aa2db3": {
+  "name": "LG Pretorius",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": "2026-01-13"
+ },
+ "2f9d0389": {
+  "name": "LH Ferguson",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": null
+ },
+ "50c6bc2b": {
+  "name": "LS Livingstone",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": null
+ },
+ "81c36ee9": {
+  "name": "M Jansen",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "a9fd84fb": {
+  "name": "M Markande",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "64839cb3": {
+  "name": "M Pathirana",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": null
+ },
+ "85e0cf10": {
+  "name": "M Prasidh Krishna",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "7dcb9bc9": {
+  "name": "M Shahrukh Khan",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "cf0ccafa": {
+  "name": "M Siddharth",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "f24c6701": {
+  "name": "M Theekshana",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": null
+ },
+ "fb5f69e4": {
+  "name": "M Tiwari",
+  "overseas": null,
+  "evidence": "only IPL matches on record",
+  "first_stumping": null
+ },
+ "00ea847a": {
+  "name": "MA Agarwal",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "3fb19989": {
+  "name": "MA Starc",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "1c84109e": {
+  "name": "MD Choudhary",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "3ff033bb": {
+  "name": "MD Shanaka",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": null
+ },
+ "e84ac20c": {
+  "name": "MJ Henry",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": null
+ },
+ "f2c936d7": {
+  "name": "MJ Owen",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "e4a0deae": {
+  "name": "MJ Santner",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": null
+ },
+ "025c4400": {
+  "name": "MJ Suthar",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "93b4fc78": {
+  "name": "MK Pandey",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "bb351c23": {
+  "name": "MM Ali",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": null
+ },
+ "759ac88f": {
+  "name": "MM Sharma",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "35f173a0": {
+  "name": "MP Breetzke",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "d9273ee7": {
+  "name": "MP Stoinis",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "b1ad996b": {
+  "name": "MP Yadav",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "3d8feaf8": {
+  "name": "MR Marsh",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "e96801ea": {
+  "name": "MS Bhandage",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "4a8a2e3b": {
+  "name": "MS Dhoni",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": "2004-12-27"
+ },
+ "a90e53ec": {
+  "name": "MW Short",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "2b801189": {
+  "name": "Mayank Rawat",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "8cf9814c": {
+  "name": "Mohammed Shami",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "2f49c897": {
+  "name": "Mohammed Siraj",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "c33d8116": {
+  "name": "Mohsin Khan",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "7d92277a": {
+  "name": "Mujeeb Ur Rahman",
+  "overseas": true,
+  "evidence": "no India or Indian domestic record; played in Bangladesh Premier League",
+  "first_stumping": null
+ },
+ "765a4731": {
+  "name": "Mukesh Choudhary",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "2cffab74": {
+  "name": "Mukesh Kumar",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "d621b427": {
+  "name": "Musheer Khan",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "0a8fce53": {
+  "name": "Mustafizur Rahman",
+  "overseas": true,
+  "evidence": "played for Bangladesh",
+  "first_stumping": null
+ },
+ "465aa633": {
+  "name": "N Burger",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "3241e3fd": {
+  "name": "N Pooran",
+  "overseas": true,
+  "evidence": "played for West Indies",
+  "first_stumping": "2014-07-24"
+ },
+ "fb2d1dda": {
+  "name": "N Rana",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "3cea23da": {
+  "name": "N Sindhu",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "ee1b6c27": {
+  "name": "N Thushara",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": null
+ },
+ "d1a60072": {
+  "name": "N Wadhera",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "9eb1455b": {
+  "name": "NT Ellis",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "fffa744b": {
+  "name": "Naman Dhir",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "21d4e29b": {
+  "name": "Navdeep Saini",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "aad0c365": {
+  "name": "Nithish Kumar Reddy",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "efc04be7": {
+  "name": "Noor Ahmad",
+  "overseas": true,
+  "evidence": "no India or Indian domestic record; played in Big Bash League",
+  "first_stumping": null
+ },
+ "ed5a5510": {
+  "name": "P Dubey",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "8ee36b18": {
+  "name": "P Nissanka",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": null
+ },
+ "9418198b": {
+  "name": "P Simran Singh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": "2019-02-27"
+ },
+ "3d284ca3": {
+  "name": "PD Salt",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": "2021-06-12"
+ },
+ "08548b13": {
+  "name": "PHKD Mendis",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": null
+ },
+ "ded9240e": {
+  "name": "PJ Cummins",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "ece7b6b3": {
+  "name": "PP Hinge",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "e148e6bd": {
+  "name": "PR Veer",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "327b58d3": {
+  "name": "PVD Chameera",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": null
+ },
+ "c27b5a0e": {
+  "name": "PVSN Raju",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "c96f6ac5": {
+  "name": "PWA Mulder",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": null
+ },
+ "a97c8ec2": {
+  "name": "PWH de Silva",
+  "overseas": true,
+  "evidence": "played for Sri Lanka",
+  "first_stumping": null
+ },
+ "80b2fb19": {
+  "name": "Prince Yadav",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "b5797845": {
+  "name": "Priyansh Arya",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "372455c4": {
+  "name": "Q de Kock",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": "2013-02-17"
+ },
+ "495d42a5": {
+  "name": "R Ashwin",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "bafd0398": {
+  "name": "R Minz",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "04a418e8": {
+  "name": "R Parag",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "650d5e49": {
+  "name": "R Powell",
+  "overseas": true,
+  "evidence": "played for West Indies",
+  "first_stumping": null
+ },
+ "ba5e1069": {
+  "name": "R Ravindra",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": null
+ },
+ "c7a995d3": {
+  "name": "R Sai Kishore",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "c5aef772": {
+  "name": "R Shepherd",
+  "overseas": true,
+  "evidence": "played for West Indies",
+  "first_stumping": null
+ },
+ "c1e53c3f": {
+  "name": "R Smaran",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "39a2dfa8": {
+  "name": "R Tewatia",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "ba6b2f91": {
+  "name": "RA Bawa",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "fe93fd9d": {
+  "name": "RA Jadeja",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "77255a9e": {
+  "name": "RA Tripathi",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "2ed569a0": {
+  "name": "RD Chahar",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "45a43fe2": {
+  "name": "RD Gaikwad",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "e66732f8": {
+  "name": "RD Rickelton",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": "2023-03-21"
+ },
+ "740742ef": {
+  "name": "RG Sharma",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "402f8494": {
+  "name": "RJ Gleeson",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": null
+ },
+ "8db7f47f": {
+  "name": "RJW Topley",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": null
+ },
+ "0a509d6b": {
+  "name": "RK Singh",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "c740ea83": {
+  "name": "RM Patidar",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "919a3be2": {
+  "name": "RR Pant",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": "2017-04-08"
+ },
+ "dee07622": {
+  "name": "RS Ghosh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "5b615e7c": {
+  "name": "Raghu Sharma",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "0bacade8": {
+  "name": "Rahmanullah Gurbaz",
+  "overseas": true,
+  "evidence": "no India or Indian domestic record; played in Bangladesh Premier League",
+  "first_stumping": "2021-12-10"
+ },
+ "be24ead0": {
+  "name": "Ramandeep Singh",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "5f547c8b": {
+  "name": "Rashid Khan",
+  "overseas": true,
+  "evidence": "played for ICC World XI",
+  "first_stumping": null
+ },
+ "b8527c3d": {
+  "name": "Rasikh Salam",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "df064e1a": {
+  "name": "Ravi Bishnoi",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "548516a6": {
+  "name": "Ravi Singh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "d7423da1": {
+  "name": "S Arora",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": "2026-11-24"
+ },
+ "a4e37e47": {
+  "name": "S Dube",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "271f83cd": {
+  "name": "SA Yadav",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "6b2ff18f": {
+  "name": "SB Dubey",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "d014d5ac": {
+  "name": "SE Rutherford",
+  "overseas": true,
+  "evidence": "played for West Indies",
+  "first_stumping": null
+ },
+ "83c3e8e3": {
+  "name": "SH Johnson",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "cbf58a86": {
+  "name": "SK Rasheed",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "e94915e6": {
+  "name": "SM Curran",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": null
+ },
+ "f088b960": {
+  "name": "SN Khan",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "1abb78f8": {
+  "name": "SN Thakur",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "48a1d7b7": {
+  "name": "SO Hetmyer",
+  "overseas": true,
+  "evidence": "played for West Indies",
+  "first_stumping": null
+ },
+ "9d430b40": {
+  "name": "SP Narine",
+  "overseas": true,
+  "evidence": "played for West Indies",
+  "first_stumping": null
+ },
+ "11061889": {
+  "name": "SR Dubey",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "85ec8e33": {
+  "name": "SS Iyer",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "92500ad5": {
+  "name": "SS Mishra",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "926c7443": {
+  "name": "SU Parakh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "a4cc73aa": {
+  "name": "SV Samson",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": "2014-05-05"
+ },
+ "dc9dd038": {
+  "name": "Sachin Baby",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "280fff14": {
+  "name": "Sakib Hussain",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "f89d3b11": {
+  "name": "Sameer Rizvi",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "ce820073": {
+  "name": "Sandeep Sharma",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "3c28853f": {
+  "name": "Sediqullah Atal",
+  "overseas": true,
+  "evidence": "no India or Indian domestic record; played in International League T20",
+  "first_stumping": null
+ },
+ "f9e6e7ef": {
+  "name": "Shahbaz Ahmed",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "26989d80": {
+  "name": "Shashank Singh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "7b44eb3e": {
+  "name": "Shivang Kumar",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "b4b99816": {
+  "name": "Shubman Gill",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "30df8c66": {
+  "name": "Simarjeet Singh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "970ddd24": {
+  "name": "Suryansh Shedge",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "9440ef41": {
+  "name": "Suyash Sharma",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "f12fe2a1": {
+  "name": "T Dahiya",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": "2026-11-14"
+ },
+ "ce794613": {
+  "name": "T Natarajan",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "85b3fab2": {
+  "name": "T Stubbs",
+  "overseas": true,
+  "evidence": "played for South Africa",
+  "first_stumping": "2024-01-27"
+ },
+ "51ec3919": {
+  "name": "T Vijay",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "a818c1be": {
+  "name": "TA Boult",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": null
+ },
+ "f1f99156": {
+  "name": "TH David",
+  "overseas": true,
+  "evidence": "played for Australia, Singapore",
+  "first_stumping": null
+ },
+ "4663bd23": {
+  "name": "TL Seifert",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": "2016-02-13"
+ },
+ "12b610c2": {
+  "name": "TM Head",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "46a9bea1": {
+  "name": "TU Deshpande",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "b0482a1d": {
+  "name": "Tilak Varma",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "cf59b3f0": {
+  "name": "Urvil Patel",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": "2018-01-10"
+ },
+ "ba607b88": {
+  "name": "V Kohli",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "5ffc0565": {
+  "name": "V Nigam",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "1e030637": {
+  "name": "V Puthur",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "0994d0ae": {
+  "name": "V Shankar",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "470f446b": {
+  "name": "V Suryavanshi",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "7c3b3b78": {
+  "name": "VG Arora",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "a24be938": {
+  "name": "VR Iyer",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "54e52590": {
+  "name": "Vijaykumar Vyshak",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "0494fa6e": {
+  "name": "Vishnu Vinod",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": "2017-05-14"
+ },
+ "cb9b8664": {
+  "name": "W O'Rourke",
+  "overseas": true,
+  "evidence": "played for New Zealand",
+  "first_stumping": null
+ },
+ "9caf69a1": {
+  "name": "WG Jacks",
+  "overseas": true,
+  "evidence": "played for England",
+  "first_stumping": null
+ },
+ "f19ccfad": {
+  "name": "Washington Sundar",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "3b53243a": {
+  "name": "XC Bartlett",
+  "overseas": true,
+  "evidence": "played for Australia",
+  "first_stumping": null
+ },
+ "6c19c6e5": {
+  "name": "YBK Jaiswal",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "57ee1fde": {
+  "name": "YS Chahal",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "7210d461": {
+  "name": "Yash Dayal",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "02dfebbe": {
+  "name": "Yash Raj Punja",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "4b31f3a3": {
+  "name": "Yash Thakur",
+  "overseas": false,
+  "evidence": "played for India",
+  "first_stumping": null
+ },
+ "4885bbe6": {
+  "name": "Yudhvir Singh",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ },
+ "36619795": {
+  "name": "Zeeshan Ansari",
+  "overseas": false,
+  "evidence": "played in Syed Mushtaq Ali Trophy",
+  "first_stumping": null
+ }
+}

@@ -1,0 +1,7 @@
+duckdb>=1.0
+pandas>=2.0
+numpy>=1.26
+scipy>=1.11
+pytest>=8.0
+anthropic>=2.0
+pydantic>=2.0

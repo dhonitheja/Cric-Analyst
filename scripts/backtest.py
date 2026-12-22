@@ -1,0 +1,204 @@
+"""Compare the solver's team with the team actually picked, for every IPL 2025 and 2026 match.
+
+    python scripts/backtest.py          # needs data/ipl.duckdb, data/raw and configs/player_facts.json
+
+Ratings, batting-slot values and keeper status use only data before the match date.
+The squad pool is everyone the team used that season, so it includes players who may
+have been injured or not yet signed on the day: a known advantage for the model.
+Writes data/backtest.csv and docs/backtest.svg, and prints the numbers quoted in the README.
+"""
+import json
+import os
+import sys
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+
+import duckdb
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from cricket_ai.pick import load_rules, rate_squad  # noqa: E402
+from cricket_ai.solver import solve  # noqa: E402
+
+DB, FACTS, SEASONS = "data/ipl.duckdb", "configs/player_facts.json", ("2025", "2026")
+
+
+def read_match(path: str) -> dict:
+    """Teams actually fielded: starters, Impact Player swap, who bowled, who batted first."""
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    info = d["info"]
+    innings = [i for i in d["innings"] if not i.get("super_over")]
+    swaps, subs_in, bowled = {}, set(), set()
+    for inn in innings:
+        for over in inn.get("overs", []):
+            for ball in over["deliveries"]:
+                bowled.add(ball["bowler"])
+                for r in ball.get("replacements", {}).get("match", []):
+                    subs_in.add((r["team"], r["in"]))
+                    if r["reason"] == "impact_player":
+                        swaps[r["team"]] = (r["in"], r["out"])
+    teams = {}
+    for team, players in info["players"].items():
+        teams[team] = {
+            "xi": [p for p in players if (team, p) not in subs_in],
+            "swap": swaps.get(team),
+            "bowled": sorted(bowled & set(players)),
+            "scenario": "BAT_FIRST" if innings[0]["team"] == team else "BOWL_FIRST",
+        }
+    ids = info["registry"]["people"]
+    return {"match_id": os.path.splitext(os.path.basename(path))[0], "date": info["dates"][0],
+            "season": info["dates"][0][:4], "winner": info.get("outcome", {}).get("winner"),
+            "ids": {p: ids[p] for ps in info["players"].values() for p in ps}, "teams": teams}
+
+
+def evaluate(con, match: dict, pools: dict, facts: dict) -> list[dict]:
+    """One row per team: the model's team and score, and the actual team's score."""
+    rules, rows = load_rules(), []
+    for team, t in match["teams"].items():
+        row = {"match_id": match["match_id"], "date": match["date"], "season": match["season"],
+               "team": team, "scenario": t["scenario"], "status": "ok",
+               "won": None if match["winner"] is None else match["winner"] == team}
+        rows.append(row)
+        if t["swap"] is None or len(t["xi"]) != 11 or t["swap"][1] not in t["xi"]:
+            row["status"] = "no Impact Player used"
+            continue
+        actual = set(t["xi"]) | {t["swap"][0]}
+        pool = pools[match["season"], team]
+        squad = pd.DataFrame([{
+            "player": p, "overseas": facts[i]["overseas"] is True, "captain": False,
+            "wicketkeeper": (facts[i]["first_stumping"] or "9999") < match["date"],
+        } for p, i in pool.items()])
+        rated, exposure = rate_squad(con, squad, match["date"])
+
+        keeper_rule = rules if rated.wicketkeeper.any() else replace(rules, min_wicketkeepers=0)
+        ours = solve(rated, exposure, t["scenario"], keeper_rule)
+        # The actual team only has to be legal: no keeper or six-bowler test, and anyone who
+        # bowled that day may bowl. This helps the actual team, never the model.
+        theirs = rated[rated.player.isin(actual)].copy()
+        theirs["can_bowl"] |= theirs.player.isin(t["bowled"])
+        real = solve(theirs, exposure, t["scenario"],
+                     replace(rules, min_wicketkeepers=0, min_bowling_options=0),
+                     fixed_swap=t["swap"])
+        row |= {"pool": len(pool), "actual": sorted(actual),
+                "actual_overseas": int(theirs.overseas.sum())}
+        if ours:
+            picked = set(ours[0].xi) | {ours[0].impact_player}
+            row |= {"model": sorted(picked), "common": len(picked & actual),
+                    "model_score": ours[0].objective}
+        if real:
+            row["actual_score"] = real[0].objective
+        if not (ours and real):
+            row["status"] = "model found no team" if not ours else "actual team not scoreable"
+    return rows
+
+
+def _work(args):
+    matches, pools, facts = args
+    con = duckdb.connect(DB, read_only=True)
+    con.execute("SET threads = 1")
+    return [r for m in matches for r in evaluate(con, m, pools, facts)]
+
+
+def season_pools(matches: list[dict]) -> dict:
+    pools: dict = {}
+    for m in matches:
+        for team, t in m["teams"].items():
+            players = set(t["xi"]) | ({t["swap"][0]} if t["swap"] else set())
+            pools.setdefault((m["season"], team), {}).update({p: m["ids"][p] for p in sorted(players)})
+    return pools
+
+
+def chart(common: pd.Series, path: str) -> None:
+    counts = [(k, int((common == k).sum())) for k in range(int(common.min()), 13)]
+    w, h, left, base, top = 720, 340, 40, 280, 90
+    step = (w - 2 * left) / len(counts)
+    peak = max(n for _, n in counts)
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" '
+           'font-family="system-ui, sans-serif" font-size="13" fill="#52514e">',
+           f'<title>Players in common between the model and the actual team, {len(common)} team sheets</title>',
+           f'<rect width="{w}" height="{h}" fill="#fcfcfb"/>',
+           f'<text x="{left}" y="32" font-size="17" fill="#0b0b0b">The model and the team agree on '
+           f'{common.mean():.1f} of 12 players on average</text>',
+           f'<text x="{left}" y="54">Number of team sheets, by players in common (IPL 2025 and 2026, '
+           f'{len(common)} team sheets)</text>']
+    for i, (k, n) in enumerate(counts):
+        x, bw = left + i * step + step * 0.2, step * 0.6
+        bar = (base - top) * n / peak
+        mid = x + bw / 2
+        if n:
+            r = min(4, bar)
+            out.append(f'<path d="M{x:.1f} {base}v{-(bar - r):.1f}q0 {-r:.1f} {r:.1f} {-r:.1f}h{bw - 2 * r:.1f}'
+                       f'q{r:.1f} 0 {r:.1f} {r:.1f}v{bar - r:.1f}z" fill="#2a78d6"/>')
+        out.append(f'<text x="{mid:.1f}" y="{base - bar - 8:.1f}" text-anchor="middle" fill="#0b0b0b">{n}</text>')
+        out.append(f'<text x="{mid:.1f}" y="{base + 20}" text-anchor="middle">{k}</text>')
+    out += [f'<line x1="{left}" x2="{w - left}" y1="{base}" y2="{base}" stroke="#c3c2b7"/>',
+            f'<text x="{w / 2}" y="{base + 44}" text-anchor="middle">Players in common (XI + Impact Player)</text>',
+            "</svg>"]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+
+
+def report(df: pd.DataFrame) -> None:
+    print(f"{df.match_id.nunique()} matches, {len(df)} team sheets")
+    print(df.status.value_counts().to_string(), "\n")
+    print("Most overseas players in an actual team:", int(df.actual_overseas.max()))
+    ok = df[df.common.notna()].copy()
+    # Yardsticks: a random 12 from the same pool, and simply repeating the team's last 12.
+    chance = (144 / ok.pool).mean()
+    print(f"Players in common: mean {ok.common.mean():.2f} of 12 ({len(ok)} sheets), "
+          f"random 12 from the pool {chance:.2f}")
+    sheets = df[df.actual.notna()].sort_values("date")
+    last = sheets.groupby(["season", "team"]).actual.shift()
+    both = sheets[last.notna() & sheets.common.notna()]
+    repeat = [len(set(a) & set(b)) for a, b in zip(both.actual, last[both.index])]
+    print(f"  after each team's first match ({len(both)}): model {both.common.mean():.2f}, "
+          f"same 12 as last match {sum(repeat) / len(repeat):.2f}")
+    print(ok.groupby("season").common.agg(["mean", "size"]).round(2).to_string(), "\n")
+    print(ok.groupby("team").common.mean().sort_values().round(2).to_string(), "\n")
+
+    scored = df[df.status == "ok"].copy()
+    scored["gap"] = scored.model_score - scored.actual_score
+    print(f"Model score: ours {scored.model_score.mean():+.1f}, actual {scored.actual_score.mean():+.1f}, "
+          f"median gap {scored.gap.median():.1f}, actual scored higher in {(scored.gap < -1e-6).sum()} of {len(scored)}")
+
+    # Does the score mean anything? Did the actual team with the higher score win?
+    for season, part in [("2025", scored[scored.season == "2025"]), ("2026", scored[scored.season == "2026"]),
+                         ("both", scored)]:
+        pair = part[part.won.notna()].groupby("match_id").filter(lambda g: len(g) == 2)
+        best = pair.loc[pair.groupby("match_id").actual_score.idxmax()]
+        n, p = len(best), best.won.astype(bool).mean()
+        print(f"Higher-scoring actual team won, {season}: {p:.1%} of {n} (+/- {1.96 * (p * (1 - p) / n) ** .5:.1%})")
+
+    only_model, only_team = Counter(), Counter()
+    for r in ok.itertuples():
+        for p in set(r.model) - set(r.actual):
+            only_model[p, r.team] += 1
+        for p in set(r.actual) - set(r.model):
+            only_team[p, r.team] += 1
+    print("\nPicked by the model, left out by the team:", only_model.most_common(8))
+    print("Picked by the team, left out by the model:", only_team.most_common(8))
+
+
+def main() -> None:
+    con = duckdb.connect(DB, read_only=True)
+    ids = [r[0] for r in con.execute(
+        "SELECT match_id FROM matches WHERE list_contains(?, season) ORDER BY date", [list(SEASONS)]).fetchall()]
+    con.close()
+    matches = [read_match(os.path.join("data", "raw", f"{i}.json")) for i in ids]
+    pools = season_pools(matches)
+    with open(FACTS, encoding="utf-8") as f:
+        facts = json.load(f)
+    workers = min(6, max(1, (os.cpu_count() or 2) // 2))
+    jobs = [(matches[i::workers * 3], pools, facts) for i in range(workers * 3)]
+    with ProcessPoolExecutor(workers) as ex:
+        df = pd.DataFrame([r for rows in ex.map(_work, jobs) for r in rows])
+    df = df.sort_values(["date", "match_id", "team"]).reset_index(drop=True)
+    df.to_csv("data/backtest.csv", index=False)
+    chart(df.common.dropna().astype(int), "docs/backtest.svg")
+    report(df)
+
+
+if __name__ == "__main__":
+    main()
