@@ -155,21 +155,24 @@ function drawMap() {
     + '<path d="M-27.43-10.06A27.43 27.43 0 0 1 27.43-10.06V10.06A27.43 27.43 0 0 1-27.43 10.06Z" fill="rgb(255 255 255/.07)" stroke="#fff" stroke-width=".6" stroke-dasharray="2.5 2.5"/><path d="M-1.5-11h3v22h-3z" fill="#c3a878"/>'
     + at.map(([x, z]) => `<circle cx="${-x}" cy="${-z}" r="2.6" fill="#fff" stroke="#12240f" stroke-width=".8"/>`).join('')
     + `<circle cx="0" cy="8.75" r="7" fill="none" stroke="#ffd23f" stroke-width=".6"/><path d="M0 8.75L${tx.toFixed(1)} ${ty.toFixed(1)}" stroke="#ffd23f" stroke-width="2" stroke-dasharray="${shot.type === 'loft' ? '4 3' : 'none'}"/><circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="3" fill="#ffd23f"/>`;
-  $('aimed').textContent = act?.out ? (act.out.path.length ? 'Run?' : '') : { ground: 'Along the ground', loft: 'In the air', block: 'Block' }[shot.type];
+  $('aimed').textContent = act?.out ? (act.out.path.length ? 'Run?' : '') : `${{ ground: 'Along the ground', loft: 'In the air', block: 'Block' }[shot.type]}. Hit when the rings meet.`;
   $('aimed').hidden = !$('aimed').textContent;
-  $('run').hidden = !(act?.out?.path.length && S.phase !== 'ready');
+  $('run').hidden = !(act?.out?.path.length && S.phase !== 'ready'); $('hit').hidden = !!act?.out;
 }
 function setShot(x, y) {
   const dx = -x * rightSide(), dz = 8.75 - y, far = Math.hypot(x, Math.max(0, Math.abs(y) - 10.06)) > 27.43;
   shot = Math.hypot(dx, dz) < 7 ? { type: 'block', angle: 0 } : { type: far ? 'loft' : 'ground', angle: Math.atan2(dx, dz) * 180 / Math.PI };
   drawMap();
 }
-$('map').addEventListener('pointermove', e => { if (S && !act?.out) setShot(...point($('map'), e)); });
-$('map').addEventListener('pointerdown', e => { e.preventDefault(); if (S && !act?.out) { setShot(...point($('map'), e)); swing(); } });
+const pointing = e => { e.preventDefault(); if (S && !act?.out && (e.type === 'pointerdown' || e.buttons)) setShot(...point($('map'), e)); };   // the map only aims: aiming must never use up the swing
+$('map').addEventListener('pointerdown', pointing); $('map').addEventListener('pointermove', pointing);
+for (const id of ['hit', 'ground']) $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (S) swing(); });
+$('hit').addEventListener('click', e => { if (!e.detail) swing(); });
 const contact = () => act.rel + C.flight(act.d).bat / C.SLOW;
 function swing(leave) {
   if (!batting() || !act?.d || act.out || (!leave && !act.rel)) return;
   const err = leave ? undefined : now() - (contact() - C.SWING);
+  if (err < -.5) return;                                                         // a stray early tap does not count as the shot
   const out = C.play(act.d, batter(inn().striker), leave ? null : { ...shot, err }, act.field);
   Object.assign(act, { out, err, angle: leave ? undefined : shot.angle, pressed: now() });
   send({ k: 'hit', out, angle: act.angle }); drawMap();
@@ -302,6 +305,14 @@ function film() {
   if (act.mine && act.out && tl > act.out.end && !act.done) { act.done = true; send({ k: 'done', r: C.verdict(act.d, batter(inn().striker), act.out, act.calls, S.freeHit) }); }
   return act.out?.path.length && tl > 0 ? p : null;
 }
+/** Two rings where bat meets ball: the outer one closes, and they meet at the moment to press. */
+function cue() {
+  const left = act?.rel && act.mine && !act.out ? contact() - C.SWING - now() : null, el = $('cue');
+  el.hidden = left === null || left < -.15; if (el.hidden) return;
+  const p = v(...(act.f ??= C.flight(act.d)).at(act.f.bat)).project(camera);
+  el.style.left = `${(p.x + 1) * 50}%`; el.style.top = `${(1 - p.y) * 50}%`; el.classList.toggle('now', Math.abs(left) < .09);
+  el.firstChild.style.scale = 1 + Math.max(0, left) * 3;
+}
 const eye = v(40, 26, 74), look = v(0, 0, 0), to = v(0, 0, 0), aimAt = v(0, 0, 0);
 function shootFrom(chased, dt) {
   const bat = act ? act.mine : S && batting();              // the innings can change while the last ball is still on screen
@@ -323,7 +334,7 @@ function tick() {
   if (act && men.length) chased = film(); else ball.visible = false;
   if (!act && S?.phase === 'ready' && men.length && !batting()) { spot.visible = true; spot.position.set(aim.x, .04, aim.z); } else if (!act) spot.visible = false;
   $('meter').firstChild.style.width = `${act && S?.phase === 'runup' ? part(now() - act.t0, .3, C.CUE + .2) * 100 : 0}%`;
-  shootFrom(chased, dt); renderer.render(scene, camera); requestAnimationFrame(tick);
+  shootFrom(chased, dt); cue(); renderer.render(scene, camera); requestAnimationFrame(tick);
 }
 const zone = t => part(t, .3, C.CUE + .2) * 100; Object.assign($('meter').lastChild.style, { left: `${zone(C.CUE - .05)}%`, width: `${zone(C.CUE + .05) - zone(C.CUE - .05)}%` });
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }

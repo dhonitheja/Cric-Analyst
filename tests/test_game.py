@@ -242,3 +242,11 @@ def test_game_does_not_reuse_the_analyst_pages_ids():
     ids = set(re.findall(r'id="([\w-]+)"', (WEB / "game.html").read_text(encoding="utf-8")))
     css = re.sub(r"\{[^}]*\}", "{}", (WEB / "style.css").read_text(encoding="utf-8").replace("@media", ""))
     assert ids & set(re.findall(r"#([a-z][\w-]*)", css)) <= {"toss"}          # #toss is only styled inside .dock
+
+
+def test_a_person_can_hit_the_ball():
+    """Someone who is usually 0.1 s out still gets bat on most balls, and has time to see even the fastest one."""
+    contact, wait = js(SETUP + """const roll = C.dice(5), n = 600; let hit = 0;
+        for (let i = 0; i < n; i++) { const err = (roll() + roll() + roll() + roll() - 2) * .18; hit += C.play({ ...good(-.3, -4), seed: i }, right, { type: 'ground', angle: 0, err }, far).path.length > 0; }
+        return [hit / n, C.flight(good()).bat / C.SLOW - C.SWING];""")
+    assert contact > .9 and wait > .85

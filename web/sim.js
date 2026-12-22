@@ -2,7 +2,7 @@
    Metres and seconds. The bowler runs towards -z; +x is the leg side of a right-hander. For a left-hander, leg is -x. */
 export const ROPE = 66, STUMPS = -10.06, BAT_Z = -8.6, RELEASE = 1.62, RUN = 3.1, G = 9.81;
 export const OVERS = 2, WICKETS = 3;
-export const SLOW = .55;          // the ball travels to the bat at 55% of real speed: at full speed people cannot react through a screen
+export const SLOW = .45;          // the ball travels to the bat at 45% of real speed: at full speed people cannot react through a screen
 export const SWING = .16;         // seconds from pressing to the bat meeting the ball
 export const CUE = 1.35;          // the bowler's perfect release tap, in seconds after the run-up starts
 const R = .036, DRAG = .007, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -59,7 +59,7 @@ export function play(d, batter, shot, field) {
   if (!shot) return past();
   const outside = -p[0] * side, short = p[1] > .85, want = clamp(outside * 110, -60, 90), off = -shot.angle;      // where this ball wants to go
   const awkward = shot.type === 'block' ? 0 : clamp(Math.abs(off - want) / 150 * (short && off < 0 ? .5 : 1), 0, 1);
-  const window = (shot.type === 'block' ? .24 : shot.type === 'loft' ? .165 : .185) * (1 + rating(batter, 'bat') * .5) * (1 - awkward * .4);
+  const window = (shot.type === 'block' ? .32 : shot.type === 'loft' ? .22 : .25) * (1 + rating(batter, 'bat') * .5) * (1 - awkward * .4);
   const u = Math.abs(shot.err) / window, reach = outside > 1.05 || outside < -.75 || p[1] > 2;
   if (u > 1 || reach) return past();
   const good = 1 - u ** 1.6, late = Math.sign(shot.err) || 1;
