@@ -48,9 +48,11 @@ def download(raw_dir: str, data_dir: str) -> None:
 
 def parse_match(path: str) -> tuple[dict, list[dict], list[dict]]:
     with open(path, encoding="utf-8") as f:
-        d = json.load(f)
+        return parse(json.load(f), os.path.splitext(os.path.basename(path))[0])
+
+
+def parse(d: dict, match_id: str) -> tuple[dict, list[dict], list[dict]]:
     info = d["info"]
-    match_id = os.path.splitext(os.path.basename(path))[0]
     toss = info.get("toss", {})
     outcome = info.get("outcome", {})
     match = {

@@ -1,0 +1,240 @@
+{
+  "team": "Royal Challengers Bengaluru",
+  "season": "2027",
+  "note": "Squad after the auction, from a fan-made site: https://ipl2027.com.in/teams/rcb-ipl-2027-team/ . Retained players, trades and buys compared with https://en.wikipedia.org/wiki/List_of_2027_Indian_Premier_League_personnel_changes . Checked 22 December 2026. Players without IPL matches use their full name: check it against Cricsheet once they have played.",
+  "players": [
+    {
+      "name": "RM Patidar",
+      "display_name": "Rajat Patidar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": true,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "V Kohli",
+      "display_name": "Virat Kohli",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "TH David",
+      "display_name": "Tim David",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "D Padikkal",
+      "display_name": "Devdutt Padikkal",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "M Shahrukh Khan",
+      "display_name": "Shahrukh Khan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "PD Salt",
+      "display_name": "Phil Salt",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "JM Sharma",
+      "display_name": "Jitesh Sharma",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Jordan Cox",
+      "display_name": "Jordan Cox",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "VR Iyer",
+      "display_name": "Venkatesh Iyer",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "KH Pandya",
+      "display_name": "Krunal Pandya",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "TK Curran",
+      "display_name": "Tom Curran",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "R Shepherd",
+      "display_name": "Romario Shepherd",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Kanishk Chouhan",
+      "display_name": "Kanishk Chouhan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Manvanth Kumar L",
+      "display_name": "Manvanth Kumar L",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "JR Hazlewood",
+      "display_name": "Josh Hazlewood",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "B Kumar",
+      "display_name": "Bhuvneshwar Kumar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Rasikh Salam",
+      "display_name": "Rasikh Salam Dar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Yash Dayal",
+      "display_name": "Yash Dayal",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Suyash Sharma",
+      "display_name": "Suyash Sharma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "JA Duffy",
+      "display_name": "Jacob Duffy",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "N Thushara",
+      "display_name": "Nuwan Thushara",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Abhinandan Singh",
+      "display_name": "Abhinandan Singh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Vicky Ostwal",
+      "display_name": "Vicky Ostwal",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Badal Rawat",
+      "display_name": "Badal Rawat",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Pratyush Kumar",
+      "display_name": "Pratyush Kumar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    }
+  ],
+  "left": {
+    "Mangesh Yadav": "released",
+    "Jacob Bethell": "released",
+    "Richard Gleeson": "released",
+    "Swapnil Singh": "released",
+    "Satvik Deswal": "released",
+    "Vihaan Malhotra": "released"
+  }
+}

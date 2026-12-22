@@ -1,0 +1,243 @@
+{
+  "team": "Punjab Kings",
+  "season": "2027",
+  "note": "Squad after the auction, from a fan-made site: https://ipl2027.com.in/teams/pbks-ipl-2027-team/ . Retained players, trades and buys compared with https://en.wikipedia.org/wiki/List_of_2027_Indian_Premier_League_personnel_changes . Checked 22 December 2026. Players without IPL matches use their full name: check it against Cricsheet once they have played.",
+  "players": [
+    {
+      "name": "SS Iyer",
+      "display_name": "Shreyas Iyer",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": true,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Shashank Singh",
+      "display_name": "Shashank Singh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Priyansh Arya",
+      "display_name": "Priyansh Arya",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Harnoor Singh",
+      "display_name": "Harnoor Singh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "P Simran Singh",
+      "display_name": "Prabhsimran Singh",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Vishnu Vinod",
+      "display_name": "Vishnu Vinod",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "T Dahiya",
+      "display_name": "Tejasvi Dahiya",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "HH Pandya",
+      "display_name": "Hardik Pandya",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "MP Stoinis",
+      "display_name": "Marcus Stoinis",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "C Connolly",
+      "display_name": "Cooper Connolly",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Azmatullah Omarzai",
+      "display_name": "Azmatullah Omarzai",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Harpreet Brar",
+      "display_name": "Harpreet Brar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Nikhil Chaudhary",
+      "display_name": "Nikhil Chaudhary",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Musheer Khan",
+      "display_name": "Musheer Khan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Aman Hakim Khan",
+      "display_name": "Aman Khan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "YS Chahal",
+      "display_name": "Yuzvendra Chahal",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "TA Boult",
+      "display_name": "Trent Boult",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "BJ Dwarshuis",
+      "display_name": "Ben Dwarshuis",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Akash Deep",
+      "display_name": "Akash Deep",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Vijaykumar Vyshak",
+      "display_name": "Vyshak Vijaykumar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Yash Thakur",
+      "display_name": "Yash Thakur",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "RJ Gleeson",
+      "display_name": "Richard Gleeson",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Gurnoor Brar",
+      "display_name": "Gurnoor Brar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "XC Bartlett",
+      "display_name": "Xavier Bartlett",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Kartik Chadha",
+      "display_name": "Kartik Chadha",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    }
+  ],
+  "left": {
+    "Arshdeep Singh": "traded to Mumbai",
+    "Suryansh Shedge": "traded to Gujarat",
+    "Marco Jansen": "retired from the IPL",
+    "Nehal Wadhera": "released",
+    "Mitchell Owen": "released",
+    "Lockie Ferguson": "released",
+    "Pyla Avinash": "released",
+    "Praveen Dubey": "released",
+    "Vishal Nishad": "released"
+  }
+}

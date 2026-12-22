@@ -1,0 +1,248 @@
+{
+  "team": "Sunrisers Hyderabad",
+  "season": "2027",
+  "note": "Squad after the auction, from a fan-made site: https://ipl2027.com.in/teams/srh-ipl-2027-team/ . Retained players, trades and buys compared with https://en.wikipedia.org/wiki/List_of_2027_Indian_Premier_League_personnel_changes . Cricsheet spells Salil Arora two ways under one player ID: \"S Arora\" (13 IPL matches) and \"Salil Arora\" (1). The first is used here, so that one match is not counted. Checked 22 December 2026. Players without IPL matches use their full name: check it against Cricsheet once they have played.",
+  "players": [
+    {
+      "name": "PJ Cummins",
+      "display_name": "Pat Cummins",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": true,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SO Hetmyer",
+      "display_name": "Shimron Hetmyer",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Aniket Verma",
+      "display_name": "Aniket Verma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "R Smaran",
+      "display_name": "Smaran Ravichandran",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "H Klaasen",
+      "display_name": "Heinrich Klaasen",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Ishan Kishan",
+      "display_name": "Ishan Kishan",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SD Hope",
+      "display_name": "Shai Hope",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Ravi Singh",
+      "display_name": "Ravi Singh",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Abishek Porel",
+      "display_name": "Abishek Porel",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "S Arora",
+      "display_name": "Salil Arora",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Abhishek Sharma",
+      "display_name": "Abhishek Sharma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Nithish Kumar Reddy",
+      "display_name": "Nitish Kumar Reddy",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "R Ravindra",
+      "display_name": "Rachin Ravindra",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Harsh Dubey",
+      "display_name": "Harsh Dubey",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Shivang Kumar",
+      "display_name": "Shivang Kumar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Bailapudi Yeswanth",
+      "display_name": "Bailapudi Yeswanth",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "T Natarajan",
+      "display_name": "T Natarajan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "KK Ahmed",
+      "display_name": "Khaleel Ahmed",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "NT Ellis",
+      "display_name": "Nathan Ellis",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "E Malinga",
+      "display_name": "Eshan Malinga",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Brydon Carse",
+      "display_name": "Brydon Carse",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Sakib Hussain",
+      "display_name": "Sakib Hussain",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "PP Hinge",
+      "display_name": "Praful Hinge",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Krains Fuletra",
+      "display_name": "Krains Fuletra",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Abhilash Shetty",
+      "display_name": "Abhilash Shetty",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    }
+  ],
+  "left": {
+    "Harshal Patel": "traded to Gujarat",
+    "Liam Livingstone": "traded to Chennai",
+    "Jack Edwards": "traded to Chennai",
+    "Zeeshan Ansari": "traded to Delhi",
+    "Travis Head": "released",
+    "Gerald Coetzee": "released",
+    "David Payne": "released",
+    "Jaydev Unadkat": "released",
+    "Kamindu Mendis": "released",
+    "Dilshan Madushanka": "released",
+    "Shivam Mavi": "released",
+    "RS Ambrish": "released",
+    "Onkar Tarmale": "released",
+    "Amit Kumar": "released"
+  }
+}

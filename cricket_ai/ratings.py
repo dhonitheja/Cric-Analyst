@@ -28,6 +28,9 @@ class RatingConfig:
     dismissal_cost: tuple = (("PP", 7.0), ("MID", 6.0), ("DEATH", 3.0))
     deliveries_per_over: float = 6.3  # legal balls + typical extras
     min_bowl_deliveries: float = 60.0  # recency-weighted, to be trusted with overs
+    # First batting slot of players who had bowled 60+ balls before ever batting in the IPL:
+    # median 10, and 96% at 8 or lower (83 players, 2008-2026).
+    unbatted_bowler_pos: float = 10.0
     exposure_since: str = "2023-01-01"  # Impact Player era, for batting-slot exposure
 
     def cost(self, phase: str) -> float:
@@ -103,6 +106,8 @@ def player_ratings(con: duckdb.DuckDBPyConnection, players: list[str],
     out["bat_n"] = out[[f"bat_n_{p}" for p in PHASES]].sum(axis=1)
     out["can_bowl"] = out["bowl_n"] >= cfg.min_bowl_deliveries
     out = out.merge(pos, on="player", how="left")
+    # Without a position the solver could bat a tail-ender anywhere at no cost.
+    out.loc[out["usual_pos"].isna() & out["can_bowl"], "usual_pos"] = cfg.unbatted_bowler_pos
     return out
 
 

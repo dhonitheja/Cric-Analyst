@@ -1,0 +1,244 @@
+{
+  "team": "Rajasthan Royals",
+  "season": "2027",
+  "note": "Squad after the auction, from a fan-made site: https://ipl2027.com.in/teams/rr-ipl-2027-team/ . Retained players, trades and buys compared with https://en.wikipedia.org/wiki/List_of_2027_Indian_Premier_League_personnel_changes . Wikipedia puts Nahid Rana at Lucknow; press reports of the sale say Rajasthan: https://www.crictracker.com/cricket-news/nahid-rana-bought-by-rajasthan-royals-for-inr-15-crore-at-ipl-2027-auction-9894/ . Checked 22 December 2026. Players without IPL matches use their full name: check it against Cricsheet once they have played.",
+  "players": [
+    {
+      "name": "R Parag",
+      "display_name": "Riyan Parag",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": true,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "YBK Jaiswal",
+      "display_name": "Yashasvi Jaiswal",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "V Suryavanshi",
+      "display_name": "Vaibhav Sooryavanshi",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SB Dubey",
+      "display_name": "Shubham Dubey",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Aman Rao Perala",
+      "display_name": "Aman Rao Perala",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Kodimela Himateja",
+      "display_name": "Kodimela Himateja",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Pukhraj Mann",
+      "display_name": "Pukhraj Mann",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Dhruv Jurel",
+      "display_name": "Dhruv Jurel",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "LG Pretorius",
+      "display_name": "Lhuan-dre Pretorius",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "RA Jadeja",
+      "display_name": "Ravindra Jadeja",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "James Coles",
+      "display_name": "James Coles",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Vikalp Tiwari",
+      "display_name": "Vikalp Tiwari",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "MD Shanaka",
+      "display_name": "Dasun Shanaka",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "D Ferreira",
+      "display_name": "Donovan Ferreira",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Nahid Rana",
+      "display_name": "Nahid Rana",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "JC Archer",
+      "display_name": "Jofra Archer",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Mohammed Shami",
+      "display_name": "Mohammed Shami",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "Ravi Bishnoi",
+      "display_name": "Ravi Bishnoi",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Sandeep Sharma",
+      "display_name": "Sandeep Sharma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "N Burger",
+      "display_name": "Nandre Burger",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SS Mishra",
+      "display_name": "Sushant Mishra",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "M Siddharth",
+      "display_name": "M Siddharth",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "Yash Raj Punja",
+      "display_name": "Yash Raj Punja",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Brijesh Sharma",
+      "display_name": "Brijesh Sharma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "JJ Basson",
+      "display_name": "JJ Basson",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    }
+  ],
+  "left": {
+    "Sam Curran": "traded to Lucknow",
+    "Shimron Hetmyer": "released",
+    "Tushar Deshpande": "released",
+    "Adam Milne": "released",
+    "Kwena Maphaka": "released",
+    "Ravi Singh": "released",
+    "Kuldeep Sen": "released",
+    "Yudhvir Singh Charak": "released",
+    "Vignesh Puthur": "released",
+    "Emanjot Singh Chahal": "released"
+  }
+}

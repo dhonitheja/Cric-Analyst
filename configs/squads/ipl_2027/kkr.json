@@ -1,0 +1,245 @@
+{
+  "team": "Kolkata Knight Riders",
+  "season": "2027",
+  "note": "Squad after the auction, from a fan-made site: https://ipl2027.com.in/teams/kkr-ipl-2027-team/ . Retained players, trades and buys compared with https://en.wikipedia.org/wiki/List_of_2027_Indian_Premier_League_personnel_changes . Captain, announced 21 December 2026: https://www.kkr.in/news/ben-stokes-to-captain-kolkata-knight-riders-in-tata-ipl-2027 . Raghuvanshi is listed as a batter but made a stumping in IPL 2026 (configs/player_facts.json), so he is flagged as a keeper. Checked 22 December 2026. Players without IPL matches use their full name: check it against Cricsheet once they have played.",
+  "players": [
+    {
+      "name": "BA Stokes",
+      "display_name": "Ben Stokes",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": true,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "RK Singh",
+      "display_name": "Rinku Singh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "N Wadhera",
+      "display_name": "Nehal Wadhera",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "A Raghuvanshi",
+      "display_name": "Angkrish Raghuvanshi",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "R Powell",
+      "display_name": "Rovman Powell",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "MK Pandey",
+      "display_name": "Manish Pandey",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "RA Tripathi",
+      "display_name": "Rahul Tripathi",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "bought back"
+    },
+    {
+      "name": "Sarthak Ranjan",
+      "display_name": "Sarthak Ranjan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "FH Allen",
+      "display_name": "Finn Allen",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "TL Seifert",
+      "display_name": "Tim Seifert",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "C Green",
+      "display_name": "Cameron Green",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SP Narine",
+      "display_name": "Sunil Narine",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Dan Lawrence",
+      "display_name": "Dan Lawrence",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Ramandeep Singh",
+      "display_name": "Ramandeep Singh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "AS Roy",
+      "display_name": "Anukul Roy",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Sairaj Patil",
+      "display_name": "Sairaj Patil",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "CV Varun",
+      "display_name": "Varun Chakaravarthy",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Harshit Rana",
+      "display_name": "Harshit Rana",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "VG Arora",
+      "display_name": "Vaibhav Arora",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "S Joseph",
+      "display_name": "Shamar Joseph",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Kartik Tyagi",
+      "display_name": "Kartik Tyagi",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SR Dubey",
+      "display_name": "Saurabh Dubey",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "PH Solanki",
+      "display_name": "Prashant Solanki",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Yudhvir Singh",
+      "display_name": "Yudhvir Singh Charak",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Onkar Tarmale",
+      "display_name": "Onkar Tarmale",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    }
+  ],
+  "left": {
+    "Ajinkya Rahane": "retired",
+    "Matheesha Pathirana": "released",
+    "Mustafizur Rahman": "released",
+    "Tejasvi Dahiya": "released",
+    "Rachin Ravindra": "released",
+    "Akash Deep": "released",
+    "Umran Malik": "released",
+    "Navdeep Saini": "released",
+    "Blessing Muzarabani": "released",
+    "Daksh Kamra": "released",
+    "Luvnith Sisodia": "released"
+  }
+}

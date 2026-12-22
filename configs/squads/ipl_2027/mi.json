@@ -1,0 +1,238 @@
+{
+  "team": "Mumbai Indians",
+  "season": "2027",
+  "note": "Retained players: https://www.mumbaiindians.com/news/mumbai-indians-confirm-squad-composition-ahead-of-ipl-2027-auction . Auction buys, from press reports: https://sports.yahoo.com/general/articles/mi-ipl-squad-2027-mumbai-170600759.html . SDNV Prasad is called a wicketkeeper by one site and an all-rounder by another, so he is not flagged as a keeper. Checked 22 December 2026. Players without IPL matches use their full name: check it against Cricsheet once they have played.",
+  "players": [
+    {
+      "name": "RG Sharma",
+      "display_name": "Rohit Sharma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": true,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Q de Kock",
+      "display_name": "Quinton de Kock",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "RD Rickelton",
+      "display_name": "Ryan Rickelton",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SA Yadav",
+      "display_name": "Suryakumar Yadav",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Tilak Varma",
+      "display_name": "Tilak Varma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Naman Dhir",
+      "display_name": "Naman Dhir",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "WG Jacks",
+      "display_name": "Will Jacks",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SE Rutherford",
+      "display_name": "Sherfane Rutherford",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "C Bosch",
+      "display_name": "Corbin Bosch",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "MJ Santner",
+      "display_name": "Mitchell Santner",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "RA Bawa",
+      "display_name": "Raj Angad Bawa",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "JJ Bumrah",
+      "display_name": "Jasprit Bumrah",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SN Thakur",
+      "display_name": "Shardul Thakur",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Ashwani Kumar",
+      "display_name": "Ashwani Kumar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Krish Bhagat",
+      "display_name": "Krish Bhagat",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "bought back"
+    },
+    {
+      "name": "Raghu Sharma",
+      "display_name": "Raghu Sharma",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Arshdeep Singh",
+      "display_name": "Arshdeep Singh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "M Pathirana",
+      "display_name": "Matheesha Pathirana",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Jhathavedh Subramanyan",
+      "display_name": "Jhathavedh Subramanyan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Rahul Kumar",
+      "display_name": "Rahul Kumar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Divyansh Joshi",
+      "display_name": "Divyansh Joshi",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "SDNV Prasad",
+      "display_name": "SDNV Prasad",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Kartik Yadav",
+      "display_name": "Kartik Yadav",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Navpreet Singh",
+      "display_name": "Navpreet Singh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    }
+  ],
+  "left": {
+    "Hardik Pandya": "traded to Punjab",
+    "Trent Boult": "released",
+    "Deepak Chahar": "released",
+    "AM Ghazanfar": "released",
+    "Robin Minz": "released",
+    "Mayank Markande": "released",
+    "Danish Malewar": "released",
+    "Mayank Rawat": "released",
+    "Keshav Maharaj": "released",
+    "Mahipal Lomror": "released",
+    "Atharva Ankolekar": "released",
+    "Mohammad Izhar": "released",
+    "Ruchit Ahir": "released"
+  }
+}

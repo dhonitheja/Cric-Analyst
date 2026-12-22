@@ -1,0 +1,2059 @@
+{
+ "A Badoni": {
+  "hand": "R",
+  "bowling": "Right arm off break",
+  "kind": "off",
+  "role": "Batting all rounder",
+  "page": "Ayush Badoni",
+  "checked": true,
+  "id": "872b03f7"
+ },
+ "A Kamboj": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Anshul Kamboj",
+  "checked": true,
+  "id": "fcc21ace"
+ },
+ "A Mhatre": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Top order batter",
+  "page": "Ayush Mhatre",
+  "checked": true,
+  "id": "b2b4f545"
+ },
+ "A Nortje": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Anrich Nortje",
+  "checked": true,
+  "id": "acdc62f5"
+ },
+ "A Raghuvanshi": {
+  "hand": "R",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "Batter, Occasional wicket-keeper",
+  "page": "Angkrish Raghuvanshi",
+  "checked": true,
+  "id": "d7017798"
+ },
+ "AA Kulkarni": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Arshin Kulkarni",
+  "checked": true,
+  "id": "2d140b79"
+ },
+ "AJ Hosein": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Akeal Hosein",
+  "checked": true,
+  "id": "4d7f517e"
+ },
+ "AK Markram": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Top-order batter",
+  "page": "Aiden Markram",
+  "checked": true,
+  "id": "6a26221c"
+ },
+ "AR Patel": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "All-rounder",
+  "page": "Axar Patel",
+  "checked": true,
+  "id": "2e171977"
+ },
+ "AS Roy": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "All-rounder",
+  "page": "Anukul Roy",
+  "checked": true,
+  "id": "e4cdf230"
+ },
+ "Abdul Samad": {
+  "hand": "R",
+  "bowling": "Right-arm leg break",
+  "kind": "leg",
+  "role": "Batsman",
+  "page": "Abdul Samad (Indian cricketer)",
+  "checked": true,
+  "id": "8e514b4c"
+ },
+ "Abhinandan Singh": {
+  "role": "",
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "page": "https://www.wisden.com/players/abhinandan-singh-126643",
+  "checked": false,
+  "id": "82c10dac"
+ },
+ "Abhishek Sharma": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox spin",
+  "kind": "leg",
+  "role": "Batting all-rounder",
+  "page": "Abhishek Sharma",
+  "checked": true,
+  "id": "f29185a1"
+ },
+ "Abishek Porel": {
+  "hand": "L",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batter",
+  "page": "Abishek Porel",
+  "checked": true,
+  "id": "ad3b6e95"
+ },
+ "Akash Deep": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Akash Deep",
+  "checked": true,
+  "id": "0a67aec0"
+ },
+ "Akash Singh": {
+  "hand": "R",
+  "bowling": "Left-arm medium-fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Akash Singh (cricketer, born 2002)",
+  "checked": true,
+  "id": "b483905d"
+ },
+ "Akshat Raghuwanshi": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "",
+  "page": "Akshat Raghuwanshi",
+  "checked": true,
+  "id": "d8d67045"
+ },
+ "Aman Hakim Khan": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Aman Hakim Khan",
+  "checked": true,
+  "id": "378daa89"
+ },
+ "Aniket Verma": {
+  "hand": "R",
+  "bowling": "Right arm medium-fast",
+  "kind": "pace",
+  "role": "Batter",
+  "page": "Aniket Verma",
+  "checked": true,
+  "id": "a3b0600d"
+ },
+ "Anuj Rawat": {
+  "hand": "L",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batter",
+  "page": "Anuj Rawat",
+  "checked": true,
+  "id": "c8f5f961"
+ },
+ "Arjun Tendulkar": {
+  "hand": "L",
+  "bowling": "Left-arm medium-fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Arjun Tendulkar",
+  "checked": true,
+  "id": "44aac2f0"
+ },
+ "Arshad Khan": {
+  "hand": "L",
+  "bowling": "Left-arm medium",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Arshad Khan (Indian cricketer)",
+  "checked": true,
+  "id": "12314277"
+ },
+ "Arshdeep Singh": {
+  "hand": "L",
+  "bowling": "Left-arm medium-fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Arshdeep Singh",
+  "checked": true,
+  "id": "244048f6"
+ },
+ "Ashok Sharma": {
+  "role": "",
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "page": "https://www.aajtak.in/live-score/cricket/ashok-sharma-profile-91316",
+  "checked": false,
+  "id": "50c09020"
+ },
+ "Ashutosh Sharma": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Batter",
+  "page": "Ashutosh Sharma (cricketer)",
+  "checked": true,
+  "id": "84d9c311"
+ },
+ "Ashwani Kumar": {
+  "hand": "L",
+  "bowling": "Left arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Ashwani Kumar (cricketer)",
+  "checked": true,
+  "id": "d45c29b1"
+ },
+ "Ashwin Hebbar": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Batting All-rounder",
+  "page": "Ashwin Hebbar",
+  "checked": false,
+  "id": "b11d8647"
+ },
+ "Auqib Nabi": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Auqib Nabi",
+  "checked": true,
+  "id": "7c3c0337"
+ },
+ "Avesh Khan": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Avesh Khan",
+  "checked": true,
+  "id": "eef2536f"
+ },
+ "Azmatullah Omarzai": {
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Azmatullah Omarzai",
+  "checked": true,
+  "id": "8f6dd463"
+ },
+ "B Kumar": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Bhuvneshwar Kumar",
+  "checked": true,
+  "id": "2e81a32d"
+ },
+ "B Sai Sudharsan": {
+  "hand": "L",
+  "bowling": "Right-arm leg break",
+  "kind": "leg",
+  "role": "Top-order batter",
+  "page": "Sai Sudharsan",
+  "checked": true,
+  "id": "d5130a30"
+ },
+ "BA Stokes": {
+  "hand": "L",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Ben Stokes",
+  "checked": true,
+  "id": "e087956b"
+ },
+ "BJ Dwarshuis": {
+  "hand": "L",
+  "bowling": "Left-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Ben Dwarshuis",
+  "checked": true,
+  "id": "e1b9f3a9"
+ },
+ "Bailapudi Yeswanth": {
+  "hand": "R",
+  "bowling": "Right-arm legbreak",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Bailapudi Yeswanth",
+  "checked": false,
+  "id": "13343b2e"
+ },
+ "Brijesh Sharma": {
+  "role": "",
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "page": "https://www.aajtak.in/live-score/cricket/brijesh-sharma-profile-133689",
+  "checked": false,
+  "id": "133bbd61"
+ },
+ "Brydon Carse": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Brydon Carse",
+  "checked": false,
+  "id": "cad40f5e"
+ },
+ "C Bosch": {
+  "hand": "R",
+  "bowling": "Right-arm fast medium",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Corbin Bosch",
+  "checked": true,
+  "id": "172dff15"
+ },
+ "C Connolly": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "Batting All-rounder",
+  "page": "Cooper Connolly",
+  "checked": true,
+  "id": "fe366f34"
+ },
+ "C Green": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Batting all-rounder",
+  "page": "Cameron Green",
+  "checked": true,
+  "id": "eaa76d3c"
+ },
+ "CV Varun": {
+  "hand": "R",
+  "bowling": "Right-arm leg break googly",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Varun Chakravarthy",
+  "checked": true,
+  "id": "5b7ab5a9"
+ },
+ "D Brevis": {
+  "hand": "R",
+  "bowling": "Right-arm leg-break",
+  "kind": "leg",
+  "role": "Batsman",
+  "page": "Dewald Brevis",
+  "checked": true,
+  "id": "844e79d1"
+ },
+ "D Ferreira": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Batting all-rounder",
+  "page": "Donovan Ferreira",
+  "checked": true,
+  "id": "f0af99a7"
+ },
+ "D Padikkal": {
+  "hand": "L",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Top order batter",
+  "page": "Devdutt Padikkal",
+  "checked": true,
+  "id": "2c25d4f5"
+ },
+ "DA Miller": {
+  "hand": "L",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Middle-order batter",
+  "page": "David Miller (South African cricketer)",
+  "checked": true,
+  "id": "d67d5f00"
+ },
+ "DL Chahar": {
+  "hand": "R",
+  "bowling": "Right arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Deepak Chahar",
+  "checked": true,
+  "id": "23eeb873"
+ },
+ "DS Rathi": {
+  "hand": "R",
+  "bowling": "Right-arm legbreak",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Digvesh Rathi",
+  "checked": true,
+  "id": "13fc5c6d"
+ },
+ "Dan Lawrence": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Middle-order batter",
+  "page": "Dan Lawrence",
+  "checked": false,
+  "id": "4b685e2d"
+ },
+ "Dhruv Jurel": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batter",
+  "page": "Dhruv Jurel",
+  "checked": true,
+  "id": "bcf325d2"
+ },
+ "E Malinga": {
+  "hand": "L",
+  "bowling": "Right-arm fast medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Eshan Malinga",
+  "checked": true,
+  "id": "5750bcb4"
+ },
+ "FH Allen": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Top-order batter",
+  "page": "Finn Allen",
+  "checked": true,
+  "id": "bf74b130"
+ },
+ "GD Phillips": {
+  "hand": "R",
+  "bowling": "Right arm off-break",
+  "kind": "off",
+  "role": "Occasionally Wicket-keeper-batter / All-rounder",
+  "page": "Glenn Phillips (cricketer)",
+  "checked": true,
+  "id": "9a46c4e5"
+ },
+ "Gurjapneet Singh": {
+  "hand": "R",
+  "bowling": "Left-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Gurjapneet Singh",
+  "checked": true,
+  "id": "cc61ee8f"
+ },
+ "Gurnoor Brar": {
+  "hand": "L",
+  "bowling": "Right-Arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Gurnoor Brar",
+  "checked": true,
+  "id": "99258814"
+ },
+ "H Klaasen": {
+  "hand": "R",
+  "bowling": "Right-arm off spin",
+  "kind": "off",
+  "role": "Wicket-keeper batsman",
+  "page": "Heinrich Klaasen",
+  "checked": true,
+  "id": "235c2bb6"
+ },
+ "HH Pandya": {
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Hardik Pandya",
+  "checked": true,
+  "id": "dbe50b21"
+ },
+ "HV Patel": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowling all-rounder",
+  "page": "Harshal Patel",
+  "checked": true,
+  "id": "f986ca1a"
+ },
+ "Harpreet Brar": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Harpreet Brar",
+  "checked": true,
+  "id": "c05edf8e"
+ },
+ "Harsh Dubey": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "Bowling All-rounder",
+  "page": "Harsh Dubey",
+  "checked": true,
+  "id": "25228673"
+ },
+ "Harshit Rana": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Harshit Rana",
+  "checked": true,
+  "id": "77b1aa15"
+ },
+ "Ishan Kishan": {
+  "hand": "L",
+  "bowling": "Leg break, Off-break",
+  "kind": "leg",
+  "role": "Wicket-keeper-batsman",
+  "page": "Ishan Kishan",
+  "checked": true,
+  "id": "752f7486"
+ },
+ "J Overton": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowling all-rounder",
+  "page": "Jamie Overton",
+  "checked": true,
+  "id": "59559bc2"
+ },
+ "J Yadav": {
+  "hand": "R",
+  "bowling": "Right-arm off-break",
+  "kind": "off",
+  "role": "Bowling All rounder",
+  "page": "Jayant Yadav",
+  "checked": true,
+  "id": "81049310"
+ },
+ "JA Duffy": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Jacob Duffy",
+  "checked": true,
+  "id": "dadbdb68"
+ },
+ "JC Archer": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Jofra Archer",
+  "checked": true,
+  "id": "5574750c"
+ },
+ "JC Buttler": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batsman",
+  "page": "Jos Buttler",
+  "checked": true,
+  "id": "99b75528"
+ },
+ "JD Unadkat": {
+  "hand": "R",
+  "bowling": "Left-arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Jaydev Unadkat",
+  "checked": true,
+  "id": "1e66c162"
+ },
+ "JJ Basson": {
+  "hand": "L",
+  "bowling": "",
+  "kind": null,
+  "role": "Left arm Medium",
+  "page": "JJ Basson",
+  "checked": false
+ },
+ "JJ Bumrah": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Jasprit Bumrah",
+  "checked": true,
+  "id": "462411b3"
+ },
+ "JM Sharma": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batter",
+  "page": "Jitesh Sharma",
+  "checked": true,
+  "id": "800d2d97"
+ },
+ "JO Holder": {
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "Bowling all-rounder",
+  "page": "Jason Holder",
+  "checked": true,
+  "id": "0f721006"
+ },
+ "JP Inglis": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batter",
+  "page": "Josh Inglis",
+  "checked": true,
+  "id": "989889ff"
+ },
+ "JR Hazlewood": {
+  "hand": "L",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Josh Hazlewood",
+  "checked": true,
+  "id": "03806cf8"
+ },
+ "Jack Edwards": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Jack Edwards (cricketer, born 2000)",
+  "checked": false,
+  "id": "f787e0eb"
+ },
+ "James Coles": {
+  "hand": "R",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "",
+  "page": "James Coles",
+  "checked": false,
+  "id": "9c643d7b"
+ },
+ "Jhathavedh Subramanyan": {
+  "hand": "R",
+  "bowling": "Right-arm legbreak",
+  "kind": "leg",
+  "role": "",
+  "page": "Jhathavedh Subramanyan",
+  "checked": false,
+  "id": "eb19d010"
+ },
+ "Jordan Cox": {
+  "hand": "R",
+  "bowling": "Right-arm off-break",
+  "kind": "off",
+  "role": "Wicket-keeper",
+  "page": "Jordan Cox (cricketer)",
+  "checked": false,
+  "id": "ff154ecd"
+ },
+ "K Rabada": {
+  "hand": "L",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Kagiso Rabada",
+  "checked": true,
+  "id": "e62dd25d"
+ },
+ "KA Jamieson": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Kyle Jamieson",
+  "checked": true,
+  "id": "68c56d09"
+ },
+ "KH Pandya": {
+  "hand": "L",
+  "bowling": "Slow left arm orthodox",
+  "kind": "leg",
+  "role": "All-rounder",
+  "page": "Krunal Pandya",
+  "checked": true,
+  "id": "5b8c830e"
+ },
+ "KK Ahmed": {
+  "hand": "R",
+  "bowling": "Left-arm fast medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Khaleel Ahmed",
+  "checked": true,
+  "id": "a2f46292"
+ },
+ "KL Rahul": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batter",
+  "page": "KL Rahul",
+  "checked": true,
+  "id": "b17e2f24"
+ },
+ "Kartik Chadha": {
+  "hand": "L",
+  "bowling": "Leg-break Googly",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Kartik Chadha",
+  "checked": false,
+  "id": "a0b59259"
+ },
+ "Kartik Sharma": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket keeper batter",
+  "page": "Kartik Sharma",
+  "checked": true,
+  "id": "7b679de5"
+ },
+ "Kartik Tyagi": {
+  "hand": "R",
+  "bowling": "Right arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Kartik Tyagi",
+  "checked": true,
+  "id": "5d2eea49"
+ },
+ "Kartik Yadav": {
+  "hand": "L",
+  "bowling": "Slow Left arm Orthodox",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Kartik Yadav",
+  "checked": false,
+  "id": "3f906330"
+ },
+ "Kodimela Himateja": {
+  "hand": "L",
+  "bowling": "Right arm Offbreak",
+  "kind": "off",
+  "role": "Top-order batter",
+  "page": "Kodimela Himateja",
+  "checked": false,
+  "id": "7bdcc4d2"
+ },
+ "Krish Bhagat": {
+  "role": "",
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "page": "https://www.espncricinfo.com/cricketers/krish-bhagat-1454586",
+  "checked": false,
+  "id": "e48a4814"
+ },
+ "Kuldeep Yadav": {
+  "hand": "L",
+  "bowling": "Left-arm wrist spin",
+  "kind": "off",
+  "role": "Bowler",
+  "page": "Kuldeep Yadav",
+  "checked": true,
+  "id": "8d2c70ad"
+ },
+ "Kumar Kushagra": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper batsman",
+  "page": "Kumar Kushagra",
+  "checked": true,
+  "id": "57ca01b3"
+ },
+ "L Ngidi": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Lungi Ngidi",
+  "checked": true,
+  "id": "f834dcfc"
+ },
+ "LG Pretorius": {
+  "hand": "L",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper, batter",
+  "page": "Lhuan-dre Pretorius",
+  "checked": true,
+  "id": "60aa2db3"
+ },
+ "M Pathirana": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Matheesha Pathirana",
+  "checked": true,
+  "id": "64839cb3"
+ },
+ "M Prasidh Krishna": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Prasidh Krishna",
+  "checked": true,
+  "id": "85e0cf10"
+ },
+ "M Shahrukh Khan": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Batter",
+  "page": "Shahrukh Khan (cricketer)",
+  "checked": true,
+  "id": "7dcb9bc9"
+ },
+ "M Siddharth": {
+  "hand": "R",
+  "bowling": "Slow left arm orthodox",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Manimaran Siddharth",
+  "checked": true,
+  "id": "cf0ccafa"
+ },
+ "M Tiwari": {
+  "role": "",
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "page": "https://www.delhicapitals.in/players/124649-madhav-tiwari-profile",
+  "checked": false,
+  "id": "fb5f69e4"
+ },
+ "MD Choudhary": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batter",
+  "page": "Mukul Choudhary",
+  "checked": true,
+  "id": "1c84109e"
+ },
+ "MD Shanaka": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Dasun Shanaka",
+  "checked": true,
+  "id": "3ff033bb"
+ },
+ "MJ Santner": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "Bowling All rounder",
+  "page": "Mitchell Santner",
+  "checked": true,
+  "id": "e4a0deae"
+ },
+ "MJ Suthar": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox spin",
+  "kind": "leg",
+  "role": "Bowling all-rounder",
+  "page": "Manav Suthar",
+  "checked": true,
+  "id": "025c4400"
+ },
+ "MK Pandey": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Top-order batter",
+  "page": "Manish Pandey",
+  "checked": true,
+  "id": "93b4fc78"
+ },
+ "MP Stoinis": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Batting all-rounder",
+  "page": "Marcus Stoinis",
+  "checked": true,
+  "id": "d9273ee7"
+ },
+ "MP Yadav": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Mayank Yadav",
+  "checked": true,
+  "id": "b1ad996b"
+ },
+ "Mahli Beardman": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Mahli Beardman",
+  "checked": false,
+  "id": "b5a12740"
+ },
+ "Mohammed Shami": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Mohammed Shami",
+  "checked": true,
+  "id": "8cf9814c"
+ },
+ "Mohammed Siraj": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Mohammed Siraj",
+  "checked": true,
+  "id": "2f49c897"
+ },
+ "Mohsin Khan": {
+  "hand": "L",
+  "bowling": "Left arm medium fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Mohsin Khan (Indian cricketer)",
+  "checked": true,
+  "id": "c33d8116"
+ },
+ "Mukesh Choudhary": {
+  "hand": "L",
+  "bowling": "Left arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Mukesh Choudhary",
+  "checked": true,
+  "id": "765a4731"
+ },
+ "Mukesh Kumar": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Mukesh Kumar (cricketer)",
+  "checked": true,
+  "id": "2cffab74"
+ },
+ "Musheer Khan": {
+  "hand": "R",
+  "bowling": "Left-arm orthodox spin",
+  "kind": "leg",
+  "role": "All-rounder",
+  "page": "Musheer Khan",
+  "checked": true,
+  "id": "d621b427"
+ },
+ "N Burger": {
+  "hand": "L",
+  "bowling": "Left-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Nandre Burger",
+  "checked": true,
+  "id": "465aa633"
+ },
+ "N Pooran": {
+  "hand": "L",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Wicket-keeper-batter",
+  "page": "Nicholas Pooran",
+  "checked": true,
+  "id": "3241e3fd"
+ },
+ "N Rana": {
+  "hand": "L",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Batting allrounder",
+  "page": "Nitish Rana",
+  "checked": true,
+  "id": "fb2d1dda"
+ },
+ "N Sindhu": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "All-rounder",
+  "page": "Nishant Sindhu",
+  "checked": true,
+  "id": "3cea23da"
+ },
+ "N Thushara": {
+  "hand": "R",
+  "bowling": "Right arm medium-fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Nuwan Thushara",
+  "checked": true,
+  "id": "ee1b6c27"
+ },
+ "N Wadhera": {
+  "hand": "L",
+  "bowling": "Right-arm Legbreak",
+  "kind": "leg",
+  "role": "Top order batter",
+  "page": "Nehal Wadhera",
+  "checked": true,
+  "id": "d1a60072"
+ },
+ "NT Ellis": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Nathan Ellis",
+  "checked": true,
+  "id": "9eb1455b"
+ },
+ "Nahid Rana": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Nahid Rana",
+  "checked": false,
+  "id": "5318ee68"
+ },
+ "Naman Dhir": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "All-rounder",
+  "page": "Naman Dhir",
+  "checked": true,
+  "id": "fffa744b"
+ },
+ "Nathan Smith": {
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Nathan Smith (New Zealand cricketer)",
+  "checked": false,
+  "id": "05b1aef8"
+ },
+ "Nikhil Chaudhary": {
+  "hand": "R",
+  "bowling": "Right-arm leg break",
+  "kind": "leg",
+  "role": "Batting all-rounder",
+  "page": "Nikhil Chaudhary (cricketer)",
+  "checked": false,
+  "id": "1f84183a"
+ },
+ "Nithish Kumar Reddy": {
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Nitish Kumar Reddy",
+  "checked": true,
+  "id": "aad0c365"
+ },
+ "Noor Ahmad": {
+  "hand": "R",
+  "bowling": "Left-arm unorthodox spin",
+  "kind": "off",
+  "role": "Bowler",
+  "page": "Noor Ahmad",
+  "checked": true,
+  "id": "efc04be7"
+ },
+ "P Simran Singh": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batter",
+  "page": "Prabhsimran Singh",
+  "checked": true,
+  "id": "9418198b"
+ },
+ "PD Salt": {
+  "hand": "R",
+  "bowling": "Right-arm off spin",
+  "kind": "off",
+  "role": "Wicket-keeper-batter",
+  "page": "Phil Salt",
+  "checked": true,
+  "id": "3d284ca3"
+ },
+ "PH Solanki": {
+  "hand": "R",
+  "bowling": "Right-arm Legbreak",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Prashant Solanki",
+  "checked": true,
+  "id": "c695b423"
+ },
+ "PJ Cummins": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Pat Cummins",
+  "checked": true,
+  "id": "ded9240e"
+ },
+ "PP Hinge": {
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Praful Hinge",
+  "checked": true,
+  "id": "ece7b6b3"
+ },
+ "PP Shaw": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Opening batter",
+  "page": "Prithvi Shaw",
+  "checked": true,
+  "id": "8b3e9c7c"
+ },
+ "PR Veer": {
+  "hand": "L",
+  "bowling": "Left-arm orthodox spin",
+  "kind": "leg",
+  "role": "All rounder",
+  "page": "Prashant Veer",
+  "checked": true,
+  "id": "e148e6bd"
+ },
+ "PVD Chameera": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowling all-rounder",
+  "page": "Dushmantha Chameera",
+  "checked": true,
+  "id": "327b58d3"
+ },
+ "Paul Walter": {
+  "hand": "L",
+  "bowling": "Left-arm medium-fast",
+  "kind": "pace",
+  "role": "All rounder",
+  "page": "Paul Walter",
+  "checked": false
+ },
+ "Pratyush Kumar": {
+  "hand": null,
+  "bowling": "",
+  "kind": null,
+  "role": "",
+  "page": "Pratyush Kumar",
+  "checked": false,
+  "id": "1b5c4924"
+ },
+ "Prince Yadav": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Prince Yadav",
+  "checked": true,
+  "id": "80b2fb19"
+ },
+ "Priyansh Arya": {
+  "hand": "L",
+  "bowling": "Right-arm offbreak",
+  "kind": "off",
+  "role": "Opening batter",
+  "page": "Priyansh Arya",
+  "checked": true,
+  "id": "b5797845"
+ },
+ "Q de Kock": {
+  "hand": "L",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper",
+  "page": "Quinton de Kock",
+  "checked": true,
+  "id": "372455c4"
+ },
+ "R Parag": {
+  "hand": "R",
+  "bowling": "Right-arm off break, leg break",
+  "kind": "leg",
+  "role": "Batting All Rounder",
+  "page": "Riyan Parag",
+  "checked": true,
+  "id": "04a418e8"
+ },
+ "R Powell": {
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "Middle-order batter",
+  "page": "Rovman Powell",
+  "checked": true,
+  "id": "650d5e49"
+ },
+ "R Ravindra": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "Batting all-rounder",
+  "page": "Rachin Ravindra",
+  "checked": true,
+  "id": "ba5e1069"
+ },
+ "R Sai Kishore": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "All-rounder",
+  "page": "Sai Kishore",
+  "checked": true,
+  "id": "c7a995d3"
+ },
+ "R Shepherd": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowling All-rounder",
+  "page": "Romario Shepherd",
+  "checked": true,
+  "id": "c5aef772"
+ },
+ "R Smaran": {
+  "role": "",
+  "hand": "L",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "page": "https://www.espncricinfo.com/cricketers/ravichandran-smaran-1327722",
+  "checked": false,
+  "id": "c1e53c3f"
+ },
+ "R Tewatia": {
+  "hand": "L",
+  "bowling": "Right-arm leg break",
+  "kind": "leg",
+  "role": "Batting all-rounder",
+  "page": "Rahul Tewatia",
+  "checked": true,
+  "id": "39a2dfa8"
+ },
+ "RA Bawa": {
+  "hand": "L",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "",
+  "page": "Raj Angad Bawa",
+  "checked": true,
+  "id": "ba6b2f91"
+ },
+ "RA Jadeja": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "All-rounder",
+  "page": "Ravindra Jadeja",
+  "checked": true,
+  "id": "fe93fd9d"
+ },
+ "RA Tripathi": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Top-order batter",
+  "page": "Rahul Tripathi",
+  "checked": true,
+  "id": "77255a9e"
+ },
+ "RD Chahar": {
+  "hand": "R",
+  "bowling": "Right-arm leg break",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Rahul Chahar",
+  "checked": true,
+  "id": "2ed569a0"
+ },
+ "RD Gaikwad": {
+  "hand": "R",
+  "bowling": "Right arm off break",
+  "kind": "off",
+  "role": "Batsman, Occasionally Wicket Keeper",
+  "page": "Ruturaj Gaikwad",
+  "checked": true,
+  "id": "45a43fe2"
+ },
+ "RD Rickelton": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "Wicket-keeper, batter",
+  "page": "Ryan Rickelton",
+  "checked": true,
+  "id": "e66732f8"
+ },
+ "RG Sharma": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Top-order batter",
+  "page": "Rohit Sharma",
+  "checked": true,
+  "id": "740742ef"
+ },
+ "RJ Gleeson": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Richard Gleeson",
+  "checked": true,
+  "id": "402f8494"
+ },
+ "RK Singh": {
+  "hand": "L",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Middle-order batter",
+  "page": "Rinku Singh (cricketer)",
+  "checked": true,
+  "id": "0a509d6b"
+ },
+ "RM Patidar": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Top-order batter",
+  "page": "Rajat Patidar",
+  "checked": true,
+  "id": "c740ea83"
+ },
+ "RR Pant": {
+  "hand": "L",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Wicket-keeper-batter",
+  "page": "Rishabh Pant",
+  "checked": true,
+  "id": "919a3be2"
+ },
+ "RS Ghosh": {
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "Bowling all-rounder",
+  "page": "Ramakrishna Ghosh",
+  "checked": true,
+  "id": "dee07622"
+ },
+ "Raghu Sharma": {
+  "hand": "R",
+  "bowling": "Legbreak googly",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Raghu Sharma (cricketer)",
+  "checked": true,
+  "id": "5b615e7c"
+ },
+ "Rahul Kumar": {
+  "hand": null,
+  "bowling": "Right-hand medium-fast",
+  "kind": "pace",
+  "role": "",
+  "page": "Rahul Kumar (cricketer)",
+  "checked": false,
+  "id": "d53a4fee"
+ },
+ "Ramandeep Singh": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Middle-order batter",
+  "page": "Ramandeep Singh (cricketer)",
+  "checked": true,
+  "id": "be24ead0"
+ },
+ "Rashid Khan": {
+  "hand": "R",
+  "bowling": "Leg break googly",
+  "kind": "leg",
+  "role": "Bowling All-rounder",
+  "page": "Rashid Khan",
+  "checked": true,
+  "id": "5f547c8b"
+ },
+ "Rasikh Salam": {
+  "hand": "R",
+  "bowling": "Right-arm fast medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Rasikh Salam",
+  "checked": true,
+  "id": "b8527c3d"
+ },
+ "Ravi Bishnoi": {
+  "hand": "R",
+  "bowling": "Right-arm legbreak",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Ravi Bishnoi",
+  "checked": true,
+  "id": "df064e1a"
+ },
+ "Ravi Singh": {
+  "hand": "R",
+  "bowling": "Right-arm off-spin",
+  "kind": "off",
+  "role": "",
+  "page": "Ravi Singh (cricketer)",
+  "checked": false,
+  "id": "548516a6"
+ },
+ "S Arora": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batter",
+  "page": "Salil Arora",
+  "checked": true,
+  "id": "d7423da1"
+ },
+ "S Dube": {
+  "hand": "L",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Shivam Dube",
+  "checked": true,
+  "id": "a4e37e47"
+ },
+ "S Gopal": {
+  "hand": "R",
+  "bowling": "Right-arm leg break",
+  "kind": "leg",
+  "role": "All-rounder",
+  "page": "Shreyas Gopal",
+  "checked": true,
+  "id": "7a8bd078"
+ },
+ "S Joseph": {
+  "hand": "L",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Shamar Joseph",
+  "checked": true,
+  "id": "97290faf"
+ },
+ "SA Yadav": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Batter",
+  "page": "Suryakumar Yadav",
+  "checked": true,
+  "id": "271f83cd"
+ },
+ "SB Dubey": {
+  "hand": "L",
+  "bowling": "Right-arm offbreak",
+  "kind": "off",
+  "role": "Middle-order batter",
+  "page": "Shubham Dubey",
+  "checked": true,
+  "id": "6b2ff18f"
+ },
+ "SD Hope": {
+  "hand": "R",
+  "bowling": "Left-arm medium",
+  "kind": "pace",
+  "role": "Wicket-keeper batsman",
+  "page": "Shai Hope",
+  "checked": true,
+  "id": "1fc6ef83"
+ },
+ "SDNV Prasad": {
+  "hand": "L",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batter",
+  "page": "SDNV Prasad",
+  "checked": false,
+  "id": "5b7c8d40"
+ },
+ "SE Rutherford": {
+  "hand": "L",
+  "bowling": "Right-arm Fast medium",
+  "kind": "pace",
+  "role": "Middle-order batter",
+  "page": "Sherfane Rutherford",
+  "checked": true,
+  "id": "d014d5ac"
+ },
+ "SH Johnson": {
+  "hand": "L",
+  "bowling": "Left-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Spencer Johnson (cricketer)",
+  "checked": true,
+  "id": "83c3e8e3"
+ },
+ "SM Curran": {
+  "hand": "L",
+  "bowling": "Left-arm medium-fast",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Sam Curran",
+  "checked": true,
+  "id": "e94915e6"
+ },
+ "SN Khan": {
+  "hand": "R",
+  "bowling": "Legbreak",
+  "kind": "leg",
+  "role": "Middle-order batter",
+  "page": "Sarfaraz Khan (cricketer)",
+  "checked": true,
+  "id": "f088b960"
+ },
+ "SN Thakur": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Shardul Thakur",
+  "checked": true,
+  "id": "1abb78f8"
+ },
+ "SO Hetmyer": {
+  "hand": "L",
+  "bowling": "",
+  "kind": null,
+  "role": "Middle-order batter",
+  "page": "Shimron Hetmyer",
+  "checked": true,
+  "id": "48a1d7b7"
+ },
+ "SP Narine": {
+  "hand": "L",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "All-rounder",
+  "page": "Sunil Narine",
+  "checked": true,
+  "id": "9d430b40"
+ },
+ "SR Dubey": {
+  "hand": "R",
+  "bowling": "Left-arm medium-fast",
+  "kind": "pace",
+  "role": "",
+  "page": "https://www.espncricinfo.com/cricketers/saurabh-dubey-1206492",
+  "checked": true,
+  "id": "11061889"
+ },
+ "SS Iyer": {
+  "hand": "R",
+  "bowling": "Right-arm leg break",
+  "kind": "leg",
+  "role": "Middle-order batter",
+  "page": "Shreyas Iyer",
+  "checked": true,
+  "id": "85ec8e33"
+ },
+ "SS Mishra": {
+  "hand": "L",
+  "bowling": "Left arm medium fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Sushant Mishra",
+  "checked": true,
+  "id": "92500ad5"
+ },
+ "SU Parakh": {
+  "role": "",
+  "hand": "L",
+  "bowling": "Leg break",
+  "kind": "leg",
+  "page": "https://www.wisden.com/players/sahil-parakh-114374",
+  "checked": false,
+  "id": "926c7443"
+ },
+ "SV Samson": {
+  "hand": "R",
+  "bowling": "Right-arm off-spin",
+  "kind": "off",
+  "role": "Wicket-keeper-batter",
+  "page": "Sanju Samson",
+  "checked": true,
+  "id": "a4cc73aa"
+ },
+ "Sairaj Patil": {
+  "hand": "R",
+  "bowling": "Right arm medium",
+  "kind": "pace",
+  "role": "",
+  "page": "Sairaj Patil",
+  "checked": false,
+  "id": "79b35258"
+ },
+ "Sakib Hussain": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Sakib Hussain",
+  "checked": true,
+  "id": "280fff14"
+ },
+ "Samant Jakhar": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Samant Jakhar",
+  "checked": false
+ },
+ "Sameer Rizvi": {
+  "hand": "R",
+  "bowling": "Right arm off break",
+  "kind": "off",
+  "role": "",
+  "page": "Sameer Rizvi",
+  "checked": true,
+  "id": "f89d3b11"
+ },
+ "Sandeep Sharma": {
+  "hand": "R",
+  "bowling": "Right-arm  medium-fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Sandeep Sharma",
+  "checked": true,
+  "id": "ce820073"
+ },
+ "Sarthak Ranjan": {
+  "hand": "R",
+  "bowling": "Legbreak",
+  "kind": "leg",
+  "role": "",
+  "page": "Sarthak Ranjan",
+  "checked": false,
+  "id": "d7cdefa9"
+ },
+ "Shahbaz Ahmed": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "All-rounder",
+  "page": "Shahbaz Ahmed (cricketer)",
+  "checked": true,
+  "id": "f9e6e7ef"
+ },
+ "Shashank Singh": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Batting all-rounder",
+  "page": "Shashank Singh",
+  "checked": true,
+  "id": "26989d80"
+ },
+ "Shivang Kumar": {
+  "role": "",
+  "hand": "R",
+  "bowling": "Left-arm wrist spin",
+  "kind": "off",
+  "page": "https://www.wisden.com/series/ipl-2026/cricket-news/who-is-shivang-kumar-srhs-debuting-left-arm-wrist-spinner-who-can-hit-big-ipl-2026",
+  "checked": false,
+  "id": "7b44eb3e"
+ },
+ "Shubman Gill": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Top-order batter",
+  "page": "Shubman Gill",
+  "checked": true,
+  "id": "b4b99816"
+ },
+ "Siddharth Joon": {
+  "hand": "L",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket keeper, batter",
+  "page": "Siddharth Joon",
+  "checked": false
+ },
+ "Sonny Baker": {
+  "hand": "R",
+  "bowling": "Right-arm fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Sonny Baker",
+  "checked": false,
+  "id": "78c12883"
+ },
+ "Suryansh Shedge": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Batting all rounder",
+  "page": "Suryansh Shedge",
+  "checked": true,
+  "id": "970ddd24"
+ },
+ "Suyash Sharma": {
+  "hand": "R",
+  "bowling": "Right-arm leg-break",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Suyash Sharma",
+  "checked": true,
+  "id": "9440ef41"
+ },
+ "T Banton": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Batsman",
+  "page": "Tom Banton",
+  "checked": true,
+  "id": "25f7b7d6"
+ },
+ "T Dahiya": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batsman",
+  "page": "Tejasvi Dahiya",
+  "checked": true,
+  "id": "f12fe2a1"
+ },
+ "T Natarajan": {
+  "hand": "L",
+  "bowling": "Left-arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "T. Natarajan",
+  "checked": true,
+  "id": "ce794613"
+ },
+ "T Stubbs": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Batsman",
+  "page": "Tristan Stubbs",
+  "checked": true,
+  "id": "85b3fab2"
+ },
+ "T Vijay": {
+  "role": "",
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "page": "https://www.espncricinfo.com/cricketers/tripurana-vijay-1292527",
+  "checked": false,
+  "id": "51ec3919"
+ },
+ "TA Boult": {
+  "hand": "R",
+  "bowling": "Left-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Trent Boult",
+  "checked": true,
+  "id": "a818c1be"
+ },
+ "TH David": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Middle-order batter",
+  "page": "Tim David",
+  "checked": true,
+  "id": "f1f99156"
+ },
+ "TK Curran": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "All-rounder",
+  "page": "Tom Curran (cricketer)",
+  "checked": true,
+  "id": "e86754b2"
+ },
+ "TL Seifert": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket-keeper-batsman",
+  "page": "Tim Seifert",
+  "checked": true,
+  "id": "4663bd23"
+ },
+ "TU Deshpande": {
+  "hand": "L",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Tushar Deshpande",
+  "checked": true,
+  "id": "46a9bea1"
+ },
+ "Tilak Varma": {
+  "hand": "L",
+  "bowling": "Right-arm off-break",
+  "kind": "off",
+  "role": "Batting all-rounder",
+  "page": "Tilak Varma",
+  "checked": true,
+  "id": "b0482a1d"
+ },
+ "Uday Saharan": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Top-order batter",
+  "page": "Uday Saharan",
+  "checked": false,
+  "id": "09919b95"
+ },
+ "Urvil Patel": {
+  "hand": "R",
+  "bowling": "",
+  "kind": null,
+  "role": "Wicket keeper batter",
+  "page": "Urvil Patel",
+  "checked": true,
+  "id": "cf59b3f0"
+ },
+ "V Kohli": {
+  "hand": "R",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Top-order batter",
+  "page": "Virat Kohli",
+  "checked": true,
+  "id": "ba607b88"
+ },
+ "V Nigam": {
+  "hand": "R",
+  "bowling": "Right-arm Leg Break",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Vipraj Nigam",
+  "checked": true,
+  "id": "5ffc0565"
+ },
+ "V Suryavanshi": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "Top-order batter",
+  "page": "Vaibhav Sooryavanshi",
+  "checked": true,
+  "id": "470f446b"
+ },
+ "VG Arora": {
+  "hand": "R",
+  "bowling": "Right arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Vaibhav Arora",
+  "checked": true,
+  "id": "7c3b3b78"
+ },
+ "VR Iyer": {
+  "hand": "L",
+  "bowling": "Right-arm medium",
+  "kind": "pace",
+  "role": "Batting all-rounder",
+  "page": "Venkatesh Iyer",
+  "checked": true,
+  "id": "a24be938"
+ },
+ "Vijaykumar Vyshak": {
+  "hand": "R",
+  "bowling": "Right arm medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Vijaykumar Vyshak",
+  "checked": true,
+  "id": "54e52590"
+ },
+ "Vikalp Tiwari": {
+  "hand": "L",
+  "bowling": "Slow Left-Arm Orthodox",
+  "kind": "leg",
+  "role": "Top-order batter",
+  "page": "Vikalp Tiwari",
+  "checked": false,
+  "id": "16e94e65"
+ },
+ "Vishnu Vinod": {
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "Wicket-keeper-batter",
+  "page": "Vishnu Vinod",
+  "checked": true,
+  "id": "0494fa6e"
+ },
+ "WG Jacks": {
+  "hand": "R",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "Batting all-rounder",
+  "page": "Will Jacks",
+  "checked": true,
+  "id": "9caf69a1"
+ },
+ "Washington Sundar": {
+  "hand": "L",
+  "bowling": "Right-arm off break",
+  "kind": "off",
+  "role": "All-rounder",
+  "page": "Washington Sundar",
+  "checked": true,
+  "id": "f19ccfad"
+ },
+ "XC Bartlett": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Xavier Bartlett",
+  "checked": true,
+  "id": "3b53243a"
+ },
+ "YBK Jaiswal": {
+  "hand": "L",
+  "bowling": "Right-arm leg break",
+  "kind": "leg",
+  "role": "Opening batter",
+  "page": "Yashasvi Jaiswal",
+  "checked": true,
+  "id": "6c19c6e5"
+ },
+ "YS Chahal": {
+  "hand": "R",
+  "bowling": "Right-arm leg break",
+  "kind": "leg",
+  "role": "Bowler",
+  "page": "Yuzvendra Chahal",
+  "checked": true,
+  "id": "57ee1fde"
+ },
+ "Yash Dayal": {
+  "hand": "R",
+  "bowling": "Left arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Yash Dayal",
+  "checked": true,
+  "id": "7210d461"
+ },
+ "Yash Raj Punja": {
+  "role": "",
+  "hand": "R",
+  "bowling": "Legbreak googly",
+  "kind": "leg",
+  "page": "https://www.espncricinfo.com/cricketers/yash-raj-punja-1515186",
+  "checked": false,
+  "id": "02dfebbe"
+ },
+ "Yash Rathod": {
+  "hand": "L",
+  "bowling": "Slow left-arm orthodox",
+  "kind": "leg",
+  "role": "Middle-order batter",
+  "page": "Yash Rathod",
+  "checked": false,
+  "id": "5e941faa"
+ },
+ "Yash Thakur": {
+  "hand": "R",
+  "bowling": "Right-arm fast-medium",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "https://www.espncricinfo.com/cricketers/yash-thakur-1070196",
+  "checked": true,
+  "id": "4b31f3a3"
+ },
+ "Yudhvir Singh": {
+  "hand": "R",
+  "bowling": "Right-arm medium-fast",
+  "kind": "pace",
+  "role": "Bowler",
+  "page": "Yudhvir Singh (cricketer)",
+  "checked": true,
+  "id": "4885bbe6"
+ },
+ "Zeeshan Ansari": {
+  "hand": "R",
+  "bowling": "Legbreak googly",
+  "kind": "leg",
+  "role": "",
+  "page": "Zeeshan Ansari",
+  "checked": true,
+  "id": "36619795"
+ }
+}

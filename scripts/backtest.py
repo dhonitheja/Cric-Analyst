@@ -8,6 +8,10 @@ have been injured or not yet signed on the day: a known advantage for the model.
 Writes data/backtest.csv and docs/backtest.svg, and prints the numbers quoted in the README.
 """
 import json
+import argparse
+import csv
+from datetime import date
+from urllib.parse import urlparse
 import os
 import sys
 from collections import Counter
@@ -15,12 +19,15 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 
 import duckdb
+import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from cricket_ai import world  # noqa: E402
 from cricket_ai.pick import load_rules, rate_squad  # noqa: E402
 from cricket_ai.solver import solve  # noqa: E402
 
+WORLD_DB = world.DB
 DB, FACTS, SEASONS = "data/ipl.duckdb", "configs/player_facts.json", ("2025", "2026")
 
 
@@ -53,7 +60,7 @@ def read_match(path: str) -> dict:
             "ids": {p: ids[p] for ps in info["players"].values() for p in ps}, "teams": teams}
 
 
-def evaluate(con, match: dict, pools: dict, facts: dict) -> list[dict]:
+def evaluate(con, match: dict, pools: dict, facts: dict, batting: dict | None = None) -> list[dict]:
     """One row per team: the model's team and score, and the actual team's score."""
     rules, rows = load_rules(), []
     for team, t in match["teams"].items():
@@ -65,12 +72,20 @@ def evaluate(con, match: dict, pools: dict, facts: dict) -> list[dict]:
             row["status"] = "no Impact Player used"
             continue
         actual = set(t["xi"]) | {t["swap"][0]}
-        pool = pools[match["season"], team]
+        row["actual"] = sorted(actual)
+        pool = pools.get((match["match_id"], team), pools.get((match["season"], team), {}))
+        if not pool:
+            row["status"] = "no prior roster"
+            continue
+        if not actual <= set(pool):
+            row["status"] = "actual team not fully in roster"
+            row["missing"] = sorted(actual - set(pool))
+            continue
         squad = pd.DataFrame([{
             "player": p, "overseas": facts[i]["overseas"] is True, "captain": False,
             "wicketkeeper": (facts[i]["first_stumping"] or "9999") < match["date"],
         } for p, i in pool.items()])
-        rated, exposure = rate_squad(con, squad, match["date"])
+        rated, exposure = rate_squad(con, squad, match["date"], batting=batting and batting[match["date"]])
 
         keeper_rule = rules if rated.wicketkeeper.any() else replace(rules, min_wicketkeepers=0)
         ours = solve(rated, exposure, t["scenario"], keeper_rule)
@@ -94,11 +109,31 @@ def evaluate(con, match: dict, pools: dict, facts: dict) -> list[dict]:
     return rows
 
 
+def world_batting(matches: list[dict], pools: dict) -> dict:
+    """All-T20 batting ratings for every pool player on each match date, from matches before that date."""
+    ids = {p: i for pool in pools.values() for p, i in pool.items()}
+    con = duckdb.connect(WORLD_DB, read_only=True)
+    return {d: world.batting(con, ids, d) for d in sorted({m["date"] for m in matches})}
+
+
+def compare(path: str, df: pd.DataFrame) -> None:
+    """Same team sheets, IPL-only batting ratings against all-T20 ones. The interval resamples whole matches."""
+    base = pd.read_csv(path, dtype={"match_id": str, "season": str})
+    both = df.merge(base[["match_id", "team", "common"]], on=["match_id", "team"], suffixes=("", "_ipl")).dropna(subset=["common", "common_ipl"])
+    gap = (both.common - both.common_ipl).groupby(both.match_id).agg(["sum", "size"]).to_numpy()
+    draws = gap[np.random.default_rng(0).integers(len(gap), size=(10_000, len(gap)))].sum(axis=1)
+    lo, hi = np.percentile(draws[:, 0] / draws[:, 1], [2.5, 97.5])
+    d = both.common - both.common_ipl
+    print(f"\nAll-T20 batting against IPL-only, same {len(both)} sheets: {both.common.mean():.3f} against {both.common_ipl.mean():.3f}, "
+          f"difference {d.mean():+.3f} (95% interval {lo:+.3f} to {hi:+.3f}); better {(d > 0).sum()}, worse {(d < 0).sum()}, same {(d == 0).sum()}")
+    print(d.groupby(both.season).mean().round(3).to_string())
+
+
 def _work(args):
-    matches, pools, facts = args
+    matches, pools, facts, batting = args
     con = duckdb.connect(DB, read_only=True)
     con.execute("SET threads = 1")
-    return [r for m in matches for r in evaluate(con, m, pools, facts)]
+    return [r for m in matches for r in evaluate(con, m, pools, facts, batting)]
 
 
 def season_pools(matches: list[dict]) -> dict:
@@ -107,6 +142,72 @@ def season_pools(matches: list[dict]) -> dict:
         for team, t in m["teams"].items():
             players = set(t["xi"]) | ({t["swap"][0]} if t["swap"] else set())
             pools.setdefault((m["season"], team), {}).update({p: m["ids"][p] for p in sorted(players)})
+    return pools
+
+
+def observed_pools(matches: list[dict]) -> dict:
+    """Players previously seen for this team this season, never future appearances.
+
+    This is a conservative availability proxy, not an injury or contract record.
+    Debutants are absent until their second appearance.
+    """
+    pools, seen = {}, {}
+    from itertools import groupby
+    for _, day in groupby(sorted(matches, key=lambda x: (x["date"], x["match_id"])), key=lambda x: x["date"]):
+        games = list(day)
+        for m in games:
+            for team in m["teams"]:
+                pools[(m["match_id"], team)] = seen.get((m["season"], team), {}).copy()
+        for m in games:
+            for team, t in m["teams"].items():
+                key = (m["season"], team)
+                players = set(t["xi"]) | ({t["swap"][0]} if t["swap"] else set())
+                seen.setdefault(key, {}).update({p: m["ids"][p] for p in players})
+    return pools
+
+
+def dated_pools(matches: list[dict], path: str, registry: dict[str, set[str]] | None = None) -> dict:
+    """Load sourced match-day rosters, rejecting unverified identities and late evidence."""
+    with open(path, encoding="utf-8") as f:
+        rosters = json.load(f)
+    if registry is None:
+        registry = {}
+        with open("data/people.csv", encoding="utf-8", newline="") as f:
+            for person in csv.DictReader(f):
+                registry.setdefault(person["identifier"], set()).update(
+                    x for x in (person["name"], person["unique_name"]) if x)
+        for m in matches:
+            for name, person_id in m.get("ids", {}).items():
+                registry.setdefault(person_id, set()).add(name)
+    pools = {}
+    for m in matches:
+        for team in m["teams"]:
+            try:
+                entry = rosters[m["match_id"]][team]
+            except KeyError as e:
+                raise ValueError(f"Missing dated roster for {m['match_id']} / {team}") from e
+            pool = {}
+            if not isinstance(entry, dict) or not isinstance(entry.get("players"), dict) or len(entry["players"]) < 12:
+                raise ValueError(f"Dated roster needs at least 12 sourced players for {m['match_id']} / {team}")
+            for name, evidence in entry["players"].items():
+                if not isinstance(evidence, dict):
+                    raise ValueError(f"Missing player evidence for {name}")
+                person_id, url, published = (evidence.get(k) for k in ("id", "url", "published"))
+                if person_id not in registry or name not in registry[person_id]:
+                    raise ValueError(f"Unknown Cricsheet name/ID for {name}: {person_id}")
+                parsed = urlparse(url) if isinstance(url, str) else None
+                if not parsed or parsed.scheme != "https" or not parsed.netloc:
+                    raise ValueError(f"Missing HTTPS source for {name}")
+                try:
+                    source_date = date.fromisoformat(published)
+                except (TypeError, ValueError) as e:
+                    raise ValueError(f"Invalid publication date for {name}") from e
+                if source_date >= date.fromisoformat(m["date"]):
+                    raise ValueError(f"Source for {name} is not before match {m['match_id']}")
+                pool[name] = person_id
+            if len(set(pool.values())) != len(pool):
+                raise ValueError(f"Duplicate Cricsheet identity for {m['match_id']} / {team}")
+            pools[(m["match_id"], team)] = pool
     return pools
 
 
@@ -140,21 +241,33 @@ def chart(common: pd.Series, path: str) -> None:
         f.write("\n".join(out) + "\n")
 
 
+def add_baselines(df: pd.DataFrame) -> pd.DataFrame:
+    """Attach both baselines to the exact sheets on which the model is scored."""
+    out = df.sort_values(["date", "match_id", "team"]).copy()
+    previous = out.groupby(["season", "team"]).actual.shift()
+    out["previous_common"] = [len(set(a) & set(b)) if isinstance(a, list) and isinstance(b, list) else float("nan")
+                              for a, b in zip(out.actual, previous)]
+    out["random_common"] = 144 / out.pool
+    out.loc[out.common.isna(), ["previous_common", "random_common"]] = float("nan")
+    return out.reset_index(drop=True)
+
+
 def report(df: pd.DataFrame) -> None:
     print(f"{df.match_id.nunique()} matches, {len(df)} team sheets")
     print(df.status.value_counts().to_string(), "\n")
-    print("Most overseas players in an actual team:", int(df.actual_overseas.max()))
     ok = df[df.common.notna()].copy()
+    if ok.empty:
+        print("No scoreable team sheets; check roster coverage and solver constraints.")
+        return
+    print("Most overseas players in an actual team:", int(df.actual_overseas.max()))
     # Yardsticks: a random 12 from the same pool, and simply repeating the team's last 12.
-    chance = (144 / ok.pool).mean()
-    print(f"Players in common: mean {ok.common.mean():.2f} of 12 ({len(ok)} sheets), "
-          f"random 12 from the pool {chance:.2f}")
-    sheets = df[df.actual.notna()].sort_values("date")
-    last = sheets.groupby(["season", "team"]).actual.shift()
-    both = sheets[last.notna() & sheets.common.notna()]
-    repeat = [len(set(a) & set(b)) for a, b in zip(both.actual, last[both.index])]
-    print(f"  after each team's first match ({len(both)}): model {both.common.mean():.2f}, "
-          f"same 12 as last match {sum(repeat) / len(repeat):.2f}")
+    chance = ok.random_common.mean()
+    print(f"All scoreable sheets ({len(ok)}): model {ok.common.mean():.2f}, "
+          f"random 12 from the same pool {chance:.2f}")
+    both = ok[ok.previous_common.notna()]
+    if not both.empty:
+        print(f"Same sheets with a previous lineup ({len(both)}): model {both.common.mean():.2f}, "
+              f"random {both.random_common.mean():.2f}, previous twelve {both.previous_common.mean():.2f}")
     print(ok.groupby("season").common.agg(["mean", "size"]).round(2).to_string(), "\n")
     print(ok.groupby("team").common.mean().sort_values().round(2).to_string(), "\n")
 
@@ -182,22 +295,38 @@ def report(df: pd.DataFrame) -> None:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pool", choices=("season", "observed", "dated"), default="season")
+    ap.add_argument("--rosters", help="dated roster JSON; required with --pool dated")
+    ap.add_argument("--batting", choices=("ipl", "world"), default="ipl",
+                    help="world: rate batting on all T20s (needs data/world.duckdb and the matching ipl run first)")
+    a = ap.parse_args()
+    if a.pool == "dated" and not a.rosters:
+        ap.error("--pool dated requires --rosters")
     con = duckdb.connect(DB, read_only=True)
     ids = [r[0] for r in con.execute(
         "SELECT match_id FROM matches WHERE list_contains(?, season) ORDER BY date", [list(SEASONS)]).fetchall()]
     con.close()
     matches = [read_match(os.path.join("data", "raw", f"{i}.json")) for i in ids]
-    pools = season_pools(matches)
+    pools = (season_pools(matches) if a.pool == "season" else
+             observed_pools(matches) if a.pool == "observed" else dated_pools(matches, a.rosters))
     with open(FACTS, encoding="utf-8") as f:
         facts = json.load(f)
     workers = min(6, max(1, (os.cpu_count() or 2) // 2))
-    jobs = [(matches[i::workers * 3], pools, facts) for i in range(workers * 3)]
+    batting = world_batting(matches, pools) if a.batting == "world" else None
+    jobs = [(matches[i::workers * 3], pools, facts, batting) for i in range(workers * 3)]
     with ProcessPoolExecutor(workers) as ex:
         df = pd.DataFrame([r for rows in ex.map(_work, jobs) for r in rows])
-    df = df.sort_values(["date", "match_id", "team"]).reset_index(drop=True)
-    df.to_csv("data/backtest.csv", index=False)
-    chart(df.common.dropna().astype(int), "docs/backtest.svg")
+    df = add_baselines(df)
+    base = "data/backtest.csv" if a.pool == "season" else f"data/backtest_{a.pool}.csv"
+    out = base.replace(".csv", "_world.csv") if a.batting == "world" else base
+    df.to_csv(out, index=False)
+    if a.pool == "season" and a.batting == "ipl":
+        chart(df.common.dropna().astype(int), "docs/backtest.svg")
+    print(f"Pool: {a.pool}; wrote {out}")
     report(df)
+    if a.batting == "world":
+        compare(base, df)
 
 
 if __name__ == "__main__":

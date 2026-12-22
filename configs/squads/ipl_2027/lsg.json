@@ -1,0 +1,245 @@
+{
+  "team": "Lucknow Super Giants",
+  "season": "2027",
+  "note": "Squad after the auction, from a fan-made site: https://ipl2027.com.in/teams/lsg-ipl-2027-team/ . Retained players, trades and buys compared with https://en.wikipedia.org/wiki/List_of_2027_Indian_Premier_League_personnel_changes . Captain, announced 21 December 2026: https://www.cricinfo.com/story/ipl-2027-nicholas-pooran-named-lucknow-super-giants-captain-1567915 . Wikipedia puts Siddharth Joon at Mumbai and Nahid Rana here; press reports of the sale say Joon came here and Rana went to Rajasthan. Checked 22 December 2026. Players without IPL matches use their full name: check it against Cricsheet once they have played.",
+  "players": [
+    {
+      "name": "N Pooran",
+      "display_name": "Nicholas Pooran",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": true,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Uday Saharan",
+      "display_name": "Uday Saharan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Abdul Samad",
+      "display_name": "Abdul Samad",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "A Badoni",
+      "display_name": "Ayush Badoni",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Akshat Raghuwanshi",
+      "display_name": "Akshat Raghuwanshi",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "AK Markram",
+      "display_name": "Aiden Markram",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Siddharth Joon",
+      "display_name": "Siddharth Joon",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "JP Inglis",
+      "display_name": "Josh Inglis",
+      "overseas": true,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "MD Choudhary",
+      "display_name": "Mukul Choudhary",
+      "overseas": false,
+      "wicketkeeper": true,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "SM Curran",
+      "display_name": "Sam Curran",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "Shahbaz Ahmed",
+      "display_name": "Shahbaz Ahmed",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "AA Kulkarni",
+      "display_name": "Arshin Kulkarni",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Arjun Tendulkar",
+      "display_name": "Arjun Tendulkar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Rohan Rana",
+      "display_name": "Rohan Rana",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Emanjot Singh Chahal",
+      "display_name": "Emanjot Singh Chahal",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "Kuldeep Yadav",
+      "display_name": "Kuldeep Yadav",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "trade"
+    },
+    {
+      "name": "MP Yadav",
+      "display_name": "Mayank Yadav",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Mohsin Khan",
+      "display_name": "Mohsin Khan",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "DL Chahar",
+      "display_name": "Deepak Chahar",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "SH Johnson",
+      "display_name": "Spencer Johnson",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "PVD Chameera",
+      "display_name": "Dushmantha Chameera",
+      "overseas": true,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    },
+    {
+      "name": "DS Rathi",
+      "display_name": "Digvesh Singh Rathi",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Prince Yadav",
+      "display_name": "Prince Yadav",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Akash Singh",
+      "display_name": "Akash Singh",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": ""
+    },
+    {
+      "name": "Raj Limbani",
+      "display_name": "Raj Limbani",
+      "overseas": false,
+      "wicketkeeper": false,
+      "captain": false,
+      "available": true,
+      "joined": "auction"
+    }
+  ],
+  "left": {
+    "Rishabh Pant": "traded to Delhi",
+    "Mohammed Shami": "traded to Rajasthan",
+    "M Siddharth": "traded to Rajasthan",
+    "Mitchell Marsh": "retired from the IPL",
+    "Avesh Khan": "released",
+    "Anrich Nortje": "released",
+    "Wanindu Hasaranga": "released",
+    "George Linde": "released",
+    "Naman Tiwari": "released",
+    "Matthew Breetzke": "released",
+    "Himmat Singh": "released"
+  }
+}
