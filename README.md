@@ -98,6 +98,8 @@ Agreement was highest for Royal Challengers Bengaluru (9.9) and lowest for Mumba
 - **Rule invariants** on 80 random squads in both scenarios: XI size, overseas cap (including the Impact Player rule), batting eligibility, 20 overs with phase splits, 4-over cap, a legal over order with no back-to-back overs, bowling depth, wicketkeeper, captain lock.
 - **No look-ahead leakage:** ratings computed on the full database equal ratings computed on a copy containing only past matches.
 
+GitHub Actions runs everything except the leakage tests, which need the database. To run those, build it first with `python -m cricket_ai.ingest`; without it they are skipped, not passed.
+
 ## Limitations (honest)
 
 - The bowling plan gives overs per phase, not who bowls each over. A legal order always exists, but it is not printed.
