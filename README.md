@@ -64,21 +64,21 @@ For each of the 148 matches, players were rated using only earlier matches. The 
 | Agreement with the actual XI + Impact Player | Players in common, of 12 |
 |---|---|
 | Random 12 from the same pool | 7.2 |
-| **Model** (271 team sheets) | **9.2** |
+| **Model** (271 team sheets) | **9.1** |
 | Repeating the team's previous 12 (after each team's first match) | 10.5 |
 
-- **Simply repeating the last team predicts selection better than the model does.** On those same 256 sheets the model gets 9.3.
-- **The model's score does not pick winners.** The actual team with the higher score won 51.6% of 124 matches (margin of error 8.8 points), about the same as a coin toss.
-- **Our teams score higher on the model's own scale (−14.2 against −19.7 runs on average). That is expected, not evidence:** the solver maximises that score. It picks from a season-long pool that can include players who were injured or had not yet joined.
+- **Simply repeating the last team predicts selection better than the model does.** On those same 256 sheets the model gets 9.1.
+- **The model's score does not pick winners.** The actual team with the higher score won 53.2% of 124 matches (margin of error 8.8 points), which is not distinguishable from a coin toss.
+- **Our teams score higher on the model's own scale (−14.5 against −19.9 runs on average). That is expected, not evidence:** the solver maximises that score. It picks from a season-long pool that can include players who were injured or had not yet joined.
 
 | Team | Model often picked, team left out | Team often picked, model left out |
 |---|---|---|
 | Gujarat Titans | K Khejroliya (20 sheets) | R Tewatia (25), Arshad Khan (12) |
-| Punjab Kings | Yash Thakur (21), LH Ferguson (19), Harpreet Brar (19) | M Jansen (21), Vijaykumar Vyshak (11) |
-| Lucknow Super Giants | M Siddharth (19) | RR Pant (13) |
-| Royal Challengers Bengaluru | PD Salt (12) | R Shepherd (19), JM Sharma (13) |
+| Punjab Kings | LH Ferguson (19), Harpreet Brar (19), Yash Thakur (15) | M Jansen (24), Vijaykumar Vyshak (12) |
+| Lucknow Super Giants | M Siddharth (10) | RR Pant (13) |
+| Royal Challengers Bengaluru | MS Bhandage (13), PD Salt (12) | JM Sharma (18), R Shepherd (11) |
 
-Agreement was highest for Royal Challengers Bengaluru (9.9) and lowest for Mumbai (8.7), Chennai (8.8) and Punjab (8.8).
+Agreement was highest for Royal Challengers Bengaluru and Gujarat Titans (9.6 each) and lowest for Chennai (8.4) and Mumbai (8.5).
 
 **What was left out.** 25 of 296 team sheets are not compared: in 16 the team used no Impact Player, and in 9 early-season games the model found no legal team because the pool had only 5 proven bowlers.
 
@@ -104,6 +104,7 @@ GitHub Actions runs everything except the leakage tests, which need the database
 
 - The bowling plan gives overs per phase, not who bowls each over. A legal order always exists, but it is not printed.
 - Ratings don't yet adjust for venue, dew, opposition or batter-vs-bowler matchups.
+- A newcomer with no IPL record has no usual batting position, so the solver can place them anywhere at no cost. Proven bowlers who have never batted are assumed to bat at 10.
 - Squads are the players each team used in 2026; overseas and wicketkeeper flags are hand-entered. IPL 2027 squads need adding after verification.
 - Scores are model estimates for comparing options, not match predictions.
 
