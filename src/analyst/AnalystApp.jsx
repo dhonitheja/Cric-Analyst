@@ -858,7 +858,7 @@ export function AnalystApp() {
               </span>
             </p>
             <p className="note measure">
-              This is advice, not the team above. In IPL 2025 and 2026, grounds that had helped spin or pace usually kept doing so. But when the model picked teams for the ground, they matched the real teams slightly less often: 9.18 of 12 names against 9.21. So the team sheet does not use it.
+              This is advice, not the team above. In IPL 2025 and 2026, grounds that had helped spin or pace usually kept doing so. But when the model picked teams for the ground, they matched the real teams slightly less often: 9.17 of 12 names against 9.20. So the team sheet does not use it.
             </p>
             <h3>This team at this ground</h3>
             <div className="table-card">

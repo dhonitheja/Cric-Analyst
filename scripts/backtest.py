@@ -97,7 +97,8 @@ def evaluate(con, match: dict, pools: dict, facts: dict, batting: dict | None = 
         theirs["can_bowl"] |= theirs.player.isin(t["bowled"])
         theirs["can_death"] = theirs.can_bowl
         real = solve(theirs, exposure, t["scenario"],
-                     replace(rules, min_wicketkeepers=0, min_bowling_options=0, must_bat_by=None),
+                     replace(rules, min_wicketkeepers=0, min_bowling_options=0, must_bat_by=None,
+                             min_impact_overs=0),
                      fixed_swap=t["swap"])
         row |= {"pool": len(pool), "actual": sorted(actual),
                 "actual_overseas": int(theirs.overseas.sum())}

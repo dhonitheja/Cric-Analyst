@@ -38,6 +38,7 @@ class Rules:
     min_bowling_options: int = 6   # capable bowlers in the fielding side
     impact_player: bool = True
     must_bat_by: int | None = 7    # anyone who does not bowl bats this high or higher; None: no such rule
+    min_impact_overs: int = 2      # batting first, the Impact Player only bowls: at least this many overs
     familiarity_penalty: float = 1.0  # runs per slot away from usual position
     deliveries_per_over: float = 6.3
 
@@ -140,6 +141,10 @@ def solve(squad: pd.DataFrame, exposure: pd.DataFrame, scenario: str = "BAT_FIRS
         for i in range(n):
             add({ix(i): 1, iy(i): 1, **{ib(i, k): -1 for k in range(rules.must_bat_by)},
                  **{io(i, p): -1 for p in range(3)}}, -INF, 0)
+    # batting first, the Impact Player comes on only to bowl, so one over is not worth the swap
+    if scenario == "BAT_FIRST":
+        for i in range(n):
+            add({iy(i): rules.min_impact_overs, **{io(i, p): -1 for p in range(3)}}, -INF, 0)
     # depth: enough bowling options in the fielding side
     add({j: v for i in range(n) if sq.loc[i, "can_bowl"] for j, v in field_terms(i).items()},
         rules.min_bowling_options, INF)

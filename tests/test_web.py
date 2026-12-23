@@ -56,6 +56,8 @@ def test_sheet_is_legal(team, out, scenario, s):
     assert set(s["order"]) == batting and len(s["order"]) == 11
     assert any(P[p]["keeper"] for p in fielding) and sum(P[p]["bowls"] for p in fielding) >= 6
     assert all(p in s["overs"] or p in s["order"][:7] for p in twelve)                      # nobody is a passenger
+    if scenario == "BAT_FIRST":
+        assert sum(s["overs"][s["impact"]].values()) >= 2                                      # he comes on to bowl
     captain = next(p for p in P if P[p]["captain"])
     assert captain == out or (captain in s["xi"] and captain != s["replaced"])
     q = s["sequence"]

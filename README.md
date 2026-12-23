@@ -37,6 +37,7 @@ Bat-first and bowl-first team sheets (+ near-optimal alternatives)
 | No back-to-back overs | max 3 powerplay and 3 death overs per bowler, which always leaves a legal over order |
 | At least 6 bowling options and a wicketkeeper in the fielding side | per scenario |
 | Nobody is a passenger: whoever does not bowl bats in the top seven | everyone in the twelve |
+| Batting first, the Impact Player bowls at least two overs | he comes on only to bowl |
 | Overs 16-20 only for bowlers with 12+ recent-weighted balls there (or the squad's four most experienced, if it is short) | per player |
 | Captain starts and stays on | lock |
 | Bat first: Impact Player comes in to bowl. Bowl first: comes in to bat | scenario-specific eligibility |
@@ -87,7 +88,7 @@ Dated roster format (the example shows the shape, not a complete roster):
 }}}}
 ```
 
-The observed-pool run scores 128 of 296 team sheets: the model shares 10.1 of 12 players with the actual team and a random 12 from the pool shares 8.6. On the **same 122 sheets with a previous recorded twelve**, the model shares 10.0, random shares 8.6, and repeating the previous twelve shares 11.0. Both baseline values are saved beside the model result in `data/backtest_observed.csv`. Another 123 sheets cannot be compared because the actual team includes someone who had not previously appeared for that side that season; 19 have no prior roster, 16 did not use an Impact Player, and 10 produce no legal model team. These results describe a selected subset, so they are not a replacement for a sourced match-day roster backtest.
+The observed-pool run scores 128 of 296 team sheets: the model shares 10.0 of 12 players with the actual team and a random 12 from the pool shares 8.6. On the **same 122 sheets with a previous recorded twelve**, the model shares 10.0, random shares 8.6, and repeating the previous twelve shares 11.0. Both baseline values are saved beside the model result in `data/backtest_observed.csv`. Another 123 sheets cannot be compared because the actual team includes someone who had not previously appeared for that side that season; 19 have no prior roster, 16 did not use an Impact Player, and 10 produce no legal model team. These results describe a selected subset, so they are not a replacement for a sourced match-day roster backtest.
 
 When a squad player has a Cricsheet person ID in `configs/player_styles.json`, the picker now checks that the ID and IPL name agree with earlier match records before assigning ratings. A mismatch stops the run instead of silently giving that player a newcomer prior. The 24 players without an ID or IPL record remain unresolved; check their identity when new match data arrives.
 
@@ -103,7 +104,7 @@ For each of the 148 matches, players were rated using only earlier matches. The 
 
 - **Simply repeating the last team predicts selection better than the model does.** On the 243 sheets where both can be compared, the model gets 9.2.
 - **The model's score does not pick winners.** The actual team with the higher score won 53.2% of 124 matches (margin of error 8.8 points), which is not distinguishable from a coin toss.
-- **Our teams score higher on the model's own scale (−14.9 against −19.9 runs on average). That is expected, not evidence:** the solver maximises that score. It picks from a season-long pool that can include players who were injured or had not yet joined.
+- **Our teams score higher on the model's own scale (−15.0 against −19.9 runs on average). That is expected, not evidence:** the solver maximises that score. It picks from a season-long pool that can include players who were injured or had not yet joined.
 
 | Team | Model often picked, team left out | Team often picked, model left out |
 |---|---|---|
@@ -114,11 +115,11 @@ For each of the 148 matches, players were rated using only earlier matches. The 
 
 Agreement was highest for Rajasthan Royals (9.8) and lowest for Chennai (8.4) and Mumbai (8.5).
 
-The no-passenger and death-over rules were added after a reader pointed out picks that neither bowled nor batted high. The 12-ball bar was chosen on IPL 2023 and 2024, where captains gave 86% of the last five overs to bowlers who cleared it. Agreement on 2025 and 2026 went from 9.13 to 9.21, too small a change to call an improvement.
+The no-passenger and death-over rules were added after a reader pointed out picks that neither bowled nor batted high. The 12-ball bar was chosen on IPL 2023 and 2024, where captains gave 86% of the last five overs to bowlers who cleared it. Agreement on 2025 and 2026 went from 9.13 to 9.21, too small a change to call an improvement. The later rule that a bowling Impact Player bowls at least two overs left it at 9.20. That rule often changes only who is named Impact Player: the same twelve can score the same with a one-over bowler starting instead.
 
 **What was left out.** 25 of 296 team sheets are not compared: in 16 the team used no Impact Player, and in 9 early-season games the model found no legal team because the pool had only 5 proven bowlers.
 
-**Assumptions.** Captains are not in the data, so no captain was locked. The actual team was not held to our keeper, six-bowler, no-passenger and death-over rules, and anyone who bowled that day was allowed to bowl. Overseas and keeper status come from Cricsheet records (`configs/player_facts.json`); two players with only IPL matches on record, A Mhatre and M Tiwari, are unknown and counted as not overseas.
+**Assumptions.** Captains are not in the data, so no captain was locked. The actual team was not held to our keeper, six-bowler, no-passenger, two-over and death-over rules, and anyone who bowled that day was allowed to bowl. Overseas and keeper status come from Cricsheet records (`configs/player_facts.json`); two players with only IPL matches on record, A Mhatre and M Tiwari, are unknown and counted as not overseas.
 
 ### Would worldwide batting data pick better teams?
 
@@ -126,8 +127,8 @@ No, on this test. Batting was re-rated on all T20s (see Website for the data) an
 
 | Players in common, of 12 | IPL batting data | All-T20 batting data | Difference (95% interval) |
 |---|---|---|---|
-| Everyone used that season (271 sheets) | 9.21 | 9.18 | -0.02 (-0.13 to +0.08) |
-| Only players already seen that season (128 sheets) | 10.05 | 10.04 | -0.02 (-0.14 to +0.11) |
+| Everyone used that season (271 sheets) | 9.20 | 9.19 | -0.01 (-0.12 to +0.10) |
+| Only players already seen that season (128 sheets) | 10.04 | 10.04 | 0.00 (-0.13 to +0.13) |
 
 It was worse in 2025 and better in 2026, which looks like chance. The higher-scoring actual team won just as often as before (53.2%). The all-T20 ratings do predict a batter's next IPL season better, but that did not bring the picks closer to the teams captains chose. The rule set before the run was to switch only for a clear gain, so the picker still uses IPL data. This measures agreement with captains, not whether a team was right.
 
@@ -142,8 +143,8 @@ Then every match was picked again with bowling ratings moved for the ground (`sc
 
 | Players in common, of 12 | Without the ground | With the ground | Difference (95% interval) |
 |---|---|---|---|
-| Everyone used that season (271 sheets) | 9.21 | 9.18 | -0.03 (-0.10 to +0.04) |
-| Only players already seen that season (128 sheets) | 10.05 | 9.98 | -0.08 (-0.17 to +0.02) |
+| Everyone used that season (271 sheets) | 9.20 | 9.17 | -0.02 (-0.09 to +0.05) |
+| Only players already seen that season (128 sheets) | 10.04 | 9.98 | -0.06 (-0.16 to +0.04) |
 
 The rule set before the run was to use the ground only for a clear gain, so the team sheet does not. The website's ground picker shows the lean and the change it would suggest, as advice. This measures agreement with captains, not whether a team was right. Bowling type is known only for players in the current squads, who bowled about 84% of the balls since 2024.
 
