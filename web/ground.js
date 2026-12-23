@@ -369,13 +369,10 @@ export function createGround(canvas) {
   const tex = makeSurfaceTextures();
   const mats = {}, std = (color, rough = .7, extra = {}) => new T.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
-  // Generic athletic skin & hair variation so a team of 11 doesn't look like identical clones
-  // (assigned strictly by round-robin counter, never tied to any real player).
-  const skinPalette = ['#b88a68', '#a07254', '#8b5e42', '#c89b78'].map(c => std(c, .66, { bumpMap: tex.skinBump, bumpScale: .006 }));
-  const hairPalette = ['#1a1412', '#261d17'].map(c => std(c, .84));
-  let figCount = 0;
-
+  // One skin and hair tone for everyone: real names sit above these figures, so never vary them by player.
   const shared = {
+    skin: std('#9a7158', .66, { bumpMap: tex.skinBump, bumpScale: .006 }),
+    hair: std('#1d1714', .84),
     white: std('#eceae4', .52, { bumpMap: tex.leather, bumpScale: .008 }),
     wood: std('#ffffff', .48, { map: tex.willow }),
     metal: std('#d6dee8', .22, { metalness: .88 }),
@@ -544,9 +541,7 @@ export function createGround(canvas) {
   /** A bare generic human figure in a team's kit. dress() gives it a pose. */
   function figure(kit) {
     const g = new T.Group(), parts = {};
-    const idx = figCount++;
-    const matSet = { ...mats[kit], skin: skinPalette[idx % skinPalette.length], hair: hairPalette[idx % hairPalette.length] };
-    for (const k in matSet) { const m = parts[k] = new T.Mesh(none, matSet[k]); m.castShadow = true; g.add(m); }
+    for (const k in mats[kit]) { const m = parts[k] = new T.Mesh(none, mats[kit][k]); m.castShadow = true; g.add(m); }
     g.scale.setScalar(1.12);
     const soft = new T.Mesh(smudges, smudgeMat); soft.position.y = .035; g.add(soft);
     return { g, parts };

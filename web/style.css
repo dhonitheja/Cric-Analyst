@@ -825,6 +825,8 @@ option { background: var(--s1); color: var(--ink); }
   .ground { min-height: 0; } .intro { top: 3.6rem; } .intro .eyebrow { display: none; }
   .intro h1 { font-size: 1.6rem; } .moves { top: 5.8rem; bottom: auto; left: 1.1rem; justify-content: start; } .reading .dock { display: none; } .moves button { min-height: 36px; font-size: .8rem; } .dock { bottom: .4rem; }
   .card { top: 3.8rem; max-height: calc(100% - 4.6rem); }
+  button.tag { grid-auto-flow: column; align-items: baseline; gap: .25rem; padding: .15rem .3rem; font-size: .78rem; } button.tag b { font-size: .86rem; }
+  button.tag:nth-child(even):not(.on) { translate: 0 -1.5rem; }   /* two rows of names, so neighbours never touch */
 }
 .section-head > div { min-width: 0; max-width: 100%; }
 .v-pick { display: flex; margin-top: 1rem; } .v-pick select { flex: 0 1 auto; min-width: 0; width: auto; }
