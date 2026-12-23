@@ -25,6 +25,7 @@
     <a href="#sheet">Team sheet</a>
     <a href="#moves">Squad changes</a>
     <a href="#bowling">Bowling</a>
+    <a href="#venue">Grounds</a>
     <a href="#match-plan">Match plan</a>
     <a href="#duels">Fields</a>
     <a href="#proof">Does it work?</a>
@@ -146,7 +147,28 @@
     </div>
   </section>
 
-  <section id="match-plan" class="band alt">
+  <section id="venue" class="band alt">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Ground report</p>
+          <h2>Pick the ground</h2>
+          <p class="measure">See whether a ground has helped spin or pace, and what that would change in this team.</p>
+          <label class="against v-pick">Ground <select id="v-ground"></select></label>
+        </div>
+        <div id="v-kpis" class="kpi-strip" aria-label="Ground figures"></div>
+      </div>
+      <p id="v-text" class="duel duel-card" role="status"></p>
+      <p class="note measure">This is advice, not the team above. In IPL 2025 and 2026, grounds that had helped spin or pace usually kept doing so. But when the model picked teams for the ground, they matched the real teams slightly less often: 9.07 of 12 names against 9.13. So the team sheet does not use it.</p>
+      <h3>This team at this ground</h3>
+      <div class="table-card">
+        <div class="scroll" tabindex="0" role="region" aria-label="Player records at this ground"><table id="v-players" class="mp-bowlers v-players"></table></div>
+      </div>
+      <p class="note measure">All IPL seasons, and history only. A player's own record at a ground told us little or nothing about later matches there. Our data has no pitch reports, dew, weather or boundary sizes.</p>
+    </div>
+  </section>
+
+  <section id="match-plan" class="band">
     <div class="wrap">
       <p class="eyebrow">Head-to-head strategy</p>
       <h2>Plan the match</h2>
@@ -197,7 +219,7 @@
     </div>
   </section>
 
-  <section id="duels" class="band">
+  <section id="duels" class="band alt">
     <div class="wrap">
       <p class="eyebrow">Tactical fielding &amp; matchups</p>
       <h2>Set the field</h2>
@@ -262,7 +284,7 @@
     </div>
   </section>
 
-  <section id="proof" class="band alt">
+  <section id="proof" class="band">
     <div class="wrap">
       <div class="proof-grid">
         <div>

@@ -742,7 +742,7 @@ option { background: var(--s1); color: var(--ink); }
   #team-pick { display: block; min-width: 0; }
   #side, #mp-side { margin-left: 0; }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
   .top nav a:not(.nav-play) { display: none; }
   .top nav a, .brand, #theme { white-space: nowrap; }
 }
@@ -814,3 +814,8 @@ option { background: var(--s1); color: var(--ink); }
   .intro h1 { font-size: 1.6rem; } .moves { top: 5.8rem; bottom: auto; left: 1.1rem; justify-content: start; } .reading .dock { display: none; } .moves button { min-height: 36px; font-size: .8rem; } .dock { bottom: .4rem; }
   .card { top: 3.8rem; max-height: calc(100% - 4.6rem); }
 }
+.section-head > div { min-width: 0; max-width: 100%; }
+.v-pick { display: flex; margin-top: 1rem; } .v-pick select { flex: 0 1 auto; min-width: 0; width: auto; }
+.v-players { margin: 0; min-width: 0; } .v-players th:first-child { padding-left: 1.25rem; } .v-players th:last-child { width: auto; } .v-players :is(th, td):last-child { padding-right: .8rem; }
+#venue .duel { margin-bottom: 1rem; }
+.pie-at { width: 100%; margin-bottom: .8rem; }

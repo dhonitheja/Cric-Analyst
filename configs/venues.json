@@ -1,0 +1,14 @@
+{
+  "ahmedabad": {"name": "Narendra Modi Stadium", "city": "Ahmedabad", "match": ["Narendra Modi Stadium", "Sardar Patel Stadium, Motera"]},
+  "bengaluru": {"name": "M Chinnaswamy Stadium", "city": "Bengaluru", "match": ["Chinnaswamy"]},
+  "chennai": {"name": "MA Chidambaram Stadium", "city": "Chennai", "match": ["Chidambaram"]},
+  "delhi": {"name": "Arun Jaitley Stadium", "city": "Delhi", "match": ["Arun Jaitley", "Feroz Shah Kotla"]},
+  "dharamsala": {"name": "HPCA Stadium", "city": "Dharamsala", "match": ["Himachal Pradesh Cricket Association"]},
+  "guwahati": {"name": "Barsapara Stadium", "city": "Guwahati", "match": ["Barsapara"]},
+  "hyderabad": {"name": "Rajiv Gandhi Stadium", "city": "Hyderabad", "match": ["Rajiv Gandhi International"]},
+  "jaipur": {"name": "Sawai Mansingh Stadium", "city": "Jaipur", "match": ["Sawai Mansingh"]},
+  "kolkata": {"name": "Eden Gardens", "city": "Kolkata", "match": ["Eden Gardens"]},
+  "lucknow": {"name": "Ekana Stadium", "city": "Lucknow", "match": ["Ekana"]},
+  "mumbai": {"name": "Wankhede Stadium", "city": "Mumbai", "match": ["Wankhede"]},
+  "new_chandigarh": {"name": "Maharaja Yadavindra Singh Stadium", "city": "New Chandigarh", "match": ["Maharaja Yadavindra Singh"]}
+}

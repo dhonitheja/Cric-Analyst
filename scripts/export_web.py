@@ -24,6 +24,7 @@ from cricket_ai.matchplan import TYPES, facing, innings_values, type_records  # 
 from cricket_ai.pick import fill_gaps, load_rules, load_squad, rate_squad  # noqa: E402
 from cricket_ai.situations import batting_options, batting_rates  # noqa: E402
 from cricket_ai.solver import PHASE_OVERS, PHASES, solve  # noqa: E402
+from cricket_ai.venue import at_ground, bowling_kinds, ground_facts, ground_matches, ground_records, grounds, lean  # noqa: E402
 from cricket_ai.world import COMPETITIONS, DB as WORLD_DB, records, run_split, shrink, world_ratings  # noqa: E402
 
 DB, AS_OF, OUT = "data/ipl.duckdb", "2027-03-01", "web/data.json"
@@ -96,6 +97,38 @@ def work(job: tuple[str, str | None]) -> dict:
     return {sc: sheet(con, team, rated, exposure, sc, load_rules(), rates) for sc in SCENARIOS}
 
 
+def ground_change(job: tuple[str, str, dict]) -> dict:
+    """What a ground would change in one team's two sheets if its lean toward spin or pace were trusted.
+
+    Advice only: with it, scripts/backtest.py --ground agreed less with real teams, so the sheets do not use it."""
+    key, _, row = job
+    _, _, rated, exposure, _ = rated_team(key)
+    ids, out = bowling_kinds(), {}
+    kind = {p: ids.get(i) for p, i in rated[["player", "person_id"]].itertuples(index=False)}
+    here = at_ground(rated, kind, pd.Series(row))
+    for sc in SCENARIOS:
+        usual, new = (solve(r, exposure, sc, load_rules())[0] for r in (rated, here))
+        same = solve(here[here.player.isin([*usual.xi, usual.impact_player])], exposure, sc, load_rules(), fixed_swap=(usual.impact_player, usual.replaced))[0]
+        was, now = ({*s.xi, s.impact_player} for s in (usual, new))
+        spin = lambda s: sum(sum(o.values()) for p, o in s.overs.items() if kind[p] == "spin")
+        out[sc] = {"in": sorted(now - was), "out": sorted(was - now), "gain": round(new.objective - same.objective, 1), "spin": [spin(usual), spin(new)]}
+    return out
+
+
+def venues(con, squads: dict, ex) -> dict:
+    known, edge, facts = grounds(), lean(con, bowling_kinds(), AS_OF), ground_facts(con, AS_OF)
+    records = ground_records(con, sorted({p for _, sq in squads.values() for p in sq.player}), AS_OF)
+    jobs = [(k, g, edge.loc[g].to_dict()) for g in known for k in squads]
+    done = {(k, g): r for (k, g, _), r in zip(jobs, ex.map(ground_change, jobs, chunksize=12))}
+    con.register("gm", ground_matches(con))
+    most = {k: con.execute("""SELECT ground FROM matches JOIN gm USING (match_id) WHERE ? IN (team1, team2) AND date >= '2025-01-01' AND date < CAST(? AS DATE)
+                              GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1""", [cfg["team"], AS_OF]).fetchone()[0] for k, (cfg, _) in squads.items()}
+    return {"most": most, "grounds": {g: {
+        "name": v["name"], "city": v["city"], "edge": round(6 * float(edge.edge[g]), 2),
+        **{c: int(facts.at[g, c]) for c in ("matches", "decided", "chased")}, "first": round(float(facts.at[g, "first"])),
+        "change": {k: done[k, g] for k in squads}, "records": records.get(g, {})} for g, v in known.items()}}
+
+
 def careers(con, players: list[str]) -> dict:
     out = {p: {"runs": 0, "faced": 0, "wickets": 0, "balls": 0, "conceded": 0} for p in players}
     q = """SELECT {who}, {cols} FROM deliveries JOIN matches USING (match_id)
@@ -166,6 +199,7 @@ def main() -> None:
     jobs = [(k, out) for k, (_, sq) in squads.items() for out in [None, *(p for p in sq.player if p not in new[k])]]
     with ProcessPoolExecutor(min(6, max(1, (os.cpu_count() or 2) // 2))) as ex:
         solved = dict(zip(jobs, ex.map(work, jobs, chunksize=11)))
+        at = venues(con, squads, ex)
 
     teams = {}
     for k, (cfg, sq) in squads.items():
@@ -198,7 +232,7 @@ def main() -> None:
     common = bt[bt.status == "ok"].common.astype(int).value_counts().sort_index()
     matches, last = con.execute("SELECT count(*), max(date) FROM matches WHERE date < CAST(? AS DATE)", [AS_OF]).fetchone()
     balls = con.execute("SELECT count(*) FROM deliveries").fetchone()[0]
-    data = {"meta": {"matches": matches, "balls": balls, "last": str(last), "world": cover}, "teams": teams, "h2h": h2h, "h2hAll": allt20, "fields": fields(teams), "plan": match_plan(con, teams, styles),
+    data = {"meta": {"matches": matches, "balls": balls, "last": str(last), "world": cover}, "teams": teams, "h2h": h2h, "h2hAll": allt20, "fields": fields(teams), "plan": match_plan(con, teams, styles), "venues": at,
             "backtest": {str(k): int(v) for k, v in common.items()}}
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

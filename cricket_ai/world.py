@@ -153,15 +153,18 @@ def records(con: duckdb.DuckDBPyConnection, ids: list[str], as_of: str) -> tuple
     return career, pairs
 
 
+SPLIT_SQL = """sum(CASE WHEN runs_batter = 0 THEN faced_ball ELSE 0 END), sum(CASE WHEN runs_batter = 1 THEN 1 ELSE 0 END),
+               sum(CASE WHEN runs_batter IN (0, 1, 4, 6) THEN 0 ELSE runs_batter END),
+               sum(CASE WHEN runs_batter = 4 THEN 4 ELSE 0 END), sum(CASE WHEN runs_batter = 6 THEN 6 ELSE 0 END)"""
+
+
 def run_split(con: duckdb.DuckDBPyConnection, ids: list[str], as_of: str) -> dict[str, list[int]]:
     """{id: [balls faced without a run, runs from ones, from twos and threes, from fours, from sixes]}.
 
     The rare five or seven (overthrows) goes with the twos and threes, so the last four always add up to the runs.
     """
-    rows = con.execute("""
-        SELECT batter, sum(CASE WHEN runs_batter = 0 THEN faced_ball ELSE 0 END), sum(CASE WHEN runs_batter = 1 THEN 1 ELSE 0 END),
-               sum(CASE WHEN runs_batter IN (0, 1, 4, 6) THEN 0 ELSE runs_batter END),
-               sum(CASE WHEN runs_batter = 4 THEN 4 ELSE 0 END), sum(CASE WHEN runs_batter = 6 THEN 6 ELSE 0 END)
+    rows = con.execute(f"""
+        SELECT batter, {SPLIT_SQL}
         FROM deliveries WHERE date < CAST(? AS DATE) AND batter IN (SELECT unnest(?::VARCHAR[])) GROUP BY 1""", [as_of, ids]).fetchall()
     return {i: [int(n) for n in r] for i, *r in rows}
 

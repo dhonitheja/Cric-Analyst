@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from cricket_ai import world  # noqa: E402
+from cricket_ai import venue, world  # noqa: E402
 from cricket_ai.pick import load_rules, rate_squad  # noqa: E402
 from cricket_ai.solver import solve  # noqa: E402
 
@@ -60,7 +60,7 @@ def read_match(path: str) -> dict:
             "ids": {p: ids[p] for ps in info["players"].values() for p in ps}, "teams": teams}
 
 
-def evaluate(con, match: dict, pools: dict, facts: dict, batting: dict | None = None) -> list[dict]:
+def evaluate(con, match: dict, pools: dict, facts: dict, batting: dict | None = None, grounds: dict | None = None) -> list[dict]:
     """One row per team: the model's team and score, and the actual team's score."""
     rules, rows = load_rules(), []
     for team, t in match["teams"].items():
@@ -86,6 +86,8 @@ def evaluate(con, match: dict, pools: dict, facts: dict, batting: dict | None = 
             "wicketkeeper": (facts[i]["first_stumping"] or "9999") < match["date"],
         } for p, i in pool.items()])
         rated, exposure = rate_squad(con, squad, match["date"], batting=batting and batting[match["date"]])
+        if grounds:
+            rated = venue.at_ground(rated, {p: grounds["kinds"].get(i) for p, i in pool.items()}, grounds["lean"].get(match["match_id"]))
 
         keeper_rule = rules if rated.wicketkeeper.any() else replace(rules, min_wicketkeepers=0)
         ours = solve(rated, exposure, t["scenario"], keeper_rule)
@@ -116,24 +118,33 @@ def world_batting(matches: list[dict], pools: dict) -> dict:
     return {d: world.batting(con, ids, d) for d in sorted({m["date"] for m in matches})}
 
 
-def compare(path: str, df: pd.DataFrame) -> None:
-    """Same team sheets, IPL-only batting ratings against all-T20 ones. The interval resamples whole matches."""
+def ground_leans(matches: list[dict]) -> dict:
+    """What each match's ground adds to spin and pace, from matches before that date."""
+    con, kinds = duckdb.connect(DB, read_only=True), venue.bowling_kinds()
+    where = venue.ground_matches(con).set_index("match_id").ground
+    by_date = {d: venue.lean(con, kinds, d) for d in sorted({m["date"] for m in matches})}
+    return {"kinds": kinds, "lean": {m["match_id"]: by_date[m["date"]].loc[where[m["match_id"]]] for m in matches
+                                     if m["match_id"] in where and where[m["match_id"]] in by_date[m["date"]].index}}
+
+
+def compare(path: str, df: pd.DataFrame, what: str) -> None:
+    """Same team sheets, with and without a change to the ratings. The interval resamples whole matches."""
     base = pd.read_csv(path, dtype={"match_id": str, "season": str})
     both = df.merge(base[["match_id", "team", "common"]], on=["match_id", "team"], suffixes=("", "_ipl")).dropna(subset=["common", "common_ipl"])
     gap = (both.common - both.common_ipl).groupby(both.match_id).agg(["sum", "size"]).to_numpy()
     draws = gap[np.random.default_rng(0).integers(len(gap), size=(10_000, len(gap)))].sum(axis=1)
     lo, hi = np.percentile(draws[:, 0] / draws[:, 1], [2.5, 97.5])
     d = both.common - both.common_ipl
-    print(f"\nAll-T20 batting against IPL-only, same {len(both)} sheets: {both.common.mean():.3f} against {both.common_ipl.mean():.3f}, "
+    print(f"\n{what}, same {len(both)} sheets: {both.common.mean():.3f} against {both.common_ipl.mean():.3f}, "
           f"difference {d.mean():+.3f} (95% interval {lo:+.3f} to {hi:+.3f}); better {(d > 0).sum()}, worse {(d < 0).sum()}, same {(d == 0).sum()}")
     print(d.groupby(both.season).mean().round(3).to_string())
 
 
 def _work(args):
-    matches, pools, facts, batting = args
+    matches, pools, facts, batting, grounds = args
     con = duckdb.connect(DB, read_only=True)
     con.execute("SET threads = 1")
-    return [r for m in matches for r in evaluate(con, m, pools, facts, batting)]
+    return [r for m in matches for r in evaluate(con, m, pools, facts, batting, grounds)]
 
 
 def season_pools(matches: list[dict]) -> dict:
@@ -300,7 +311,10 @@ def main() -> None:
     ap.add_argument("--rosters", help="dated roster JSON; required with --pool dated")
     ap.add_argument("--batting", choices=("ipl", "world"), default="ipl",
                     help="world: rate batting on all T20s (needs data/world.duckdb and the matching ipl run first)")
+    ap.add_argument("--ground", action="store_true", help="move bowling ratings for the ground (needs the matching plain run first)")
     a = ap.parse_args()
+    if a.ground and a.batting == "world":
+        ap.error("test one change at a time")
     if a.pool == "dated" and not a.rosters:
         ap.error("--pool dated requires --rosters")
     con = duckdb.connect(DB, read_only=True)
@@ -314,19 +328,22 @@ def main() -> None:
         facts = json.load(f)
     workers = min(6, max(1, (os.cpu_count() or 2) // 2))
     batting = world_batting(matches, pools) if a.batting == "world" else None
-    jobs = [(matches[i::workers * 3], pools, facts, batting) for i in range(workers * 3)]
+    grounds = ground_leans(matches) if a.ground else None
+    jobs = [(matches[i::workers * 3], pools, facts, batting, grounds) for i in range(workers * 3)]
     with ProcessPoolExecutor(workers) as ex:
         df = pd.DataFrame([r for rows in ex.map(_work, jobs) for r in rows])
     df = add_baselines(df)
     base = "data/backtest.csv" if a.pool == "season" else f"data/backtest_{a.pool}.csv"
-    out = base.replace(".csv", "_world.csv") if a.batting == "world" else base
+    out = base.replace(".csv", "_world.csv") if a.batting == "world" else base.replace(".csv", "_ground.csv") if a.ground else base
     df.to_csv(out, index=False)
-    if a.pool == "season" and a.batting == "ipl":
+    if out == "data/backtest.csv":
         chart(df.common.dropna().astype(int), "docs/backtest.svg")
     print(f"Pool: {a.pool}; wrote {out}")
     report(df)
     if a.batting == "world":
-        compare(base, df)
+        compare(base, df, "All-T20 batting against IPL-only")
+    if a.ground:
+        compare(base, df, "With the ground against without")
 
 
 if __name__ == "__main__":
