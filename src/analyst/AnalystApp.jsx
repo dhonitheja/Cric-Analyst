@@ -45,6 +45,7 @@ export function AnalystApp() {
   const [day, setDay] = useState(false);
   const [aerial, setAerial] = useState(false);
   const [has3d, setHas3d] = useState(true);
+  const [stageReady, setStageReady] = useState(false);
   const [over, setOver] = useState(0);
   const [playingClock, setPlayingClock] = useState(false);
   const [acting, setActing] = useState(false);
@@ -137,6 +138,27 @@ export function AnalystApp() {
     if (!next && pickedRef.current) swapBtnRef.current?.focus({ preventScroll: true });
   }, [stopDuel, stopInnings]);
 
+  const syncStage = useCallback((st) => {
+    if (!data || !st) return;
+    const P = data.teams[team].players;
+    const s = data.teams[team].sheets[out][toss];
+    const l = lineupFor(s, toss, swapped);
+    st.versus(foe);
+    const keeper = l.eleven.find(p => P[p].keeper);
+    const pose = p => (p === keeper ? 'keep' : roleOf(P[p]).startsWith('Bowler') ? 'bowl' : P[p].bowls ? 'field' : 'bat');
+    st.setTeam(team, [...l.eleven, l.off].map((p, i) => {
+      const off = i === 11, n = off ? '' : l.number(i);
+      const tail = off ? (swapped ? 'Replaced' : 'Impact Player') : '';
+      return {
+        id: p,
+        pose: pose(p),
+        dim: off,
+        title: `${P[p].name}, ${off ? tail : n ? `bats ${n}` : 'in the eleven'}`,
+        label: `${n ? `<b>${n}</b>` : ''}<span>${surname(p, P)}${P[p].captain ? ' (c)' : ''}</span>${tail ? `<i>${tail}</i>` : ''}`,
+      };
+    }));
+  }, [data, team, toss, out, swapped, foe]);
+
   // Mount Three.js stage controller once data loads
   useEffect(() => {
     if (!data || !canvasRef.current || !labelsRef.current) return;
@@ -149,12 +171,14 @@ export function AnalystApp() {
         });
         stageRef.current = st;
         st.setTheme(day);
+        syncStage(st);
         st.enter();
         setHas3d(true);
+        setStageReady(true);
       })
       .catch(err => {
         console.warn('3D ground unavailable:', err);
-        if (alive) { stageRef.current = null; setHas3d(false); }
+        if (alive) { stageRef.current = null; setHas3d(false); setStageReady(false); }
       });
 
     return () => {
@@ -162,31 +186,16 @@ export function AnalystApp() {
       stopClock();
       stageRef.current?.dispose();
       stageRef.current = null;
+      setStageReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
   // Sync team lineup to 3D stage
   useEffect(() => {
-    if (!data || !stageRef.current || !has3d) return;
-    const P = data.teams[team].players;
-    const s = data.teams[team].sheets[out][toss];
-    const l = lineupFor(s, toss, swapped);
-    stageRef.current.versus(foe);
-    const keeper = l.eleven.find(p => P[p].keeper);
-    const pose = p => (p === keeper ? 'keep' : roleOf(P[p]).startsWith('Bowler') ? 'bowl' : P[p].bowls ? 'field' : 'bat');
-    stageRef.current.setTeam(team, [...l.eleven, l.off].map((p, i) => {
-      const off = i === 11, n = off ? '' : l.number(i);
-      const tail = off ? (swapped ? 'Replaced' : 'Impact Player') : '';
-      return {
-        id: p,
-        pose: pose(p),
-        dim: off,
-        title: `${P[p].name}, ${off ? tail : n ? `bats ${n}` : 'in the eleven'}`,
-        label: `${n ? `<b>${n}</b>` : ''}<span>${surname(p, P)}${P[p].captain ? ' (c)' : ''}</span>${tail ? `<i>${tail}</i>` : ''}`,
-      };
-    }));
-  }, [data, team, toss, out, swapped, foe, has3d]);
+    if (!stageReady || !stageRef.current || !has3d) return;
+    syncStage(stageRef.current);
+  }, [stageReady, has3d, syncStage]);
 
   // Scroll, dock, and nav observers
   useEffect(() => {
