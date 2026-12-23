@@ -13,6 +13,7 @@ import duckdb
 import pandas as pd
 
 from .ratings import PHASES, RatingConfig, _cost_sql
+from .world import SPLIT_SQL
 
 HALF_LIFE, KAPPA = 730.0, 250.0   # days, and pseudo-deliveries per bowling type; chosen on 2023 and 2024 by scripts/check_grounds.py
 
@@ -93,10 +94,10 @@ def ground_facts(con: duckdb.DuckDBPyConnection, as_of: str, since: str = Rating
 
 
 def ground_records(con: duckdb.DuckDBPyConnection, players: list[str], as_of: str) -> dict[str, dict[str, dict]]:
-    """{ground: {player: {"bat": [runs, balls, outs], "bowl": [balls, runs, wickets]}}}, all IPL seasons."""
+    """{ground: {player: {"bat": [runs, balls, outs, then the five numbers of world.run_split], "bowl": [balls, runs, wickets]}}}, all IPL seasons."""
     con.register("ground_matches", ground_matches(con))
     out: dict = {}
-    for job, who, cols in (("bat", "batter", "sum(runs_batter), sum(faced_ball), sum(batter_out)"),
+    for job, who, cols in (("bat", "batter", f"sum(runs_batter), sum(faced_ball), sum(batter_out), {SPLIT_SQL}"),
                            ("bowl", "bowler", "sum(legal_ball), sum(bowler_runs), sum(bowler_wicket)")):
         for g, p, *v in con.execute(f"""SELECT ground, {who}, {cols} FROM deliveries JOIN matches USING (match_id) JOIN ground_matches USING (match_id)
                                         WHERE date < CAST(? AS DATE) AND list_contains(?, {who}) GROUP BY 1, 2 ORDER BY 1, 2""", [as_of, players]).fetchall():

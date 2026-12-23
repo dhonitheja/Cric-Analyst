@@ -25,7 +25,7 @@ const state = {
   team: 'mi', toss: 'BAT_FIRST', out: '', swapped: false, picked: null,
   foe: 'csk', side: 'mi', phase: 'PP', plan: '', match: '',
   score: { over: 0, runs: 0, wickets: 0, target: 180, fresh: false },
-  whole: true, aerial: false, over: 0, lastDuel: {}, venue: data.venues.most.mi,
+  whole: true, aerial: false, over: 0, lastDuel: {}, venue: data.venues.most.mi, pieAt: '',
 };
 let stage = null;
 
@@ -122,15 +122,26 @@ function drawCard() {
   const line = [
     q.faced ? `<div><dt>Runs</dt><dd>${q.runs.toLocaleString()}</dd></div><div><dt>Strike rate</dt><dd>${(100 * q.runs / q.faced).toFixed(1)}</dd></div>` : '',
     q.balls >= 30 ? `<div><dt>Wickets</dt><dd>${q.wickets}</dd></div><div><dt>Economy</dt><dd>${(6 * q.conceded / q.balls).toFixed(2)}</dd></div>` : ''].join('');
+  const places = Object.entries(data.venues.grounds).filter(([, g]) => g.records[p]?.bat?.[0]).sort(([, a], [, b]) => b.records[p].bat[1] - a.records[p].bat[1]);
   card.innerHTML = `<button class="close" type="button" aria-label="Close player">Close</button>
     <h2>${full(p)}</h2><p class="role">${role(p)}</p>
     <p>${job ? job[0].toUpperCase() + job.slice(1) + '. ' : ''}${why}</p>
     ${line ? `<dl class="career">${line}</dl>` : '<p>No IPL matches with bat or ball yet.</p>'}
     ${q.world && t20(q.world) ? `<p>In all T20s we have: ${t20(q.world)}, in ${q.world.matches} matches.</p>` : ''}
-    ${q.world?.split ? `<h4>Where the runs come from</h4>${pie(q.world.split, q.world.faced)}` : ''}
+    ${q.world?.split ? `<h4>Where the runs come from</h4>${places.length ? `<select class="pie-at" aria-label="Which matches"><option value="">All T20s, every ground</option>${places.map(([k, g]) => `<option value="${k}">IPL at ${esc(g.city)} (${g.records[p].bat[0]} runs)</option>`).join('')}</select>` : ''}<div class="pie-box"></div>` : ''}
     ${bars('Batting', q.bat, q.batN)}${q.bowls ? bars('Bowling', q.bowl, q.bowlN) : ''}
     <p class="note">Runs per 100 balls better (+) or worse (\u2212) than the IPL average. Recent matches count more.</p>
     <button class="quiet rule" type="button">Rule out ${surname(p)}</button>`;
+  const box = card.querySelector('.pie-box'), menu = card.querySelector('.pie-at');
+  const drawPie = () => {
+    const at = data.venues.grounds[state.pieAt]?.records[p]?.bat;
+    box.innerHTML = at?.[0] ? pie(at.slice(3), at[1]) + `<p class="thin">Strike rate ${(100 * at[0] / at[1]).toFixed(1)}, out ${at[2]} ${at[2] === 1 ? 'time' : 'times'}.</p>` : pie(q.world.split, q.world.faced);
+  };
+  if (box) drawPie();
+  if (menu) {                                       // the ground stays chosen from one batter to the next
+    menu.value = places.some(([k]) => k === state.pieAt) ? state.pieAt : '';
+    menu.onchange = e => { state.pieAt = e.target.value; drawPie(); };
+  }
   card.querySelector('.close').onclick = () => pick(null);
   card.querySelector('.rule').onclick = () => { ruleOut(p); $('sheet').scrollIntoView(); };
 }

@@ -53,7 +53,7 @@ def test_only_bowling_of_known_types_moves():
 def test_facts_and_records():
     f = ground_facts(ipl(), "2025-06-01").loc["chennai"]
     assert (f.matches, f["first"], f.decided, f.chased) == (1, 120, 1, 1)
-    assert ground_records(ipl(), ["Bat", "Quick"], "2025-06-01")["chennai"] == {"Bat": {"bat": [120, 120, 0]}, "Quick": {"bowl": [60, 120, 0]}}
+    assert ground_records(ipl(), ["Bat", "Quick"], "2025-06-01")["chennai"] == {"Bat": {"bat": [120, 120, 0, 60, 0, 120, 0, 0]}, "Quick": {"bowl": [60, 120, 0]}}
 
 
 @pytest.mark.parametrize("key", grounds())
@@ -68,6 +68,14 @@ def test_website_grounds(key):
             after = twelve - set(c["out"]) | set(c["in"])
             assert sum(t["players"][p]["overseas"] for p in after) <= 4 and any(t["players"][p]["captain"] for p in after)
             assert c["gain"] >= 0 and all(0 <= n <= 20 for n in c["spin"])
+
+
+def test_ground_pies_add_up():
+    for g in DATA["venues"]["grounds"].values():
+        for r in g["records"].values():
+            if "bat" in r:
+                runs, balls, _, dots, *parts = r["bat"]
+                assert sum(parts) == runs and 0 <= dots <= balls
 
 
 def test_every_team_starts_at_a_known_ground():

@@ -818,3 +818,4 @@ option { background: var(--s1); color: var(--ink); }
 .v-pick { display: flex; margin-top: 1rem; } .v-pick select { flex: 0 1 auto; min-width: 0; width: auto; }
 .v-players { margin: 0; min-width: 0; } .v-players th:first-child { padding-left: 1.25rem; } .v-players th:last-child { width: auto; } .v-players :is(th, td):last-child { padding-right: .8rem; }
 #venue .duel { margin-bottom: 1rem; }
+.pie-at { width: 100%; margin-bottom: .8rem; }
