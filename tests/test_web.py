@@ -109,3 +109,9 @@ def test_all_t20_records_contain_the_ipl_ones():
     ipl, every = DATA["h2h"], DATA["h2hAll"]
     assert len(every) > len(ipl)
     assert all(pair in every and all(a <= b for a, b in zip(r, every[pair])) for pair, r in ipl.items())
+
+
+def test_run_splits_add_up_to_the_runs():
+    known = [p["world"] for t in DATA["teams"].values() for p in t["players"].values() if (p["world"] or {}).get("split")]
+    assert len(known) > 200
+    assert all(sum(w["split"][1:]) == w["runs"] and 0 <= w["split"][0] <= w["faced"] for w in known)

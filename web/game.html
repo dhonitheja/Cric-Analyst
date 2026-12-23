@@ -19,6 +19,7 @@
   <p id="pair"></p>
 </header>
 <p id="away" role="status" hidden></p>
+<div id="cue" aria-hidden="true" hidden><i></i></div>
 <p id="call" role="status" aria-live="polite"></p>
 
 <main id="card" class="sheet">
@@ -36,7 +37,7 @@
     <p class="note">Moves travel, encrypted, through two free public relay services: HiveMQ and EMQX.</p>
     <details><summary>How to play</summary>
       <p><b>Bowling.</b> Pick a ball, tap the pitch where it should land, then press Bowl. Press Release when the bar reaches the bright mark. The closer you are, the straighter it goes. Too late is a no-ball.</p>
-      <p><b>Batting.</b> The round map shows the field. Point where you want to hit, then tap the map just before the ball reaches you. Inside the dashed circle is along the ground, outside is in the air, and next to the batter is a block.</p>
+      <p><b>Batting.</b> The round map shows the field. Tap it to choose where to hit. Then press Hit, or tap the ground, when the closing ring meets the inner one. Inside the dashed circle is along the ground, outside is in the air, and next to the batter is a block.</p>
       <p><b>Running.</b> Press Run once for each run. If the throw arrives first, you are run out.</p>
       <p><b>Keys.</b> Bowling: arrows move the target, 1 to 4 pick the ball, Space bowls and releases. Batting: arrows aim, L switches between ground and air, B blocks, Space swings, R runs.</p>
     </details>
@@ -67,6 +68,7 @@
     <h2 id="attackhead"></h2>
     <p id="attacknote"></p>
     <div id="bowlers"></div>
+    <div id="crease"></div>
   </section>
   <section id="finish" hidden>
     <h2 id="winner"></h2>
@@ -85,7 +87,7 @@
   </div>
 </section>
 <section id="batting" class="panel" aria-label="Batting" hidden>
-  <div class="ctl"><p id="aimed"></p><button id="run" class="main" type="button" hidden>Run</button></div>
+  <div class="ctl"><p id="aimed"></p><button id="hit" class="main" type="button">Hit</button><button id="run" class="main" type="button" hidden>Run</button></div>
   <svg id="map" viewBox="-70 -70 140 140" role="img" aria-label="Where to hit. Use the arrow keys to aim and Space to swing." tabindex="0"></svg>
 </section>
 <script type="module" src="game.js"></script>

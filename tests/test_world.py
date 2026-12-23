@@ -83,3 +83,8 @@ def test_replacement_batting_leaves_bowling_alone(monkeypatch):
     assert pick.rate_squad(None, squad, "2025-01-01", batting=new)[0].bat_PP.tolist() == [8.0, 9.0]
     assert pick.rate_squad(None, squad, "2025-01-01", batting=new)[0].bowl_PP.tolist() == [0.3, 0.4]
     assert pick.rate_squad(None, squad, "2025-01-01")[0].bat_PP.tolist() == [0.1, 0.2]
+
+
+def test_run_split_adds_up_and_ignores_later_matches(db):
+    split = world.run_split(db, ["star", "rest2", "later"], "2025-01-01")
+    assert split == {"star": [0, 0, 120, 400, 0], "rest2": [100, 0, 0, 0, 0]}

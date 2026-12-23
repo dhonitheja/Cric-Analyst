@@ -117,6 +117,11 @@ a { color: inherit; }
 .career { display: flex; flex-wrap: wrap; gap: .8rem 1.6rem; margin: 1rem 0; }
 .career dt { font-size: .85rem; color: var(--ink3); }
 .career dd { margin: 0; font: 700 1.8rem/1 Barlow, sans-serif; color: var(--ink); }
+.pie { --p0: #1f4f8f; --p1: #3a7fd5; --p2: #79aef0; --p3: #c3dcfb; display: flex; align-items: center; gap: 1.1rem; margin-bottom: .4rem; }
+[data-theme=day] .pie { --p0: #7fb0ea; --p1: #4f8dd8; --p2: #2866b4; --p3: #123a70; }
+.pie svg { width: 7.5rem; flex: none; } .pie circle { fill: none; stroke-width: 17; } .pie text { fill: var(--ink); font: 700 15px Barlow, sans-serif; text-anchor: middle; } .pie .unit { fill: var(--ink3); font: 500 9px Inter, sans-serif; }
+.pie ul { list-style: none; padding: 0; margin: 0; font-size: .92rem; flex: 1; } .pie li { display: flex; align-items: center; gap: .5rem; } .pie li b { margin-left: auto; color: var(--ink); font-variant-numeric: tabular-nums; } .pie li i { width: .75rem; height: .75rem; border-radius: 3px; flex: none; }
+.pie .p0 { stroke: var(--p0); background: var(--p0); } .pie .p1 { stroke: var(--p1); background: var(--p1); } .pie .p2 { stroke: var(--p2); background: var(--p2); } .pie .p3 { stroke: var(--p3); background: var(--p3); }
 .bars { display: grid; grid-template-columns: auto 1fr 2.6rem; gap: .45rem .8rem; align-items: center; font-size: .92rem; }
 .bars b { text-align: right; color: var(--ink); }
 .axis { position: relative; height: 12px; background: linear-gradient(var(--ink3), var(--ink3)) 50% 50% / 1px 18px no-repeat; }

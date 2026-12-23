@@ -202,11 +202,12 @@ def test_two_browsers_play_through_relays_that_copy_drop_and_scramble():
     const nets = [], seen = []; const relay = (url, topic, on) => { const n = { url, topic, on, dead: false }; nets.push(n); setTimeout(on.up, url === 'a' ? 5 : 40);
       return { send: (to, bytes) => { if (n.dead) return; seen.push(new TextDecoder().decode(bytes)); nets.forEach(m => { if (m.url === url && m.topic === to && !m.dead) setTimeout(() => m.on.hear(bytes), url === 'a' ? 3 : 9); }); }, close() { n.dead = true; } }; };
     const opt = { relays: ['a', 'b'], relay }, logs = [[], []], pause = ms => new Promise(r => setTimeout(r, ms)), fails = [];
+    const until = async ok => { for (let i = 0; i < 2000 && !ok(); i++) await pause(10); }, heard = n => () => logs.every(l => l.length >= n);   // a busy computer is slow to make keys
     const on = i => ({ start() {}, say: m => logs[i].push(m), who() {}, fail: x => fails.push(x) });
-    const m = newMatch(), host = connect(m, on(0), () => {}, opt), guest = connect(joinMatch(m.room), on(1), () => {}, opt); await pause(1500);
-    host.send({ k: 'secret', i: 0 }); guest.send({ i: 1 }); await pause(100); nets.filter(n => n.url === 'a').forEach(n => { n.dead = true; });
-    guest.send({ i: 2 }); host.send({ i: 3 }); await pause(200);
-    const third = connect(joinMatch(m.room), on(1), () => {}, opt); await pause(600); [host, guest, third].forEach(x => x.close());
+    const m = newMatch(), host = connect(m, on(0), () => {}, opt), guest = connect(joinMatch(m.room), on(1), () => {}, opt);
+    host.send({ k: 'secret', i: 0 }); guest.send({ i: 1 }); await until(heard(2)); nets.filter(n => n.url === 'a').forEach(n => { n.dead = true; });
+    guest.send({ i: 2 }); host.send({ i: 3 }); await until(heard(4));
+    const third = connect(joinMatch(m.room), on(1), () => {}, opt); await until(() => fails.length); await pause(100); [host, guest, third].forEach(x => x.close());
     console.log(JSON.stringify([logs, fails, seen.some(s => s.includes('secret') || s.includes(m.room)), nets.some(n => n.topic.includes(m.room))]));"""
     r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
@@ -242,3 +243,11 @@ def test_game_does_not_reuse_the_analyst_pages_ids():
     ids = set(re.findall(r'id="([\w-]+)"', (WEB / "game.html").read_text(encoding="utf-8")))
     css = re.sub(r"\{[^}]*\}", "{}", (WEB / "style.css").read_text(encoding="utf-8").replace("@media", ""))
     assert ids & set(re.findall(r"#([a-z][\w-]*)", css)) <= {"toss"}          # #toss is only styled inside .dock
+
+
+def test_a_person_can_hit_the_ball():
+    """Someone who is usually 0.1 s out still gets bat on most balls, and has time to see even the fastest one."""
+    contact, wait = js(SETUP + """const roll = C.dice(5), n = 600; let hit = 0;
+        for (let i = 0; i < n; i++) { const err = (roll() + roll() + roll() + roll() - 2) * .18; hit += C.play({ ...good(-.3, -4), seed: i }, right, { type: 'ground', angle: 0, err }, far).path.length > 0; }
+        return [hit / n, C.flight(good()).bat / C.SLOW - C.SWING];""")
+    assert contact > .9 and wait > .85
