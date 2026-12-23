@@ -28,6 +28,9 @@ class RatingConfig:
     dismissal_cost: tuple = (("PP", 7.0), ("MID", 6.0), ("DEATH", 3.0))
     deliveries_per_over: float = 6.3  # legal balls + typical extras
     min_bowl_deliveries: float = 60.0  # recency-weighted, to be trusted with overs
+    # Recency-weighted balls bowled in overs 16-20, to be trusted with those overs. In IPL 2023-24,
+    # captains gave 86% of them to bowlers with at least this many.
+    min_death_deliveries: float = 12.0
     # First batting slot of players who had bowled 60+ balls before ever batting in the IPL:
     # median 10, and 96% at 8 or lower (83 players, 2008-2026).
     unbatted_bowler_pos: float = 10.0
@@ -40,6 +43,13 @@ class RatingConfig:
 def _cost_sql(cfg: RatingConfig) -> str:
     return "CASE phase " + " ".join(
         f"WHEN '{p}' THEN {cfg.cost(p)}" for p in PHASES) + " END"
+
+
+def trusted_at_death(r: pd.DataFrame, cfg: RatingConfig = RatingConfig()) -> pd.Series:
+    """Who may bowl the last five overs: enough recent balls there, or one of the squad's four most
+    experienced there, so that a squad short of data still has a legal plan."""
+    most = r["bowl_n_DEATH"].where(r["can_bowl"]).rank(ascending=False, method="min") <= 4
+    return r["can_bowl"] & ((r["bowl_n_DEATH"] >= cfg.min_death_deliveries) | most)
 
 
 def player_ratings(con: duckdb.DuckDBPyConnection, players: list[str],
@@ -105,6 +115,7 @@ def player_ratings(con: duckdb.DuckDBPyConnection, players: list[str],
     out["bowl_n"] = out[[f"bowl_n_{p}" for p in PHASES]].sum(axis=1)
     out["bat_n"] = out[[f"bat_n_{p}" for p in PHASES]].sum(axis=1)
     out["can_bowl"] = out["bowl_n"] >= cfg.min_bowl_deliveries
+    out["can_death"] = trusted_at_death(out, cfg)
     out = out.merge(pos, on="player", how="left")
     # Without a position the solver could bat a tail-ender anywhere at no cost.
     out.loc[out["usual_pos"].isna() & out["can_bowl"], "usual_pos"] = cfg.unbatted_bowler_pos

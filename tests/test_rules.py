@@ -104,6 +104,11 @@ def check(sel, sq):
     f = fielders(sel, sq)
     assert sum(info.loc[p, "can_bowl"] for p in f) >= RULES.min_bowling_options
     assert any(info.loc[p, "wicketkeeper"] for p in f)
+    # no passengers: whoever does not bowl bats in the top seven
+    assert all(p in sel.overs or p in sel.batting_order[:RULES.must_bat_by] for p in {*sel.xi, sel.impact_player})
+    # only bowlers trusted at the death bowl there
+    if "can_death" in info:
+        assert all(info.loc[p, "can_death"] for p, o in sel.overs.items() if o["DEATH"])
     # captain starts and stays on
     cap = info.index[info["captain"]][0]
     assert cap in sel.xi and sel.replaced != cap
@@ -144,6 +149,24 @@ def test_specialist_cannot_bowl_every_powerplay_or_death_over():
         s = solve(sq, exposure(), sc, RULES)[0]
         check(s, sq)
         assert s.overs["P15"]["PP"] == 3 and s.overs["P16"]["DEATH"] == 3
+
+
+def test_untrusted_bowlers_never_bowl_at_the_death():
+    sq = random_squad(4)
+    sq["can_death"] = sq.can_bowl & ~sq.player.isin(["P15", "P16"])
+    sq.loc[sq.player.isin(["P15", "P16"]), "bowl_DEATH"] = 5.0          # tempting, but not trusted
+    for sc in ("BAT_FIRST", "BOWL_FIRST"):
+        check(solve(sq, exposure(), sc, RULES)[0], sq)
+
+
+def test_included_player_is_in_the_twelve_and_costs_something():
+    sq = random_squad(6)
+    for sc in ("BAT_FIRST", "BOWL_FIRST"):
+        best = solve(sq, exposure(), sc, RULES)[0]
+        for p in set(sq.player) - {*best.xi, best.impact_player}:
+            for s in solve(sq, exposure(), sc, RULES, included=[p]):
+                check(s, sq)
+                assert p in {*s.xi, s.impact_player} and s.objective <= best.objective + 1e-6
 
 
 def test_unavailable_and_locked_players():

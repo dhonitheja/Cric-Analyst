@@ -3,11 +3,14 @@ import { Avatar } from '../shared/Avatar.jsx';
 import { oversFmt } from './helpers.js';
 import { KindPills } from './ui.jsx';
 
+const FIRST = 20;
+
 export function RecordsSection({ data, stats, photos }) {
   const [tab, setTab] = useState('bat');
   const [team, setTeam] = useState('all');
   const [sort, setSort] = useState('runs');
   const [query, setQuery] = useState('');
+  const [all, setAll] = useState(false);
 
   const sorts = tab === 'bat'
     ? [['runs', 'Total runs'], ['sr', 'Strike rate (60+ balls)'], ['avg', 'Average (60+ balls)'], ['sixes', 'Sixes'], ['fours', 'Fours']]
@@ -39,6 +42,7 @@ export function RecordsSection({ data, stats, photos }) {
       .filter(g => !q || g.venue.toLowerCase().includes(q))
       .sort((a, b) => b[activeSort] - a[activeSort]);
   }, [stats, tab, team, activeSort, query]);
+  const shown = all ? rows : rows.slice(0, FIRST);
 
   return (
     <section id="records" className="band alt">
@@ -73,7 +77,7 @@ export function RecordsSection({ data, stats, photos }) {
                 key={k}
                 type="button"
                 aria-pressed={tab === k}
-                onClick={() => { setTab(k); setSort(''); }}
+                onClick={() => { setTab(k); setSort(''); setAll(false); }}
               >
                 {lbl}
               </button>
@@ -126,7 +130,7 @@ export function RecordsSection({ data, stats, photos }) {
                     <tr><th>Batter</th><th>Team</th><th>Runs</th><th>Balls</th><th>SR</th><th>Avg</th><th>4s</th><th>6s</th><th>Outs</th></tr>
                   </thead>
                   <tbody>
-                    {rows.length ? rows.map(([id, p]) => {
+                    {rows.length ? shown.map(([id, p]) => {
                       const b = p.bat;
                       return (
                         <tr key={id}>
@@ -157,7 +161,7 @@ export function RecordsSection({ data, stats, photos }) {
                     <tr><th>Bowler</th><th>Team</th><th>Wickets</th><th>Overs</th><th>Econ</th><th>No-balls</th><th>Wides</th><th className="left">How wickets fell</th></tr>
                   </thead>
                   <tbody>
-                    {rows.length ? rows.map(([id, p]) => {
+                    {rows.length ? shown.map(([id, p]) => {
                       const b = p.bowl;
                       return (
                         <tr key={id}>
@@ -187,7 +191,7 @@ export function RecordsSection({ data, stats, photos }) {
                     <tr><th>Ground</th><th>Matches</th><th>Runs / over</th><th>Avg 1st inns</th><th>Wkts / inns</th><th>No-balls / match</th><th>Wides / match</th><th className="left">How wickets fell</th></tr>
                   </thead>
                   <tbody>
-                    {rows.length ? rows.map(g => (
+                    {rows.length ? shown.map(g => (
                       <tr key={g.venue}>
                         <th scope="row">{g.venue}</th>
                         <td>{g.matches}</td>
@@ -208,13 +212,19 @@ export function RecordsSection({ data, stats, photos }) {
           </div>
         </div>
 
+        {rows.length > FIRST && (
+          <button id="rec-more" className="quiet" type="button" aria-expanded={all} onClick={() => setAll(a => !a)}>
+            {all ? `Show the first ${FIRST}` : `Show all ${rows.length}`}
+          </button>
+        )}
+
         {stats && (
           <p id="rec-note" className="note measure">
             {tab === 'bat'
-              ? `Showing ${rows.length} batters from the ten IPL 2027 squads. Strike rate and average sorting filter to 60+ balls faced.`
+              ? `Showing ${shown.length} of ${rows.length} batters from the ten IPL 2027 squads. Strike rate and average sorting filter to 60+ balls faced.`
               : tab === 'bowl'
-                ? `Showing ${rows.length} bowlers from the ten IPL 2027 squads. Bowler wickets exclude run outs and retired dismissals. Economy sorting filters to 60+ legal balls.`
-                : `Showing ${rows.length} grounds with 5+ IPL matches (renamed grounds merged, e.g. Bangalore/Bengaluru and Feroz Shah Kotla/Arun Jaitley). All dismissal types including run outs are counted on grounds.`}
+                ? `Showing ${shown.length} of ${rows.length} bowlers from the ten IPL 2027 squads. Bowler wickets exclude run outs and retired dismissals. Economy sorting filters to 60+ legal balls.`
+                : `Showing ${shown.length} of ${rows.length} grounds with 5+ IPL matches (renamed grounds merged, e.g. Bangalore/Bengaluru and Feroz Shah Kotla/Arun Jaitley). All dismissal types including run outs are counted on grounds.`}
           </p>
         )}
       </div>

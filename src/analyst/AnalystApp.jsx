@@ -5,7 +5,7 @@ import { FieldExplorer } from './FieldExplorer.jsx';
 import { RecordsSection } from './RecordsSection.jsx';
 import {
   CALLED, KINDS, PHASES, PLAN, SHORT, THIN, TOSS,
-  computeInnings, fmtSigned, leagueAvg, lineupFor, roleOf, signed, surname,
+  computeInnings, fmtSigned, leagueAvg, lineupFor, ordinal, rankOf, roleOf, signed, surname, whyNot,
 } from './helpers.js';
 import { Credit } from './ui.jsx';
 
@@ -18,7 +18,19 @@ const NAV = [
   ['#duels', 'Fields'],
   ['#records', 'Records'],
   ['#proof', 'Does it work?'],
+  ['#how', 'How it works'],
 ];
+
+// The team, toss and ruled-out player live in the address, so a link opens the same sheet.
+const TOSS_PARAM = { BAT_FIRST: 'bat', BOWL_FIRST: 'bowl' };
+function readAddress() {
+  const q = new URLSearchParams(location.search), team = q.get('team');
+  return {
+    team: Object.hasOwn(SHORT, team ?? '') ? team : 'mi',
+    toss: q.get('toss') === 'bowl' ? 'BOWL_FIRST' : 'BAT_FIRST',
+    out: q.get('out') ?? '',
+  };
+}
 
 export function AnalystApp() {
   const [data, setData] = useState(null);
@@ -26,13 +38,14 @@ export function AnalystApp() {
   const [stats, setStats] = useState(null);
   const [loadError, setLoadError] = useState('');
 
-  const [team, setTeam] = useState('mi');
-  const [toss, setToss] = useState('BAT_FIRST');
+  const [opened] = useState(readAddress);
+  const [team, setTeam] = useState(opened.team);
+  const [toss, setToss] = useState(opened.toss);
   const [out, setOut] = useState('');
   const [swapped, setSwapped] = useState(false);
   const [picked, setPicked] = useState(null);
-  const [foe, setFoe] = useState('csk');
-  const [side, setSide] = useState('mi');
+  const [foe, setFoe] = useState(opened.team === 'csk' ? 'mi' : 'csk');
+  const [side, setSide] = useState(opened.team);
   const [phase, setPhase] = useState('PP');
   const [plan, setPlan] = useState('');
   const [match, setMatch] = useState('');
@@ -54,6 +67,8 @@ export function AnalystApp() {
   const [mpOver, setMpOver] = useState(6);
   const [mpDown, setMpDown] = useState(1);
   const [activeNav, setActiveNav] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [asked, setAsked] = useState('');
 
   const canvasRef = useRef(null);
   const labelsRef = useRef(null);
@@ -86,12 +101,27 @@ export function AnalystApp() {
       setData(d);
       setPhotos(ph);
       setStats(st);
-      setVenue(d.venues.most.mi);
+      setVenue(d.venues.most[opened.team]);
+      if (Object.hasOwn(d.teams[opened.team].sheets, opened.out)) setOut(opened.out);
     }).catch(err => {
       if (alive) setLoadError(err.message);
     });
     return () => { alive = false; };
-  }, []);
+  }, [opened]);
+
+  // The sections do not exist until the data is in, so the browser's own jump to #records has already failed.
+  useEffect(() => {
+    if (data && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+  }, [data]);
+
+  useEffect(() => {
+    if (!data) return;
+    const url = new URL(location.href), q = url.searchParams, plain = team === 'mi' && toss === 'BAT_FIRST' && !out;
+    for (const [k, v] of [['team', plain ? '' : team], ['toss', plain ? '' : TOSS_PARAM[toss]], ['out', out]]) {
+      if (v) q.set(k, v); else q.delete(k);
+    }
+    if (url.href !== location.href) history.replaceState(history.state, '', url);
+  }, [data, team, toss, out]);
 
   // Theme & document attributes
   useEffect(() => {
@@ -243,6 +273,7 @@ export function AnalystApp() {
   useEffect(() => {
     const onKey = e => {
       if (e.key !== 'Escape') return;
+      setMenuOpen(false);
       if (overRef.current) { stopInnings(); playBtnRef.current?.focus({ preventScroll: true }); }
       else if (actingRef.current) { stopDuel(); duelsAnchorRef.current?.scrollIntoView(); }
       else if (pickedRef.current) pickPlayer(null);
@@ -317,6 +348,7 @@ export function AnalystApp() {
     setSide(k);
     setVenue(data.venues.most[k]);
     setOut('');
+    setAsked('');
     setSwapped(false);
     setPicked(null);
     setCustomSpots(null);
@@ -351,6 +383,7 @@ export function AnalystApp() {
   const osCount = [...new Set([...s.xi, s.impact])].filter(p => P[p].overseas).length;
   const avg = leagueAvg(data, toss);
   const rel = s.score - avg;
+  const rank = `${ordinal(rankOf(data, toss, team, s.score))} of ${Object.keys(data.teams).length}`;
   const batsAsImpact = toss === 'BOWL_FIRST';
   const elevenSheet = [...s.order];
   if (batsAsImpact) elevenSheet[elevenSheet.indexOf(s.impact)] = s.replaced;
@@ -363,10 +396,13 @@ export function AnalystApp() {
   const diffLost = [...usualSet].filter(p => !nowSet.has(p) && p !== out).map(p => P[p].name);
   const diffCost = Math.round((base.score - s.score) * 10) / 10;
 
+  const benched = Object.keys(P).filter(p => P[p].rated && !usualSet.has(p));
+  const askWhy = p => { setAsked(p); document.getElementById('why-not')?.scrollIntoView(); };
+
   // Squad moves
   const allP = Object.values(P);
   const howMap = { auction: 'bought at the auction', trade: 'came in a trade', 'bought back': 'released, then bought back' };
-  const joined = allP.filter(q => q.joined);
+  const joined = Object.entries(P).filter(([, q]) => q.joined);
   const leftList = Object.entries(teamData.left);
   const freshIds = Object.keys(P).filter(p => P[p].joined && P[p].joined !== 'bought back');
   const freshPicked = freshIds.filter(p => usualSet.has(p)).map(p => P[p].name);
@@ -415,14 +451,17 @@ export function AnalystApp() {
           </svg>
           <span>IPL AI Analyst</span>
         </a>
-        <nav aria-label="Sections">
+        <a className="nav-play" href="game.html">Play a match</a>
+        <button id="menu-button" className="quiet" type="button" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(o => !o)}>
+          Menu
+        </button>
+        <nav id="menu" className={menuOpen ? 'open' : undefined} aria-label="Sections" onClick={() => setMenuOpen(false)}>
           {NAV.map(([href, label]) => (
             <a key={href} href={href} className={activeNav === href ? 'active' : undefined}>{label}</a>
           ))}
-          <a className="nav-play" href="game.html">Play a match</a>
         </nav>
         <button id="theme" className="quiet" type="button" onClick={() => setDay(d => !d)}>
-          {day ? 'Night match' : 'Day match'}
+          {day ? 'Night' : 'Day'}<span className="wide">match</span>
         </button>
       </header>
 
@@ -440,7 +479,7 @@ export function AnalystApp() {
             <div className="hero-kpis" id="hero-kpis" aria-label="Team summary">
               {[
                 ['Team', team.toUpperCase(), teamData.name],
-                ['Vs avg', `${fmtSigned(rel)} runs`, `Relative to the 10-team average (${fmtSigned(avg)}). Raw shrunk score: ${fmtSigned(s.score)}.`],
+                ['Model rank', rank, 'Where the model ranks this twelve among the ten teams, for this toss'],
                 ['Overseas', `${osCount} / 4`, 'Overseas players across XI + Impact Player'],
                 ['Bowlers', `${Object.keys(s.overs).length}`, 'Bowlers used across 20 overs'],
               ].map(([k, v, title]) => (
@@ -614,7 +653,7 @@ export function AnalystApp() {
               </p>
               <div className="paper-foot">
                 <p id="paper-score" className="paper-score">
-                  {fmtSigned(rel)} runs vs the 10-team average (raw shrunk score {fmtSigned(s.score)}, average {fmtSigned(avg)}). All teams score negative on the raw scale because ratings shrink toward replacement-level priors. Use this to compare teams, not to predict a result.
+                  The model ranks this team <b>{rank}</b> when they {toss === 'BAT_FIRST' ? 'bat' : 'bowl'} first, {Math.abs(rel) < 0.05 ? 'level with the average team' : `about ${Math.abs(rel).toFixed(1)} runs ${rel > 0 ? 'better' : 'worse'} than the average team`}. Use this to compare teams, not to predict a result.
                 </p>
                 <p id="paper-confidence" className="paper-score">
                   {thinPicks.length
@@ -657,6 +696,19 @@ export function AnalystApp() {
                   </p>
                 )}
               </div>
+              <div id="why-not" className="panel-box">
+                <h3>Why not him?</h3>
+                <p className="note">Pick a player the model left out of its full-strength team.</p>
+                <div className="squad" role="group" aria-label="Ask about a player who was left out">
+                  {benched.map(p => (
+                    <button key={p} type="button" aria-pressed={p === asked} onClick={() => setAsked(p === asked ? '' : p)}>{P[p].name}</button>
+                  ))}
+                </div>
+                <div id="why-text" role="status">
+                  {asked && !usualSet.has(asked) && <p>{whyNot(data, team, toss, asked).join(' ')}</p>}
+                  {asked && usualSet.has(asked) && <p>{P[asked].name} is in the team for this toss.</p>}
+                </div>
+              </div>
               <h3>What the coach should know</h3>
               <ul id="briefing" className="briefing">
                 {s.briefing.map((b, i) => <li key={i}>{b}</li>)}
@@ -688,7 +740,12 @@ export function AnalystApp() {
               <div className="card-panel">
                 <div className="list-head"><h3 className="in-head">In</h3><span id="joined-count" className="count-pill">{joined.length} in</span></div>
                 <ul id="joined" className="moved">
-                  {joined.map(q => <li key={q.name}><b>{q.name}</b> <span>{howMap[q.joined]}</span></li>)}
+                  {joined.map(([p, q]) => (
+                    <li key={p}>
+                      <b>{q.name}</b> <span>{howMap[q.joined]}</span>
+                      {!usualSet.has(p) && <button type="button" className="ask" aria-label={`Why not ${q.name}?`} onClick={() => askWhy(p)}>Why not him?</button>}
+                    </li>
+                  ))}
                 </ul>
               </div>
               <div className="card-panel">
@@ -801,7 +858,7 @@ export function AnalystApp() {
               </span>
             </p>
             <p className="note measure">
-              This is advice, not the team above. In IPL 2025 and 2026, grounds that had helped spin or pace usually kept doing so. But when the model picked teams for the ground, they matched the real teams slightly less often: 9.07 of 12 names against 9.13. So the team sheet does not use it.
+              This is advice, not the team above. In IPL 2025 and 2026, grounds that had helped spin or pace usually kept doing so. But when the model picked teams for the ground, they matched the real teams slightly less often: 9.18 of 12 names against 9.21. So the team sheet does not use it.
             </p>
             <h3>This team at this ground</h3>
             <div className="table-card">
@@ -1008,11 +1065,11 @@ export function AnalystApp() {
                 <p className="eyebrow">Backtest · IPL 2025 &amp; 2026</p>
                 <h2>Does it beat the coach? No evidence that it does</h2>
                 <p className="measure">We re-picked teams for the 148 matches of IPL 2025 and 2026, using only what was known before each one, then counted how many of the 12 names matched the team that played.</p>
-                <p className="measure">The model shared 9.1 names on average. Picking at random shares 7.2. Simply repeating the last team shares 10.5, so habit still predicts selection better than the model does.</p>
+                <p className="measure">The model shared 9.2 names on average. Picking at random shares 7.2. Simply repeating the last team shares 10.5, so habit still predicts selection better than the model does.</p>
                 <p className="measure">The team the model scored higher won 53.2% of 124 matches. That is too close to a coin toss to claim anything.</p>
                 <div className="proof-kpis">
                   <div className="stat-tile"><small>Random 12</small><strong>7.2</strong><span>of 12 names</span></div>
-                  <div className="stat-tile active"><small>Model (271 sheets)</small><strong>9.1</strong><span>of 12 names</span></div>
+                  <div className="stat-tile active"><small>Model (271 sheets)</small><strong>9.2</strong><span>of 12 names</span></div>
                   <div className="stat-tile"><small>Repeat last team</small><strong>10.5</strong><span>of 12 names</span></div>
                   <div className="stat-tile"><small>Higher score won</small><strong>53.2%</strong><span>of 124 matches</span></div>
                 </div>
@@ -1020,7 +1077,7 @@ export function AnalystApp() {
               <figure className="hist-card">
                 <figcaption>Team sheets by names shared with the real team, out of 12</figcaption>
                 <div id="hist" className="hist">
-                  {[[7.2, 'Random', ''], [9.1, 'Model', 'us'], [10.5, 'Last team', '']].map(([x, name, c]) => (
+                  {[[7.2, 'Random', ''], [9.2, 'Model', 'us'], [10.5, 'Last team', '']].map(([x, name, c]) => (
                     <p key={name} className={`mean ${c}`} style={{ left: `${(((x - histRows[0][0] + 0.5) / histRows.length) * 100).toFixed(2)}%` }}>
                       {name}<b>{x}</b>
                     </p>
@@ -1035,6 +1092,21 @@ export function AnalystApp() {
                 </div>
               </figure>
             </div>
+          </div>
+        </section>
+
+        <section id="how" className="band alt">
+          <div className="wrap">
+            <p className="eyebrow">Behind the picks</p>
+            <h2>How it works</h2>
+            <ol className="how">
+              <li><h3>Collect</h3><p>Every ball of {data.meta.matches.toLocaleString()} IPL matches comes from Cricsheet and goes into a DuckDB database.</p></li>
+              <li><h3>Rate</h3><p>Each player gets batting and bowling ratings for the powerplay, middle and last five overs. Recent matches count more, and a player with little data is rated cautiously.</p></li>
+              <li><h3>Pick</h3><p>An exact optimizer (a mixed-integer linear program) chooses the eleven, Impact Player, batting order and overs together. It cannot break the IPL rules on overseas players, overs or keepers.</p></li>
+              <li><h3>Check</h3><p>The method re-picked two past seasons using only earlier matches. <a href="#proof">The results</a> are shown, including where it falls short.</p></li>
+            </ol>
+            <p className="measure"><b>Built with</b> Python, DuckDB and SciPy for the model, and React, Three.js and Vite for this site. No AI chooses or changes a player.</p>
+            <p className="measure">Made by <b>Sai Teja Ragula</b>. <a href="https://github.com/dhonitheja/Cric-Analyst">See the code on GitHub</a>.</p>
           </div>
         </section>
       </main>

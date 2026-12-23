@@ -14,7 +14,7 @@ import duckdb
 import pandas as pd
 
 from .explain import build_facts, explain, known_player_words, venue_stats
-from .ratings import RatingConfig, player_ratings, slot_exposure
+from .ratings import RatingConfig, player_ratings, slot_exposure, trusted_at_death
 from .situations import batting_options, format_options
 from .solver import PHASES, Rules, Selection, solve
 
@@ -80,6 +80,7 @@ def fill_gaps(rated: pd.DataFrame, cfg: RatingConfig = RatingConfig()) -> pd.Dat
     r = rated.copy()
     if r.can_bowl.sum() < 7:
         r["can_bowl"] = r.bowl_n >= cfg.min_bowl_deliveries / 2
+        r["can_death"] = trusted_at_death(r, cfg)
     r.loc[r.usual_pos.isna() & (r.bowl_n > 0), "usual_pos"] = cfg.unbatted_bowler_pos
     return r
 

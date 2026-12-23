@@ -97,6 +97,25 @@ def work(job: tuple[str, str | None]) -> dict:
     return {sc: sheet(con, team, rated, exposure, sc, load_rules(), rates) for sc in SCENARIOS}
 
 
+def why_not(job: tuple[str, str]) -> dict:
+    """What the best team that must include this left-out player looks like, for each toss."""
+    key, p = job
+    _, _, rated, exposure, _ = rated_team(key)
+    out = {}
+    for sc in SCENARIOS:
+        usual = solve(rated, exposure, sc, load_rules())[0]
+        was = {*usual.xi, usual.impact_player}
+        if p in was:
+            continue
+        forced = solve(rated, exposure, sc, load_rules(), included=[p])
+        if not forced:
+            out[sc] = None
+            continue
+        now = {*forced[0].xi, forced[0].impact_player}
+        out[sc] = {"cost": round(usual.objective - forced[0].objective, 1), "in": sorted(now - was), "out": sorted(was - now)}
+    return out
+
+
 def ground_change(job: tuple[str, str, dict]) -> dict:
     """What a ground would change in one team's two sheets if its lean toward spin or pace were trusted.
 
@@ -199,6 +218,8 @@ def main() -> None:
     jobs = [(k, out) for k, (_, sq) in squads.items() for out in [None, *(p for p in sq.player if p not in new[k])]]
     with ProcessPoolExecutor(min(6, max(1, (os.cpu_count() or 2) // 2))) as ex:
         solved = dict(zip(jobs, ex.map(work, jobs, chunksize=11)))
+        left_out = [(k, p) for k, p in jobs if p]
+        why = dict(zip(left_out, ex.map(why_not, left_out, chunksize=11)))
         at = venues(con, squads, ex)
 
     teams = {}
@@ -218,6 +239,7 @@ def main() -> None:
                             **style(p, r.loc[p], styles.get(p, {}), p not in new[k], ww.get(p)), "world": ww.get(p)}
                         for p in r.index},
             "sheets": {out or "": solved[k, out] for kk, out in jobs if kk == k},
+            "whyNot": {sc: {p: why[kk, p][sc] for kk, p in left_out if kk == k and sc in why[kk, p]} for sc in SCENARIOS},
         }
 
         teams[k]["batters"] = r.sort_values("usual_pos").index.tolist()

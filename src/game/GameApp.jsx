@@ -3,6 +3,7 @@ import { KIT } from '../engine/ground.js';
 import { MODES, spotsFor } from '../engine/fields.js';
 import * as C from '../engine/sim.js';
 import { connect, joinMatch, newMatch } from '../engine/link.js';
+import { playComputer, soloMatch } from '../engine/bot.js';
 import { createGameController } from '../engine/gameController.js';
 import { Pie } from '../shared/Pie.jsx';
 
@@ -288,7 +289,19 @@ export function GameApp() {
         bumpAct();
       },
     };
-    r.link = connect(match, on, save);
+    if (match.solo) {
+      r.link = playComputer(match, on, save, () => {
+        const h = helpers();
+        const live = h.inn().bowlers.length > 0;
+        return {
+          teams: Object.keys(r.data.teams),
+          batter: r.S.teams[1] && h.batter(h.inn().striker),
+          bowler: live && h.bowlerNow(),
+          field: live && (r.act?.field ?? h.fieldNow()),
+          bowlers: r.S.teams[1] ? h.bowlersOf(1) : [],
+        };
+      });
+    } else r.link = connect(match, on, save);
     r.early.splice(0).forEach(sendMsg);
   }, [bowlIt, bumpAct, finishBall, helpers, placeField, sendMsg]);
 
@@ -422,6 +435,7 @@ export function GameApp() {
   const invitation = me ? `${location.origin}${location.pathname}?room=${me.room}` : '';
 
   const leave = () => {
+    if (playing && S.phase !== 'over' && !confirm('Leave this match? It cannot be resumed.')) return;
     refs.current.link?.close();
     clearMatch();
     location.href = location.pathname;
@@ -456,6 +470,13 @@ export function GameApp() {
     refs.current.shot = next;
     setShot(next);
   };
+
+  const exits = (
+    <>
+      <button type="button" onClick={leave}>Exit match</button>
+      <a href="./">Home</a>
+    </>
+  );
 
   // Derived scoreboard values
   let board = null;
@@ -542,18 +563,19 @@ export function GameApp() {
           </ol>
           <p id="pair">
             {board.pair.map(([a, b], i) => (
-              <span key={i}>
+              <span key={i} className={i === 2 ? 'v' : undefined}>
                 {a}{' '}
                 <small>
                   {b === 'LHB' ? <abbr title="Left-hand bat">LHB</abbr>
                     : b === 'RHB' ? <abbr title="Right-hand bat">RHB</abbr> : b}
                 </small>
-                {i < 2 ? ' ' : ''}
               </span>
             ))}
           </p>
         </header>
       )}
+
+      {playing && (!step || hold) && <div id="exits">{exits}</div>}
 
       {gone && (
         <p id="away" role="status">
@@ -577,7 +599,7 @@ export function GameApp() {
           {step === 'start' && (
             <section id="start">
               <h1>Two-over match</h1>
-              <p>Play a friend live, wherever they are. One bowls, one bats, then you swap. Two overs and three wickets each.</p>
+              <p>One bowls, one bats, then you swap. Two overs and three wickets each. Play the computer now, or a friend live, wherever they are.</p>
               <label htmlFor="name">Your name</label>
               <input
                 id="name"
@@ -587,13 +609,21 @@ export function GameApp() {
                 onChange={e => { setName(e.target.value); saveName(e.target.value); }}
               />
               <button
-                id="create"
+                id="solo"
                 className="main"
+                type="button"
+                disabled={!readyToStart}
+                onClick={() => enterMatch(soloMatch())}
+              >
+                {data ? 'Play the computer' : 'Loading'}
+              </button>
+              <button
+                id="create"
                 type="button"
                 disabled={!readyToStart}
                 onClick={() => enterMatch(newMatch())}
               >
-                {data ? 'Start a match' : 'Loading'}
+                Play a friend
               </button>
               <form
                 id="join"
@@ -620,7 +650,8 @@ export function GameApp() {
                 </div>
               </form>
               <p id="error" role="alert">{error}</p>
-              <p className="note">Moves travel, encrypted, through two free public relay services: HiveMQ and EMQX.</p>
+              <p><a href="./">Back to the IPL AI Analyst</a></p>
+              <p className="note">Against a friend, moves travel, encrypted, through two free public relay services: HiveMQ and EMQX.</p>
               <details>
                 <summary>How to play</summary>
                 <p><b>Bowling.</b> Pick a ball, tap the pitch where it should land, then press Bowl. Press Release when the bar reaches the bright mark. The closer you are, the straighter it goes. Too late is a no-ball.</p>
@@ -634,7 +665,7 @@ export function GameApp() {
           {step === 'joining' && (
             <section id="joining">
               <h2>Joining the match</h2>
-              <p role="status">Connecting to your friend. They need the match page open on their screen, so ask them to go back to it.</p>
+              <p role="status">Looking for match <b>{me.room}</b>. Your friend needs the match page open on their screen, so ask them to go back to it.</p>
               <button id="cancel" type="button" onClick={leave}>Cancel</button>
             </section>
           )}
@@ -770,6 +801,8 @@ export function GameApp() {
               </button>
             </section>
           )}
+
+          {['squads', 'toss', 'attack', 'finish'].includes(step) && <div className="exits">{exits}</div>}
         </main>
       )}
 
