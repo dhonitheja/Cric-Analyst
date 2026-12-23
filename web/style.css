@@ -797,10 +797,20 @@ option { background: var(--s1); color: var(--ink); }
   .brand-mark { width: 1.2rem; height: 1.2rem; }
   #theme { padding-inline: .6rem; font-size: .8rem; min-height: 38px; }
 }
-@media (max-width: 30rem) { .moves button { padding-inline: .7rem; } }
+@media (max-width: 30rem) { .moves { gap: .3rem; } .moves button { padding-inline: .55rem; } }
 @media (max-width: 22rem) {   /* keep the headline clear of the players on the smallest phones */
   .intro { top: 3.7rem; } .intro .eyebrow { display: none; }
   .intro h1 { font-size: 1.85rem; } .intro p#lede { font-size: .82rem; line-height: 1.4; }
   .moves { gap: .25rem; } .moves button { padding-inline: .5rem; font-size: .76rem; }
   .against select { min-width: 0; width: 0; }
+}
+@media (max-height: 49rem) { .hero-kpis { display: none; } }   /* small laptops: they would touch the players' names */
+@media (max-height: 43rem) { .intro p#lede { display: none; } }
+@media (max-width: 46rem) and (max-height: 47rem) {   /* phones with the browser's bars showing */
+  .intro { top: 3.9rem; } .intro .eyebrow, .intro p#lede { display: none; } .intro h1 { font-size: 1.9rem; }
+}
+@media (max-height: 30rem) {   /* a phone held sideways */
+  .ground { min-height: 0; } .intro { top: 3.6rem; } .intro .eyebrow { display: none; }
+  .intro h1 { font-size: 1.6rem; } .moves { top: 5.8rem; bottom: auto; left: 1.1rem; justify-content: start; } .reading .dock { display: none; } .moves button { min-height: 36px; font-size: .8rem; } .dock { bottom: .4rem; }
+  .card { top: 3.8rem; max-height: calc(100% - 4.6rem); }
 }
