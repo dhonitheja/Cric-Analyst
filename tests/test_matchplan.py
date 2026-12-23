@@ -9,7 +9,7 @@ import pytest
 from cricket_ai.matchplan import TYPES, bowler_type, facing, innings_values, type_records
 from cricket_ai.world import DB
 
-PLAN = json.loads(Path("web/data.json").read_text(encoding="utf-8"))["plan"]
+PLAN = json.loads(Path("public/data.json").read_text(encoding="utf-8"))["plan"]
 
 
 def ipl(runs_per_ball, date="2024-04-01"):

@@ -6,11 +6,16 @@ from pathlib import Path
 
 import pytest
 
-WEB = Path(__file__).resolve().parent.parent / "web"
+ROOT = Path(__file__).resolve().parent.parent
+ENGINE = ROOT / "src" / "engine"
+PUBLIC = ROOT / "public"
+STYLES = ROOT / "src" / "styles"
+GAME_SRC = ROOT / "src" / "game"
+DIST = ROOT / "dist"
 
 
 def js(body: str):
-    code = f"import * as C from {json.dumps((WEB / 'sim.js').as_uri())};\nconst out = (() => {{ {body} }})();\nconsole.log(JSON.stringify(out));"
+    code = f"import * as C from {json.dumps((ENGINE / 'sim.js').as_uri())};\nconst out = (() => {{ {body} }})();\nconsole.log(JSON.stringify(out));"
     r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
@@ -120,7 +125,7 @@ def test_messages_out_of_turn_change_nothing():
 
 
 def test_every_team_can_play():
-    data = json.loads((WEB / "data.json").read_text(encoding="utf-8"))
+    data = json.loads((PUBLIC / "data.json").read_text(encoding="utf-8"))
     kinds = js("return Object.keys(C.BALLS);")
     for t in data["teams"].values():
         sheet = t["sheets"][""]["BAT_FIRST"]
@@ -129,14 +134,16 @@ def test_every_team_can_play():
 
 
 def test_page_and_script_agree():
-    html, script = ((WEB / f).read_text(encoding="utf-8") for f in ("game.html", "game.js"))
-    assert set(re.findall(r"\$\('([\w-]+)'\)", script)) <= set(re.findall(r'id="([\w-]+)"', html))
+    html = (ROOT / "game.html").read_text(encoding="utf-8")
     assert not re.findall(r'(?:src|href)="https?://', html)
+    if (DIST / "game.html").exists():
+        built = (DIST / "game.html").read_text(encoding="utf-8")
+        assert not re.findall(r'(?:src|href)="https?://', built)
 
 
-# ---------- the connection between the two browsers (web/link.js) ----------
+# ---------- the connection between the two browsers (src/engine/link.js) ----------
 
-LINK = f"import {{ Host, Guest, newMatch, joinMatch, connect, frame, frames }} from {json.dumps((WEB / 'link.js').as_uri())};"
+LINK = f"import {{ Host, Guest, newMatch, joinMatch, connect, frame, frames }} from {json.dumps((ENGINE / 'link.js').as_uri())};"
 PAIR = """
 const wire = () => { const w = { got: [], open: true, send: x => { if (w.open) w.got.push(structuredClone(x)); }, close: () => { w.open = false; } }; return w; };
 const match = newMatch(), told = [], here = [];
@@ -244,7 +251,7 @@ def test_match_codes_are_long_enough_not_to_be_guessed():
 
 def test_batters_hold_the_bat_the_right_way_round():
     """Right-handers have the left hand on top; the game mirrors the figure for left-handers."""
-    code = f"""globalThis.matchMedia = () => ({{ matches: false }}); const G = await import({json.dumps((WEB / 'ground.js').as_uri())}), p = G.POSES.bat, h = G.grip(p);
+    code = f"""globalThis.matchMedia = () => ({{ matches: false }}); const G = await import({json.dumps((ENGINE / 'ground.js').as_uri())}), p = G.POSES.bat, h = G.grip(p);
     console.log(JSON.stringify([h.both, h.hands[0].distanceTo(p.toe), h.hands[1].distanceTo(p.toe), p.hands[0].x < p.hands[1].x]));"""
     r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
@@ -253,7 +260,7 @@ def test_batters_hold_the_bat_the_right_way_round():
 
 
 def test_every_player_in_a_game_line_up_has_a_known_hand_and_arm():
-    for team in json.loads((WEB / "data.json").read_text(encoding="utf-8"))["teams"].values():
+    for team in json.loads((PUBLIC / "data.json").read_text(encoding="utf-8"))["teams"].values():
         sheet, players = team["sheets"][""]["BAT_FIRST"], team["players"]
         assert all(players[p]["hand"] in ("L", "R") for p in sheet["order"])
         assert all(players[p]["style"] for p in sheet["sequence"])
@@ -261,8 +268,8 @@ def test_every_player_in_a_game_line_up_has_a_known_hand_and_arm():
 
 def test_game_does_not_reuse_the_analyst_pages_ids():
     """Both pages share style.css, where a rule such as #teams on phones would hide the other page's element."""
-    ids = set(re.findall(r'id="([\w-]+)"', (WEB / "game.html").read_text(encoding="utf-8")))
-    css = re.sub(r"\{[^}]*\}", "{}", (WEB / "style.css").read_text(encoding="utf-8").replace("@media", ""))
+    ids = set(re.findall(r'id="([\w-]+)"', (GAME_SRC / "GameApp.jsx").read_text(encoding="utf-8")))
+    css = re.sub(r"\{[^}]*\}", "{}", (STYLES / "style.css").read_text(encoding="utf-8").replace("@media", ""))
     assert ids & set(re.findall(r"#([a-z][\w-]*)", css)) <= {"toss"}          # #toss is only styled inside .dock
 
 

@@ -1,4 +1,4 @@
-"""Freely licensed player photos from Wikipedia and Wikimedia Commons -> web/photos/ and web/photos.json.
+"""Freely licensed player photos from Wikipedia and Wikimedia Commons -> public/photos/ and public/photos.json.
 
 A photo is used only if all of these hold (docs/research/website-plan.md, "Player photos"):
   - it is the main picture of the player's own Wikipedia article (`page` in configs/player_styles.json);
@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PHOTOS, INDEX = ROOT / "web" / "photos", ROOT / "web" / "photos.json"
+PHOTOS, INDEX = ROOT / "public" / "photos", ROOT / "public" / "photos.json"
 UA = "IPL-AI-Analyst/0.1 (educational static demo)"
 SKIP = {                                                 # Cricsheet name -> why its photo must not be used
     **dict.fromkeys(("Auqib Nabi", "PD Salt", "Sameer Rizvi"), "more than one person in the picture"),
@@ -92,7 +92,7 @@ def problem(info: dict, names: list[str]) -> str | None:
 
 def main() -> None:
     styles = json.loads((ROOT / "configs/player_styles.json").read_text(encoding="utf-8"))
-    teams = json.loads((ROOT / "web/data.json").read_text(encoding="utf-8"))["teams"]
+    teams = json.loads((ROOT / "public/data.json").read_text(encoding="utf-8"))["teams"]
     players = {p: q["name"] for t in teams.values() for p, q in t["players"].items()}
     page = {p: styles[p]["page"] for p in players if styles.get(p, {}).get("page") and styles[p].get("id")}
     lead = lead_pictures(sorted(set(page.values())))

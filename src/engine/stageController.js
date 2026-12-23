@@ -103,7 +103,7 @@ export function createStage(canvas, labels, { onPick }) {
       const side = set.leftBat ? 1 : -1; join('keeper', 'keep', other, v(side * .5, 0, set.spin ? -12.2 : KEEPER.z), 0, 'keeper');
       cast.forEach((c, id) => { if (id === 'keeper' || id.startsWith('at')) { c.far = true; c.label.classList.add('spot', c.label.textContent.split(' ')[0]); } });
       striker.label.classList.add('duo'); f.label.classList.add('duo');
-      ringMen = set.spots.filter(s => !s.out && Math.abs(s.z) < 22); wide = true; size(2.4);
+      ringMen = set.spots.filter(s => !s.out && Math.abs(s.z) < 22); if (!ringMen.length) ringMen = set.spots; wide = true; size(2.4);
     }
     frame(1.4);
   }
@@ -178,21 +178,24 @@ export function createStage(canvas, labels, { onPick }) {
   }
 
   const ray = new T.Raycaster(), at = new T.Vector2();
-  let down = null;
-  canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  canvas.addEventListener('pointerup', e => {
+  let down = null, rafId = 0, enterTimer = 0, disposed = false;
+  const onPointerDown = e => { down = [e.clientX, e.clientY]; };
+  const onPointerUp = e => {
     if (middle === 'duel' || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const r = canvas.getBoundingClientRect();
     at.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
     ray.setFromCamera(at, camera);
     onPick(ray.intersectObjects([...people.values()].map(p => p.g))[0]?.object.userData.id ?? null);
-  });
+  };
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointerup', onPointerUp);
 
   /* ---------- loop ---------- */
   let last = 0, running = false, visible = true, idle = 0;
   const tmp = v(0, 0, 0);
-  function wake() { idle = 0; if (!running && visible && !document.hidden) { running = true; last = performance.now(); requestAnimationFrame(tick); } }
+  function wake() { idle = 0; if (!disposed && !running && visible && !document.hidden) { running = true; last = performance.now(); rafId = requestAnimationFrame(tick); } }
   function tick(now) {
+    if (disposed) { running = false; return; }
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     let busy = false;
     people.forEach(p => {
@@ -224,14 +227,16 @@ export function createStage(canvas, labels, { onPick }) {
       p.label.style.transform = `translate(${x.toFixed(1)}px, ${((1 - tmp.y) / 2 * h).toFixed(1)}px) translate(-50%, -100%)`;
     }
     idle = busy ? 0 : idle + 1;
-    if (idle < 20 && visible && !document.hidden) requestAnimationFrame(tick); else running = false;
+    if (idle < 20 && visible && !document.hidden && !disposed) rafId = requestAnimationFrame(tick); else running = false;
   }
   controls.addEventListener('change', wake); controls.addEventListener('start', wake);
   document.addEventListener('visibilitychange', wake);
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; wake(); }).observe(canvas);
+  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; wake(); });
+  io.observe(canvas);
 
   let sized = false;
   function resize() {
+    if (disposed) return;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h;
@@ -244,7 +249,8 @@ export function createStage(canvas, labels, { onPick }) {
     sized = true; wake();
   }
   resize();
-  new ResizeObserver(resize).observe(canvas);
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
 
   return {
     setTeam, setTheme,
@@ -272,10 +278,26 @@ export function createStage(canvas, labels, { onPick }) {
     focus(id) { focus = id; aerial = false; mark(); frame(); },
     aerial(on) { aerial = on; if (on) focus = null; mark(); frame(); },
     enter() {
-      setTimeout(() => prepare(), calm.matches ? 0 : 3500);   // after the opening camera move
+      enterTimer = setTimeout(() => { if (!disposed) prepare(); }, calm.matches ? 0 : 3500);   // after the opening camera move
       const h = home();
       if (calm.matches) { frame(); return; }
       camera.position.set(52, 62, 112); controls.target.set(0, 2, 0); fly(h.eye, h.at, 3.4);
+    },
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      clearTimeout(enterTimer);
+      io.disconnect();
+      ro.disconnect();
+      document.removeEventListener('visibilitychange', wake);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      controls.removeEventListener('change', wake);
+      controls.removeEventListener('start', wake);
+      controls.dispose();
+      [...people.values(), ...cast.values()].forEach(p => { scene.remove(p.g); p.label.remove(); });
+      people.clear(); cast.clear();
+      renderer.dispose();
     },
   };
 }

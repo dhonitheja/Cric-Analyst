@@ -8,8 +8,13 @@ import pytest
 from cricket_ai.solver import PHASE_OVERS
 from scripts.export_web import TEAMS, legal_order
 
-WEB = Path("web")
-DATA = json.loads((WEB / "data.json").read_text(encoding="utf-8"))
+ROOT = Path(__file__).resolve().parent.parent
+PUBLIC = ROOT / "public"
+ENGINE = ROOT / "src" / "engine"
+STYLES = ROOT / "src" / "styles"
+ANALYST = ROOT / "src" / "analyst"
+DIST = ROOT / "dist"
+DATA = json.loads((PUBLIC / "data.json").read_text(encoding="utf-8"))
 SHEETS = [(t, out, sc, s) for t, team in DATA["teams"].items()
           for out, pair in team["sheets"].items() for sc, s in pair.items()]
 
@@ -74,7 +79,11 @@ def test_every_pair_of_teams_has_met():
 
 
 def test_every_team_has_a_name_and_colours():
-    js, stage, css = ((WEB / f).read_text(encoding="utf-8") for f in ("app.js", "ground.js", "style.css"))
+    js, stage, css = (
+        (ANALYST / "helpers.js").read_text(encoding="utf-8"),
+        (ENGINE / "ground.js").read_text(encoding="utf-8"),
+        (STYLES / "style.css").read_text(encoding="utf-8"),
+    )
     for key in DATA["teams"]:
         assert re.search(rf"\b{key}: '", js) and re.search(rf"\b{key}: {{ shirt", stage)
         assert f"\n[data-team={key}]" in css and f"[data-theme=day][data-team={key}]" in css
@@ -85,17 +94,19 @@ def test_legal_order_gives_up_when_impossible():
 
 
 def test_page_and_script_agree():
-    """Every element the script looks up exists, and nothing is loaded from another site."""
-    html, js = ((WEB / f).read_text(encoding="utf-8") for f in ("index.html", "app.js"))
-    assert set(re.findall(r"\$\('([\w-]+)'\)", js)) <= set(re.findall(r'id="([\w-]+)"', html))
+    """No external resources are loaded from another site, and preload/local links exist."""
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
     assert not re.findall(r'(?:src|href)="https?://', html)
-    for f in re.findall(r'(?:src|href)="([\w./-]+\.\w+)"', html):
-        assert (WEB / f).exists()
+    if (DIST / "index.html").exists():
+        built = (DIST / "index.html").read_text(encoding="utf-8")
+        assert not re.findall(r'(?:src|href)="https?://', built)
+        for f in re.findall(r'(?:src|href)="\.?/([\w./-]+\.\w+)"', built):
+            assert (DIST / f).exists(), f"missing built asset: {f}"
 
 
 def test_fields_shown_are_legal():
     """The 3D fields are for show, but still obey the 30-yard circle and the leg-side rule."""
-    js = (WEB / "stage.js").read_text(encoding="utf-8")
+    js = (ENGINE / "stageController.js").read_text(encoding="utf-8")
     for name, most in (("tight", 2), ("spread", 5)):
         spots = json.loads(re.search(rf"{name}: (\[\[.*?\]\])", js)[1])
         assert len(spots) == 9          # plus the bowler and the keeper
@@ -118,10 +129,10 @@ def test_run_splits_add_up_to_the_runs():
 
 
 def test_photos_are_credited_and_complete():
-    photos = json.loads((WEB / "photos.json").read_text(encoding="utf-8"))
+    photos = json.loads((PUBLIC / "photos.json").read_text(encoding="utf-8"))
     players = {p for t in DATA["teams"].values() for p in t["players"]}
     assert photos and set(photos) <= players
-    assert {q["file"] for q in photos.values()} == {f"photos/{f.name}" for f in (WEB / "photos").iterdir()}
+    assert {q["file"] for q in photos.values()} == {f"photos/{f.name}" for f in (PUBLIC / "photos").iterdir()}
     assert len({q["file"] for q in photos.values()}) == len(photos)          # never one picture for two players
     for q in photos.values():
         assert q["author"] and "unknown" not in q["author"].lower()

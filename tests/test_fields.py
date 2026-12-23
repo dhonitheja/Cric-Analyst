@@ -8,7 +8,7 @@ from cricket_ai.fields import CATCHERS, MODES, PLANS, SPOTS, movement, outside_c
 
 ALL = [(m, ph, mode, names) for m, phases in PLANS.items() for ph, modes in phases.items() for mode, names in modes.items()]
 STRIKER_Z = -8.75
-DATA = json.loads(Path("web/data.json").read_text(encoding="utf-8"))
+DATA = json.loads(Path("public/data.json").read_text(encoding="utf-8"))
 
 
 def test_every_situation_has_a_field():
@@ -58,8 +58,8 @@ def test_bowling_kind(style, kind):
 
 def js(expr):
     """Run an expression against the website's own rules."""
-    code = f"import {{ situation, fieldFor, phaseOf, MODES }} from '{Path('web/fields.js').resolve().as_uri()}';" \
-           f"import {{ readFileSync }} from 'node:fs'; const data = JSON.parse(readFileSync('web/data.json'));" \
+    code = f"import {{ situation, fieldFor, phaseOf, MODES }} from '{Path('src/engine/fields.js').resolve().as_uri()}';" \
+           f"import {{ readFileSync }} from 'node:fs'; const data = JSON.parse(readFileSync('public/data.json'));" \
            f"console.log(JSON.stringify({expr}))"
     out = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8")
     assert out.returncode == 0, out.stderr

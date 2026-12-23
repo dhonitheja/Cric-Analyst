@@ -65,9 +65,9 @@ Add another team: `python scripts/make_squad_template.py "Royal Challengers Beng
 
 Two friends play a live match in the browser, on laptops or phones, wherever they are: one bowls, one bats, then they swap. Two overs and three wickets each. Open `game.html` on the website, press "Start a match" and send your friend the link.
 
-- **No server of ours** (`web/link.js`): the page is plain files, so GitHub Pages can host it. Moves travel, encrypted with a key made from the match code, through two free public message relays, [HiveMQ](https://www.mqtt-dashboard.com) and [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker). Either one is enough. They come with no guarantee; if both are down, no match can be played.
+- **No server of ours** (`src/engine/link.js`): the page is built to plain static files (`dist/`), so GitHub Pages and Netlify can host it. Moves travel, encrypted with a key made from the match code, through two free public message relays, [HiveMQ](https://www.mqtt-dashboard.com) and [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker). Either one is enough. They come with no guarantee; if both are down, no match can be played.
 - The player who starts the match must keep the page open. Either player can refresh and carry on.
-- **Physics** (`web/sim.js`): gravity, air drag, bounce, swing and spin, simplified. The ball travels to the bat at 55% of real speed, because nobody can react to full speed through a screen. After the hit it moves at real speed.
+- **Physics** (`src/engine/sim.js`): gravity, air drag, bounce, swing and spin, simplified. The ball travels to the bat at 55% of real speed, because nobody can react to full speed through a screen. After the hit it moves at real speed.
 - **Skill first:** timing, aim and shot choice decide most of it. The ratings above change the batter's timing window by at most 20% and the bowler's accuracy by at most 32%. Player bodies are generic, not likenesses.
 - **Rules:** wides, no-balls, free hits, catches, bowled, run outs and ties. There is no lbw, stumping, bye or review yet.
 
@@ -186,9 +186,12 @@ Checked on 1,728 overs from the 7th on in IPL 2025 and 2026 chases, using only e
 ## Website
 
 ```bash
-python -m http.server 8000 -d web      # then open http://localhost:8000
-python -m cricket_ai.world             # other T20 data for fields and records, about 45 MB, one minute
-python scripts/export_web.py           # rebuild web/data.json after new data, squads or solver changes (about 2.5 minutes)
+npm install                                                  # install React and Vite
+npm run dev                                                  # local dev server (index.html and game.html)
+npm run build                                                # production build to dist/
+python -m cricket_ai.world                                   # other T20 data for fields and records, about 45 MB, one minute
+python scripts/export_web.py                                 # rebuild public/data.json after new data, squads or solver changes (about 2.5 minutes)
+python scripts/export_stats.py                               # rebuild public/stats.json for career and ground records
 ```
 
 The chosen team stands on a 3D ground in batting order. You can switch team and toss, send on the Impact Player, watch the bowling plan bowled over by over, see a suggested field for any batter against any bowler, on a map and in 3D, open a player's numbers, rule out one player and see the full re-pick, and read the bowling plan, batter v bowler records and backtest.

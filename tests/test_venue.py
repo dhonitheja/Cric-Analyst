@@ -8,7 +8,7 @@ import pytest
 
 from cricket_ai.venue import at_ground, ground_facts, ground_of, ground_records, grounds, lean
 
-DATA = json.loads(Path("web/data.json").read_text(encoding="utf-8"))
+DATA = json.loads(Path("public/data.json").read_text(encoding="utf-8"))
 KINDS = {"s": "spin", "p": "pace"}
 
 

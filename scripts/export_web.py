@@ -1,4 +1,4 @@
-"""Write everything the website shows to web/data.json.
+"""Write everything the website shows to public/data.json.
 
     python scripts/export_web.py      # needs data/ipl.duckdb, data/world.duckdb and data/backtest.csv
 
@@ -27,7 +27,7 @@ from cricket_ai.solver import PHASE_OVERS, PHASES, solve  # noqa: E402
 from cricket_ai.venue import at_ground, bowling_kinds, ground_facts, ground_matches, ground_records, grounds, lean  # noqa: E402
 from cricket_ai.world import COMPETITIONS, DB as WORLD_DB, records, run_split, shrink, world_ratings  # noqa: E402
 
-DB, AS_OF, OUT = "data/ipl.duckdb", "2027-03-01", "web/data.json"
+DB, AS_OF, OUT = "data/ipl.duckdb", "2027-03-01", "public/data.json"
 TEAMS = {t: f"configs/squads/ipl_2027/{t}.json" for t in ("csk", "dc", "gt", "kkr", "lsg", "mi", "pbks", "rcb", "rr", "srh")}
 SCENARIOS = ("BAT_FIRST", "BOWL_FIRST")
 
