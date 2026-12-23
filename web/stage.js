@@ -100,7 +100,7 @@ export function createStage(canvas, labels, { onPick }) {
       if (set.leftArm) { f.arm = -1; f.g.scale.x *= -1; f.g.position.x *= -1; }
       if (set.leftBat) { striker.g.scale.x *= -1; striker.g.position.x *= -1; striker.g.rotation.y = .9; }
       set.spots.forEach((s, i) => { const at = v(s.x, 0, s.z); join('at' + i, 'field', other, at, facing(at), s.name); });
-      const side = set.leftBat ? 1 : -1; join('keeper', 'keep', other, v(side * .5, 0, set.spin ? -11.6 : KEEPER.z), 0, 'keeper');
+      const side = set.leftBat ? 1 : -1; join('keeper', 'keep', other, v(side * .5, 0, set.spin ? -12.2 : KEEPER.z), 0, 'keeper');
       cast.forEach((c, id) => { if (id === 'keeper' || id.startsWith('at')) { c.far = true; c.label.classList.add('spot', c.label.textContent.split(' ')[0]); } });
       striker.label.classList.add('duo'); f.label.classList.add('duo');
       ringMen = set.spots.filter(s => !s.out && Math.abs(s.z) < 22); wide = true; size(2.4);
@@ -237,6 +237,7 @@ export function createStage(canvas, labels, { onPick }) {
     renderer.setSize(w, h, false); camera.aspect = w / h;
     const was = narrow; narrow = w / h < 1.05; camera.updateProjectionMatrix(); slots = layout();
     if (sized) {
+      cast.forEach(c => { delete c.wide; });
       if (was !== narrow && !middle) people.forEach((p, id) => place(id, p.at, true));
       frame(.01);
     }

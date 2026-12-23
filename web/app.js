@@ -21,7 +21,12 @@ const CALLED = { 'SA Yadav': 'Suryakumar', 'Tilak Varma': 'Tilak', 'Noor Ahmad':
 const THIN = 60;   // recency-weighted balls; below this a rating is mostly assumption
 
 const data = await fetch('data.json').then(r => { if (!r.ok) throw new Error(`data.json: ${r.status}`); return r.json(); });
-const state = { team: 'mi', toss: 'BAT_FIRST', out: '', swapped: false, picked: null, foe: 'csk', side: 'mi', phase: 'PP', plan: '', match: '', score: { over: 0, runs: 0, wickets: 0, target: 180, fresh: false }, whole: true, aerial: false, over: 0 };
+const state = {
+  team: 'mi', toss: 'BAT_FIRST', out: '', swapped: false, picked: null,
+  foe: 'csk', side: 'mi', phase: 'PP', plan: '', match: '',
+  score: { over: 0, runs: 0, wickets: 0, target: 180, fresh: false },
+  whole: true, aerial: false, over: 0, lastDuel: {},
+};
 let stage = null;
 
 const squad = () => data.teams[state.team].players;
@@ -51,12 +56,13 @@ function lineup() {
   return { eleven, off: state.swapped ? s.replaced : s.impact, at, number: i => (i === at && batsAsImpact !== state.swapped ? '' : i + 1) };
 }
 
-function segment(el, items, current, pick) {
+function segment(el, items, current, pick, disabled = false) {
   el.replaceChildren(...items.map(([key, text, title]) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = text; b.dataset.key = key; if (title) { b.title = title; b.setAttribute('aria-label', title); }
+    b.type = 'button'; b.textContent = text; b.dataset.key = key; b.disabled = disabled;
+    if (title) { b.title = title; b.setAttribute('aria-label', title); }
     b.setAttribute('aria-pressed', key === current);
-    b.onclick = () => { pick(key); el.querySelector(`[data-key="${key}"]`)?.focus(); };
+    b.onclick = () => { if (!disabled) { pick(key); el.querySelector(`[data-key="${key}"]`)?.focus(); } };
     return b;
   }));
 }
@@ -69,12 +75,20 @@ function dropdown(el, keys, current, pick) {
 function chooseTeam(k) {
   if (k === state.team) return;
   if (k === state.foe) state.foe = state.team;
-  Object.assign(state, { team: k, side: k, out: '', swapped: false, picked: null }); draw(); drawDuels(); stage?.focus(null);
+  Object.assign(state, { team: k, side: k, out: '', swapped: false, picked: null });
+  draw(); drawDuels(); stage?.focus(null);
 }
 
 function drawStage() {
   const s = sheet(), l = lineup(), P = squad();
+  const osCount = [...new Set([...s.xi, s.impact])].filter(p => P[p].overseas).length;
   $('lede').textContent = `${data.teams[state.team].name}, IPL ${data.teams[state.team].season}, if they ${state.toss === 'BAT_FIRST' ? 'bat' : 'bowl'} first.${document.body.classList.contains('flat') ? '' : ' Tap a player to see why they are in, or drag to look around.'}`;
+  $('hero-kpis').innerHTML = [
+    ['Team', state.team.toUpperCase()],
+    ['Score', `${signed(s.score)} runs`],
+    ['Overseas', `${osCount} / 4`],
+    ['Bowlers', `${Object.keys(s.overs).length}`],
+  ].map(([k, v]) => `<span class="hero-kpi"><small>${k}</small><b>${v}</b></span>`).join('');
   $('swap').textContent = state.swapped ? 'Undo swap' : `Send on ${CALLED[s.impact] ?? P[s.impact].name.split(' ').at(-1)}`;
   if (!stage) return;
   stage.versus(state.foe);
@@ -150,7 +164,8 @@ function startDuel() {
   const A = data.teams[bats].players, B = data.teams[foe].players;
   $('faceoff-text').innerHTML = `<b>${esc(A[b].name)} against ${esc(B[w].name)}</b> ${[state.match ? `${state.score.runs}/${state.score.wickets} after ${state.score.over}${state.match === 'chase' ? `, chasing ${state.score.target}` : ''}` : PHASES.find(p => p[0] === state.phase)[1], state.plan && PLAN[state.plan].toLowerCase()].filter(Boolean).join(', ')}`;
   state.whole = true; $('whole').textContent = 'Close-up';
-  stage.duel(bats, surname(b, A), surname(w, B), { ...theField(A[b], B[w]), leftBat: A[b].hand === 'L', leftArm: /left/i.test(B[w].style), spin: B[w].kind !== 'pace' }); $('again').focus({ preventScroll: true });
+  stage.duel(bats, surname(b, A), surname(w, B), { ...theField(A[b], B[w]), leftBat: A[b].hand === 'L', leftArm: /left/i.test(B[w].style), spin: B[w].kind !== 'pace' });
+  $('again').focus({ preventScroll: true });
 }
 function stopDuel() {
   if (!state.acting) return;
@@ -158,7 +173,7 @@ function stopDuel() {
 }
 function stopInnings() {
   if (!state.over) return;
-  run(false); state.over = 0; stage?.bowl(null);
+  run(false); state.over = 0; state.swapped = before; stage?.bowl(null); drawStage();
   document.body.classList.remove('playing'); $('innings').hidden = true;
 }
 function pick(p) {
@@ -176,8 +191,10 @@ function drawFly() {
 
 function drawSheet() {
   const s = sheet(), P = squad();
+  const osCount = [...new Set([...s.xi, s.impact])].filter(p => P[p].overseas).length;
   $('paper-team').textContent = data.teams[state.team].name;
   $('paper-toss').textContent = `IPL ${data.teams[state.team].season}, ${TOSS[state.toss].toLowerCase()}, starting eleven`;
+  $('paper-os').textContent = `Overseas ${osCount} / 4`;
   const batsAsImpact = state.toss === 'BOWL_FIRST';
   const eleven = [...s.order]; if (batsAsImpact) eleven[eleven.indexOf(s.impact)] = s.replaced;
   const usual = new Set([...sheetFor('').xi, sheetFor('').impact]);
@@ -201,7 +218,7 @@ function drawSheet() {
   const list = new Intl.ListFormat('en-GB'), raw = Object.values(P).filter(q => !q.rated).map(q => q.name);
   $('unrated').textContent = raw.length ? `Also in the squad: ${list.format(raw)}. They have never played in the IPL, so there is nothing to rate them on and the model does not pick them.` : '';
   const base = sheetFor(''), was = new Set([...base.xi, base.impact]), now = new Set([...s.xi, s.impact]);
-  if (!state.out) { $('diff').textContent = 'Nobody is ruled out. Bright names are in the twelve.'; return; }
+  if (!state.out) { $('diff').textContent = 'Nobody is ruled out. Highlighted names are in the twelve.'; return; }
   const inn = [...now].filter(p => !was.has(p)).map(full), lost = [...was].filter(p => !now.has(p) && p !== state.out).map(full);
   const cost = Math.round((base.score - s.score) * 10) / 10;
   $('diff').innerHTML = !was.has(state.out) ? `${full(state.out)} was not in the twelve, so nothing changes.`
@@ -213,11 +230,19 @@ function drawMoves() {
   const t = data.teams[state.team], P = Object.values(t.players), how = { auction: 'bought at the auction', trade: 'came in a trade', 'bought back': 'released, then bought back' };
   const row = (name, what) => `<li><b>${esc(name)}</b> <span>${esc(what)}</span></li>`;
   const base = sheetFor(''), picked = new Set([...base.xi, base.impact]);
+  const joined = P.filter(q => q.joined), left = Object.entries(t.left);
   const fresh = Object.keys(t.players).filter(p => t.players[p].joined && t.players[p].joined !== 'bought back'), inn = fresh.filter(p => picked.has(p)).map(full);
   $('moves-text').innerHTML = `${esc(t.name)} have ${P.length} players, ${P.filter(q => q.overseas).length} of them from overseas. ${esc(P.find(q => q.captain).name)} is captain. `
     + (inn.length ? `Of the ${fresh.length} newcomers, the model picks ${new Intl.ListFormat('en-GB').format(inn)}.` : `The model picks none of the ${fresh.length} newcomers.`);
-  $('joined').innerHTML = P.filter(q => q.joined).map(q => row(q.name, how[q.joined])).join('');
-  $('left').innerHTML = Object.entries(t.left).map(([n, w]) => row(n, w)).join('');
+  $('moves-kpis').innerHTML = [
+    ['Squad', P.length],
+    ['Overseas', P.filter(q => q.overseas).length],
+    ['New picks', inn.length],
+  ].map(([k, v]) => `<div class="kpi-pill"><small>${k}</small><b>${v}</b></div>`).join('');
+  $('joined-count').textContent = `${joined.length} in`;
+  $('left-count').textContent = `${left.length} out`;
+  $('joined').innerHTML = joined.map(q => row(q.name, how[q.joined])).join('');
+  $('left').innerHTML = left.map(([n, w]) => row(n, w)).join('');
 }
 function ruleOut(p) {
   Object.assign(state, { out: state.out === p ? '' : p, picked: null, swapped: false }); draw(); stage?.focus(null);
@@ -236,7 +261,7 @@ function drawBowling() {
   $('overs').innerHTML = html + '</tbody>';
   $('options').innerHTML = s.options.map(o => {
     const move = o.best !== o.usual;
-    return `<div><dt>${o.wickets} down after ${o.overs} overs</dt><dd><b>${move ? `Send ${full(o.best)} early` : `Stick with ${full(o.usual)}`}</b> `
+    return `<div class="${move ? 'move' : ''}"><dt>${o.wickets} down after ${o.overs} overs</dt><dd><b>${move ? `Send ${full(o.best)} early` : `Stick with ${full(o.usual)}`}</b> `
       + (move ? `Worth about ${o.gain} runs over ${full(o.usual)}.${o.balls < THIN ? ' Based on little batting data.' : ''}`
         : o.cost >= 1 ? `Sending ${full(o.closest)} instead costs about ${o.cost} runs.` : `Sending ${full(o.closest)} instead makes no real difference.`) + '</dd></div>';
   }).join('');
@@ -247,43 +272,78 @@ const START = { PP: 0, MID: 6, DEATH: 15 };
 const theField = (q, r) => fieldFor(data.fields, q, r, { phase: state.phase, plan: state.plan, match: state.match && { ...state.score, chase: state.match === 'chase' } });
 function drawField(q, r) {
   const S = state.score, redraw = () => drawField(q, r);
-  segment($('phase'), PHASES.map(([k, n]) => [k, n]), state.phase, k => { state.phase = k; S.over = $('s-over').value = START[k]; redraw(); });
+  const lockedPhase = !!state.match;
+  $('phase-hint').hidden = !lockedPhase;
+  segment($('phase'), PHASES.map(([k, n]) => [k, n]), state.phase, k => {
+    state.phase = k; S.over = $('s-over').value = START[k]; redraw();
+  }, lockedPhase);
   const plans = Object.keys(PLAN).filter(k => r.kind === 'pace' || k === '' || k === 'wide');
   if (!plans.includes(state.plan)) state.plan = '';
   $('plan').innerHTML = plans.map(k => `<option value="${k}">${PLAN[k]}</option>`).join(''); $('plan').value = state.plan;
   $('plan').onchange = e => { state.plan = e.target.value; redraw(); };
+  $('match').value = state.match;
   $('match').onchange = e => {
     if (!state.match) { S.over = START[state.phase]; S.runs = 8 * S.over; S.wickets = Math.round(S.over / 5); }   // an ordinary score to start from
-    state.match = e.target.value; show(); redraw();
+    state.match = e.target.value; $('s-error').hidden = true; show(); redraw();
   };
   const show = () => { ['over', 'runs', 'wickets', 'target'].forEach(k => { $('s-' + k).value = S[k]; }); $('s-fresh').checked = S.fresh; };
   $('score').hidden = !state.match; $('s-target-box').hidden = state.match !== 'chase';
-  $('score').oninput = () => {                           // half-typed numbers keep the last good value
-    ['over', 'runs', 'wickets', 'target'].forEach(k => { const x = $('s-' + k); if (x.value !== '' && x.validity.valid) S[k] = +x.value; });
+  $('score').oninput = () => {                           // half-typed numbers keep the last good value, with feedback
+    const bad = [];
+    ['over', 'runs', 'wickets', 'target'].forEach(k => {
+      if (k === 'target' && state.match !== 'chase') return;
+      const x = $('s-' + k);
+      if (x.value !== '' && x.validity.valid) S[k] = +x.value;
+      else if (x.value !== '') bad.push(`${k} (${x.min}\u2013${x.max})`);
+    });
+    $('s-error').hidden = !bad.length;
+    $('s-error').textContent = bad.length ? `Using the last valid value for: ${bad.join(', ')}.` : '';
     S.fresh = $('s-fresh').checked; state.phase = phaseOf(S.over); redraw();
   };
-  $('score').onchange = show;
+  $('score').onchange = () => { $('s-error').hidden = true; show(); };
   const { move, mode, rated, why, spots } = theField(q, r), left = q.hand === 'L', list = s => s.map(p => p.name).join(', ');
   const thin = [(q.world ?? q).batN < THIN && q.name, (r.world ?? r).bowlN < THIN && r.name].filter(Boolean);
-  $('why').innerHTML = `<b>${{ attack: 'Attacking field', standard: 'Balanced field', defend: 'Defensive field' }[mode]}</b> ${esc(r.style)} to a ${left ? 'left' : 'right'}-hander${move === 'pace' ? '' : `, so the ball mostly turns ${move === 'in' ? 'in to' : 'away from'} the bat`}. `
-    + { attack: 'The ratings favour the bowler more than most pairings.', standard: 'The ratings are close to a typical pairing.', defend: 'The ratings favour the batter more than most pairings.' }[rated]
-    + ` ${why.join(' ')} ` + { attack: 'This field looks for wickets.', standard: 'This field balances wickets and runs.', defend: 'This field saves boundaries.' }[mode]
+  const turnNote = state.plan || move === 'pace' ? '' : `, so the ball mostly turns ${move === 'in' ? 'in to' : 'away from'} the bat`;
+  const ratingNote = {
+    attack: 'The ratings favour the bowler more than most pairings.',
+    standard: 'The ratings are close to a typical pairing.',
+    defend: 'The ratings favour the batter more than most pairings.',
+  }[rated];
+  const situationNote = why.length ? (mode !== rated ? ` However, ${why.join(' ')}` : ` ${why.join(' ')}`) : '';
+  $('why').innerHTML = `<b>${{ attack: 'Attacking field', standard: 'Balanced field', defend: 'Defensive field' }[mode]}</b> ${esc(r.style)} to a ${left ? 'left' : 'right'}-hander${turnNote}. `
+    + ratingNote + situationNote
+    + ` ` + { attack: 'This field looks for wickets.', standard: 'This field balances wickets and runs.', defend: 'This field saves boundaries.' }[mode]
     + { '': '', yorkers: ' Yorkers get hit straight or squeezed behind the wicket, so fielders cover those areas.', short: ' Short balls get pulled, hooked or top-edged, so fielders go deep on the leg side.', wide: ' With the ball wide outside off, most fielders are on the off side.', slower: ' Slower balls get mistimed high, straight or to the leg side, so fielders wait there.' }[state.plan]
     + (thin.length ? ` There is little recent T20 data on ${thin.map(esc).join(' or ')}, so treat this as a starting point.` : '');
   const out = spots.filter(p => p.out), ring = spots.filter(p => !p.out);
   $('places').innerHTML = `<div><dt>Inside the circle</dt><dd>${list(ring)}, plus the bowler and wicketkeeper</dd></div><div><dt>On the boundary</dt><dd>${list(out)} <small>(${out.length} of the ${state.phase === 'PP' ? 2 : 5} allowed)</small></dd></div>`;
   const keep = r.kind === 'pace' ? -17.5 : -12.2, catcher = p => data.fields.catchers.includes(p.name);
-  const leg = left ? -1 : 1, beside = { keeper: leg, bowler: leg, 'extra cover': -leg };
-  const dot = (x, z, name, c = '') => {                 // words keep clear of each other and of the edge
+  const leg = left ? -1 : 1, beside = { keeper: leg, bowler: leg, 'extra cover': -leg, 'short leg': leg };
+  const dot = (x, z, name, c = '') => {                 // words keep clear of each other and of the edge (verified desktop + mobile)
     const s = Math.sign(x), out = Math.abs(x) > 40, back = name === 'slip' || name === 'short third' || name === 'short fine leg';
-    const [tx, tz, end] = name === 'slip' ? [x, z - 3.2, 0] : name === 'gully' ? [x + leg, z - 3.2, -leg] : back ? [x - 4 * s, z - 3.2, s] : name in beside ? [x + 3.2 * beside[name], z + (name === 'keeper' ? 1.4 : 3), beside[name]]
-      : out ? [72 * s, z + 6.6, -s] : [x, z + (z < -45 ? 7 : 6.6), 0];
+    const [tx, tz, end] = name === 'slip' ? [x, z - 3.3, 0]
+      : name === 'gully' ? [x - leg * 2.4, z + 2.0, -leg]
+      : back ? [x - 4 * s, z - 3.2, s]
+      : name === 'square leg' ? [x + leg * 2.9, z + 1.2, leg]
+      : name === 'cover' ? [x - leg * 3.0, z + 1.2, -leg]
+      : name === 'midwicket' ? [x + leg * 0.5, z + 6.0, 0]
+      : name === 'bowler' ? [x + leg * 3.1, z + 3.4, leg]
+      : name in beside ? [x + 3.1 * beside[name], z + (name === 'keeper' ? 1.4 : name === 'short leg' ? 1.2 : 3.2), beside[name]]
+      : out ? [71.5 * s, z + 6.4, -s]
+      : [x, z + (z < -45 ? 7 : 6.4), 0];
     return `<g class="${c}"><circle cx="${x}" cy="${z}" r="2"/><text x="${tx}" y="${tz}" text-anchor="${end ? end > 0 ? 'start' : 'end' : 'middle'}">${esc(name)}</text></g>`;
   };
   $('map').innerHTML = `<title id="map-title">Field for ${esc(q.name)} against ${esc(r.name)}: ${esc(list(spots))}</title>
-    <circle class="grass" r="70"/><circle class="rope" r="66"/><path class="circle" d="M-27.43 -10.06A27.43 27.43 0 0 1 27.43 -10.06V10.06A27.43 27.43 0 0 1 -27.43 10.06Z"/><rect class="strip" x="-1.5" y="-10.6" width="3" height="21.2"/>
-    <text class="side" x="${left ? 40 : -40}" y="-25" text-anchor="middle">Off side</text><text class="side" x="${left ? -40 : 40}" y="-25" text-anchor="middle">Leg side</text>`
-    + spots.map(p => dot(p.x, p.z, p.name, catcher(p) ? 'catch' : '')).join('') + dot(left ? .5 : -.5, r.kind === 'pace' ? keep : -13, 'keeper', 'keep') + dot(0, 13, 'bowler')
+    <circle class="grass" r="70"/><circle class="rope" r="66"/>
+    <rect class="mow" x="-66" y="-56" width="132" height="14" clip-path="url(#ground-clip)"/>
+    <defs><clipPath id="ground-clip"><circle r="66"/></clipPath></defs>
+    <path class="mow" d="M-66 -30H66V-16H-66ZM-66 -2H66V12H-66ZM-66 26H66V40H-66Z" clip-path="url(#ground-clip)"/>
+    <path class="circle" d="M-27.43 -10.06A27.43 27.43 0 0 1 27.43 -10.06V10.06A27.43 27.43 0 0 1 -27.43 10.06Z"/>
+    <rect class="strip" x="-1.52" y="-10.6" width="3.04" height="21.2"/>
+    <line class="crease" x1="-1.9" y1="-8.8" x2="1.9" y2="-8.8"/><line class="crease" x1="-1.9" y1="8.8" x2="1.9" y2="8.8"/>
+    <rect class="stump" x="-.36" y="-10.1" width=".72" height=".3"/><rect class="stump" x="-.36" y="9.8" width=".72" height=".3"/>
+    <text class="side" x="${left ? 40 : -40}" y="-26" text-anchor="middle">Off side</text><text class="side" x="${left ? -40 : 40}" y="-26" text-anchor="middle">Leg side</text>`
+    + spots.map(p => dot(p.x, p.z, p.name, catcher(p) ? 'catch' : '')).join('') + dot(left ? .5 : -.5, keep, 'keeper', 'keep') + dot(0, 13, 'bowler')
     + `<g class="bat"><rect x="-1.6" y="-10.4" width="3.2" height="3.2" rx=".6"/></g>`;
 }
 const chooseFoe = k => { stopDuel(); Object.assign(state, { foe: k, side: state.side === state.team ? state.side : k }); stage?.versus(k); drawPlan(); drawDuels(); };
@@ -307,7 +367,9 @@ function innings(bats) {
   return { bowls, A, B, order, rows: rows.sort((x, y) => y.edge - x.edge) };
 }
 function drawPlan() {
-  dropdown($('mp-foe'), Object.keys(data.teams).filter(k => k !== state.team), state.foe, chooseFoe);
+  const teams = Object.keys(data.teams);
+  dropdown($('mp-team'), teams, state.team, chooseTeam);
+  dropdown($('mp-foe'), teams.filter(k => k !== state.team), state.foe, chooseFoe);
   segment($('mp-side'), sideItems(), state.side, chooseSide);
   const { bowls, A, B, order, rows } = innings(state.side), known = rows.filter(r => !r.thin), name = r => esc(B[r.w].name);
   const nums = r => new Intl.ListFormat('en-GB').format(r.overs.map(o => `${o + 1}`)), top = Math.max(...rows.map(r => Math.abs(r.edge)), .1);
@@ -334,6 +396,7 @@ $('mp-over').oninput = $('mp-down').oninput = drawCost;
 function drawDuels() {
   const side = state.side, other = otherSide(side), teams = Object.keys(data.teams);
   const A = data.teams[side].players, B = data.teams[other].players;
+  dropdown($('duel-team'), teams, state.team, chooseTeam);
   dropdown($('foe'), teams.filter(k => k !== state.team), state.foe, chooseFoe);
   segment($('side'), sideItems(), side, chooseSide);
   const ipl = (b, w) => data.h2h[`${b}|${w}`], all = (b, w) => data.h2hAll[`${b}|${w}`] ?? ipl(b, w);   // all includes the IPL
@@ -350,10 +413,15 @@ function drawDuels() {
     $(id).innerHTML = names.map(p => `<option value="${esc(p)}">${esc(P[p].name)}</option>`).join('');
     $(id).onchange = () => show($('batter').value, $('bowler').value);
   });
-  const lost = [...Object.values(A), ...Object.values(B)].filter(q => !q.hand).map(q => q.name);
-  $('no-style').textContent = lost.length ? `Not listed, because no batting hand or bowling style was found: ${new Intl.ListFormat('en-GB').format(lost)}.` : '';
+  const missingHand = [...Object.values(A), ...Object.values(B)].filter(q => !q.hand).map(q => q.name);
+  const missingBowl = Object.values(B).filter(q => !q.kind && (q.bowls || q.balls >= 30 || (q.world?.balls ?? 0) >= 60)).map(q => q.name);
+  const parts = [];
+  if (missingHand.length) parts.push(`no batting hand on file: ${new Intl.ListFormat('en-GB').format(missingHand)}`);
+  if (missingBowl.length) parts.push(`no bowling style on file: ${new Intl.ListFormat('en-GB').format(missingBowl)}`);
+  $('no-style').textContent = parts.length ? `Omitted from one or both lists — ${parts.join('; ')}.` : '';
+  const pairKey = `${side}|${other}`;
   const show = (b, w) => {
-    const i = ipl(b, w), t = all(b, w); state.duel = [b, w];
+    const i = ipl(b, w), t = all(b, w); state.duel = [b, w]; state.lastDuel[pairKey] = [b, w];
     const line = (name, r) => `<span><i>${name}</i> ${r[1]} runs off ${r[0]} ${r[0] === 1 ? 'ball' : 'balls'}, strike rate ${(100 * r[1] / r[0]).toFixed(1)}, out ${r[2] === 0 ? 'never' : r[2] === 1 ? 'once' : r[2] + ' times'}.${r[0] < 20 ? ' Low sample.' : ''}</span>`;
     $('duel').innerHTML = `<b>${esc(A[b].name)} against ${esc(B[w].name)}</b>` + (!t ? '<span>They have not met in the IPL or any other T20 we have.</span>'
       : (i ? line('IPL', i) : '<span><i>IPL</i> They have not met.</span>') + (i && i[0] === t[0] ? '<span><i>All T20s</i> The same: they have met only in the IPL.</span>' : line('All T20s', t)));
@@ -361,14 +429,16 @@ function drawDuels() {
     $('matrix').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.b === b && x.dataset.w === w));
   };
   $('matrix').onclick = e => { const x = e.target.closest('button'); if (x) { show(x.dataset.b, x.dataset.w); $('batter').closest('.field-grid').scrollIntoView(); } };
+  const saved = state.lastDuel[pairKey];
+  const validSaved = saved && can[0].includes(saved[0]) && can[1].includes(saved[1]) ? saved : null;
   const most = met.flatMap(b => bowlers.filter(w => all(b, w)).map(w => [b, w])).sort((x, y) => all(...y)[0] - all(...x)[0])[0];
-  show(...most);
+  show(...(validSaved ?? most));
 }
 
 function drawProof() {
   const rows = Object.entries(data.backtest), max = Math.max(...rows.map(r => r[1]));
   $('hist').innerHTML = [[7.2, 'Random', ''], [9.1, 'Model', 'us'], [10.5, 'Last team', '']].map(([x, name, c]) => `<p class="mean ${c}" style="left:${((x - rows[0][0] + .5) / rows.length * 100).toFixed(2)}%">${name}<b>${x}</b></p>`).join('')
-    + rows.map(([k, n]) => `<div><b>${n}</b><i style="height:${(n / max * 14).toFixed(2)}rem"></i><span>${k}</span></div>`).join('');
+    + rows.map(([k, n]) => `<div><b>${n}</b><i style="height:${(n / max * 13.5).toFixed(2)}rem"></i><span>${k}</span></div>`).join('');
   const m = data.meta, day = new Date(m.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   $('source').innerHTML = `Built on ${m.balls.toLocaleString()} balls from ${m.matches.toLocaleString()} IPL matches up to ${day}. Ball-by-ball data from <a href="https://cricsheet.org">Cricsheet</a>, used under the Open Data Commons Attribution License.`;
 }
@@ -391,7 +461,7 @@ $('theme').onclick = () => setTheme(document.documentElement.dataset.theme === '
 $('swap').onclick = () => { state.swapped = !state.swapped; state.picked = null; drawStage(); drawCard(); state.aerial = false; drawFly(); stage?.focus(null); };
 $('play').onclick = startInnings;
 $('watch').onclick = () => { $('ground').scrollIntoView(); startInnings(); };
-$('stop').onclick = () => { stopInnings(); state.swapped = before; drawStage(); $('play').focus({ preventScroll: true }); };
+$('stop').onclick = () => { stopInnings(); $('play').focus({ preventScroll: true }); };
 $('faceoff-start').onclick = startDuel;
 $('again').onclick = () => { if (state.whole) $('whole').click(); stage?.again(); };
 $('whole').onclick = () => { state.whole = !state.whole; $('whole').textContent = state.whole ? 'Close-up' : 'Whole field'; stage?.whole(state.whole); };
@@ -407,6 +477,15 @@ new IntersectionObserver(([e]) => {
   if (!e.isIntersecting && clock) run(false);
 }, { rootMargin: '-70px 0px 0px' }).observe($('ground'));
 new IntersectionObserver(([e]) => document.body.classList.toggle('no-dock', e.boundingClientRect.top < innerHeight * .6), { rootMargin: '0px 0px -40% 0px' }).observe($('duels'));
+
+const navLinks = [...document.querySelectorAll('.top nav a[href^="#"]')];
+const secObserver = new IntersectionObserver(entries => {
+  const hit = entries.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+  if (!hit) return;
+  navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === `#${hit.target.id}`));
+}, { rootMargin: '-30% 0px -55% 0px', threshold: [0, .1, .5] });
+navLinks.forEach(a => { const s = document.querySelector(a.getAttribute('href')); if (s) secObserver.observe(s); });
+
 try {
   const { createStage } = await import('./stage.js');
   stage = createStage($('stage'), $('labels'), { onPick: p => (p || state.picked) && pick(p) });
