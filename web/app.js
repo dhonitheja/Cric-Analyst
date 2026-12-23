@@ -79,16 +79,22 @@ function chooseTeam(k) {
   draw(); drawDuels(); stage?.focus(null);
 }
 
+const leagueAvg = toss => {
+  const keys = Object.keys(data.teams);
+  return keys.reduce((sum, k) => sum + data.teams[k].sheets[''][toss].score, 0) / keys.length;
+};
+const fmtSigned = (n, d = 1) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n).toFixed(d)}`;
 function drawStage() {
   const s = sheet(), l = lineup(), P = squad();
   const osCount = [...new Set([...s.xi, s.impact])].filter(p => P[p].overseas).length;
+  const avg = leagueAvg(state.toss), rel = s.score - avg;
   $('lede').textContent = `${data.teams[state.team].name}, IPL ${data.teams[state.team].season}, if they ${state.toss === 'BAT_FIRST' ? 'bat' : 'bowl'} first.${document.body.classList.contains('flat') ? '' : ' Tap a player to see why they are in, or drag to look around.'}`;
   $('hero-kpis').innerHTML = [
-    ['Team', state.team.toUpperCase()],
-    ['Score', `${signed(s.score)} runs`],
-    ['Overseas', `${osCount} / 4`],
-    ['Bowlers', `${Object.keys(s.overs).length}`],
-  ].map(([k, v]) => `<span class="hero-kpi"><small>${k}</small><b>${v}</b></span>`).join('');
+    ['Team', state.team.toUpperCase(), data.teams[state.team].name],
+    ['Vs avg', `${fmtSigned(rel)} runs`, `Relative to the 10-team average (${fmtSigned(avg)}). Raw shrunk score: ${fmtSigned(s.score)}.`],
+    ['Overseas', `${osCount} / 4`, 'Overseas players across XI + Impact Player'],
+    ['Bowlers', `${Object.keys(s.overs).length}`, 'Bowlers used across 20 overs'],
+  ].map(([k, v, title]) => `<span class="hero-kpi" title="${esc(title)}"><small>${k}</small><b>${v}</b></span>`).join('');
   $('swap').textContent = state.swapped ? 'Undo swap' : `Send on ${CALLED[s.impact] ?? P[s.impact].name.split(' ').at(-1)}`;
   if (!stage) return;
   stage.versus(state.foe);
@@ -212,7 +218,8 @@ function drawSheet() {
   $('paper-list').innerHTML = eleven.map((p, i) =>
     `<li class="${p === s.replaced ? 'goes' : ''}${usual.has(p) ? '' : ' fresh'}"><b>${batsAsImpact && p === s.replaced ? '' : i + 1}</b><span>${full(p)}</span><small>${usual.has(p) ? role(p) : 'Comes in'}</small></li>`).join('');
   $('paper-impact').innerHTML = `<b>Impact Player</b> ${full(s.impact)} on for ${full(s.replaced)}, to ${batsAsImpact ? `bat at ${s.order.indexOf(s.impact) + 1}` : 'bowl'}`;
-  $('paper-score').textContent = `Model score ${signed(s.score)} runs against an average side. Use it to compare teams, not to predict a result.`;
+  const avg = leagueAvg(state.toss), rel = s.score - avg;
+  $('paper-score').textContent = `${fmtSigned(rel)} runs vs the 10-team average (raw shrunk score ${fmtSigned(s.score)}, average ${fmtSigned(avg)}). All teams score negative on the raw scale because ratings shrink toward replacement-level priors. Use this to compare teams, not to predict a result.`;
   const thin = [...new Set([...s.xi, s.impact])].filter(p => P[p].batN < THIN && P[p].bowlN < THIN);
   $('paper-confidence').textContent = thin.length
     ? `${thin.length} of the 12 picks have fewer than ${THIN} recent weighted balls with both bat and ball. Treat their ratings and this lineup as uncertain: ${new Intl.ListFormat('en-GB').format(thin.map(p => P[p].name))}.`
@@ -499,14 +506,18 @@ $('fly').onclick = () => { state.aerial = !state.aerial; state.picked = null; dr
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (state.over) $('stop').click(); else if (state.acting) $('faceoff-stop').click(); else if (state.picked) pick(null); });
 
 draw(); drawDuels(); drawProof();
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 24), { passive: true });
+document.body.classList.toggle('scrolled', scrollY > 24);
 new IntersectionObserver(([e]) => {
   document.body.classList.toggle('over-ground', e.isIntersecting);
+  if (e.isIntersecting) navLinks.forEach(a => a.classList.remove('active'));
   if (!e.isIntersecting && clock) run(false);
 }, { rootMargin: '-70px 0px 0px' }).observe($('ground'));
 new IntersectionObserver(([e]) => document.body.classList.toggle('no-dock', e.boundingClientRect.top < innerHeight * .6), { rootMargin: '0px 0px -40% 0px' }).observe($('duels'));
 
 const navLinks = [...document.querySelectorAll('.top nav a[href^="#"]')];
 const secObserver = new IntersectionObserver(entries => {
+  if (document.body.classList.contains('over-ground') && scrollY < 200) return;
   const hit = entries.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
   if (!hit) return;
   navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === `#${hit.target.id}`));

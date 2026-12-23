@@ -216,7 +216,7 @@ export function createStage(canvas, labels, { onPick }) {
     renderer.render(scene, camera);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     for (const [id, p] of [...people, ...cast]) {
-      tmp.copy(p.g.position); tmp.y += p.height * p.g.scale.y + .42; tmp.project(camera);
+      tmp.copy(p.g.position); tmp.y += (h < 480 && !focus ? Math.max(p.height, 1.9) : p.height) * p.g.scale.y + .42; tmp.project(camera);
       const hide = tmp.z > 1 || aerial || p.quiet || (p.far && !wide) || (focus && id !== focus) || (middle && !cast.has(id) && id !== bowler);
       p.label.style.visibility = hide ? 'hidden' : 'visible';
       let x = (tmp.x + 1) / 2 * w;
