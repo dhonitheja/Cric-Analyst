@@ -21,6 +21,23 @@ const CALLED = { 'SA Yadav': 'Suryakumar', 'Tilak Varma': 'Tilak', 'Noor Ahmad':
 const THIN = 60;   // recency-weighted balls; below this a rating is mostly assumption
 
 const data = await fetch('data.json').then(r => { if (!r.ok) throw new Error(`data.json: ${r.status}`); return r.json(); });
+const photos = await fetch('photos.json').then(r => (r.ok ? r.json() : {})).catch(() => ({}));
+const TEAM_SHIRT = { csk: '#e0ac00', dc: '#2a62d6', gt: '#26375f', kkr: '#552f98', lsg: '#b3182c', mi: '#0b5cad', pbks: '#d8232a', rcb: '#c8102e', rr: '#e4458f', srh: '#f26a1b' };
+const initials = name => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+const avatarSvg = (name, teamKey) => {
+  const bg = TEAM_SHIRT[teamKey] ?? '#2a3548';
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="14" fill="${bg}"/>
+    <circle cx="32" cy="21" r="9.5" fill="rgb(255 255 255 / .24)"/>
+    <path d="M12 60c2-15 11-23 20-23s18 8 20 23z" fill="rgb(255 255 255 / .20)"/>
+    <text x="32" y="42" text-anchor="middle" fill="#fff" font-family="Barlow, sans-serif" font-weight="700" font-size="22">${esc(initials(name))}</text>
+  </svg>`;
+};
+/** A player's photo over their initials, so a missing or broken photo still leaves the initials. */
+const avatar = (p, name, teamKey, cls) => `<span class="avatar ${cls}">${avatarSvg(name, teamKey)}${photos[p] ? `<img src="${esc(photos[p].file)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}</span>`;
+const link = (to, words) => to ? `<a href="${esc(to)}" target="_blank" rel="noopener noreferrer">${esc(words)}</a>` : esc(words);
+const credit = ({ author, licence, terms, source }) => `${link(source, author)}, ${link(terms, licence)}`;
+const photoCredit = p => photos[p] ? `<p class="photo-credit">Photo: ${credit(photos[p])}, cropped</p>` : '';
 const state = {
   team: 'mi', toss: 'BAT_FIRST', out: '', swapped: false, picked: null,
   foe: 'csk', side: 'mi', phase: 'PP', plan: '', match: '',
@@ -130,7 +147,8 @@ function drawCard() {
     q.balls >= 30 ? `<div><dt>Wickets</dt><dd>${q.wickets}</dd></div><div><dt>Economy</dt><dd>${(6 * q.conceded / q.balls).toFixed(2)}</dd></div>` : ''].join('');
   const places = Object.entries(data.venues.grounds).filter(([, g]) => g.records[p]?.bat?.[0]).sort(([, a], [, b]) => b.records[p].bat[1] - a.records[p].bat[1]);
   card.innerHTML = `<button class="close" type="button" aria-label="Close player">Close</button>
-    <h2>${full(p)}</h2><p class="role">${role(p)}</p>
+    <div class="card-head">${avatar(p, q.name, state.team, 'lg')}<div><h2>${full(p)}</h2><p class="role">${role(p)}</p></div></div>
+    ${photoCredit(p)}
     <p>${job ? job[0].toUpperCase() + job.slice(1) + '. ' : ''}${why}</p>
     ${line ? `<dl class="career">${line}</dl>` : '<p>No IPL matches with bat or ball yet.</p>'}
     ${q.world && t20(q.world) ? `<p>In all T20s we have: ${t20(q.world)}, in ${q.world.matches} matches.</p>` : ''}
@@ -216,7 +234,7 @@ function drawSheet() {
   const eleven = [...s.order]; if (batsAsImpact) eleven[eleven.indexOf(s.impact)] = s.replaced;
   const usual = new Set([...sheetFor('').xi, sheetFor('').impact]);
   $('paper-list').innerHTML = eleven.map((p, i) =>
-    `<li class="${p === s.replaced ? 'goes' : ''}${usual.has(p) ? '' : ' fresh'}"><b>${batsAsImpact && p === s.replaced ? '' : i + 1}</b><span>${full(p)}</span><small>${usual.has(p) ? role(p) : 'Comes in'}</small></li>`).join('');
+    `<li class="${p === s.replaced ? 'goes' : ''}${usual.has(p) ? '' : ' fresh'}"><b>${batsAsImpact && p === s.replaced ? '' : i + 1}</b>${avatar(p, P[p].name, state.team, 'sm')}<span>${full(p)}</span><small>${usual.has(p) ? role(p) : 'Comes in'}</small></li>`).join('');
   $('paper-impact').innerHTML = `<b>Impact Player</b> ${full(s.impact)} on for ${full(s.replaced)}, to ${batsAsImpact ? `bat at ${s.order.indexOf(s.impact) + 1}` : 'bowl'}`;
   const avg = leagueAvg(state.toss), rel = s.score - avg;
   $('paper-score').textContent = `${fmtSigned(rel)} runs vs the 10-team average (raw shrunk score ${fmtSigned(s.score)}, average ${fmtSigned(avg)}). All teams score negative on the raw scale because ratings shrink toward replacement-level priors. Use this to compare teams, not to predict a result.`;
@@ -457,7 +475,7 @@ function drawDuels() {
   const show = (b, w) => {
     const i = ipl(b, w), t = all(b, w); state.duel = [b, w]; state.lastDuel[pairKey] = [b, w];
     const line = (name, r) => `<span><i>${name}</i> ${r[1]} runs off ${r[0]} ${r[0] === 1 ? 'ball' : 'balls'}, strike rate ${(100 * r[1] / r[0]).toFixed(1)}, out ${r[2] === 0 ? 'never' : r[2] === 1 ? 'once' : r[2] + ' times'}.${r[0] < 20 ? ' Low sample.' : ''}</span>`;
-    $('duel').innerHTML = `<b>${esc(A[b].name)} against ${esc(B[w].name)}</b>` + (!t ? '<span>They have not met in the IPL or any other T20 we have.</span>'
+    $('duel').innerHTML = `<div class="duel-heads">${avatar(b, A[b].name, side, 'md')}<span class="duel-vs" aria-hidden="true">vs</span>${avatar(w, B[w].name, other, 'md')}</div><b>${esc(A[b].name)} against ${esc(B[w].name)}</b>` + (!t ? '<span>They have not met in the IPL or any other T20 we have.</span>'
       : (i ? line('IPL', i) : '<span><i>IPL</i> They have not met.</span>') + (i && i[0] === t[0] ? '<span><i>All T20s</i> The same: they have met only in the IPL.</span>' : line('All T20s', t)));
     $('batter').value = b; $('bowler').value = w; drawField(A[b], B[w]);
     $('matrix').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.b === b && x.dataset.w === w));
@@ -506,6 +524,8 @@ $('fly').onclick = () => { state.aerial = !state.aerial; state.picked = null; dr
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (state.over) $('stop').click(); else if (state.acting) $('faceoff-stop').click(); else if (state.picked) pick(null); });
 
 draw(); drawDuels(); drawProof();
+const named = Object.fromEntries(Object.values(data.teams).flatMap(t => Object.entries(t.players)).map(([p, q]) => [p, q.name]));
+$('credits').innerHTML = Object.entries(photos).map(([p, ph]) => `<li>${esc(named[p] ?? p)}: ${credit(ph)}</li>`).join('');
 addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 24), { passive: true });
 document.body.classList.toggle('scrolled', scrollY > 24);
 new IntersectionObserver(([e]) => {

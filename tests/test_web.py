@@ -115,3 +115,27 @@ def test_run_splits_add_up_to_the_runs():
     known = [p["world"] for t in DATA["teams"].values() for p in t["players"].values() if (p["world"] or {}).get("split")]
     assert len(known) > 200
     assert all(sum(w["split"][1:]) == w["runs"] and 0 <= w["split"][0] <= w["faced"] for w in known)
+
+
+def test_photos_are_credited_and_complete():
+    photos = json.loads((WEB / "photos.json").read_text(encoding="utf-8"))
+    players = {p for t in DATA["teams"].values() for p in t["players"]}
+    assert photos and set(photos) <= players
+    assert {q["file"] for q in photos.values()} == {f"photos/{f.name}" for f in (WEB / "photos").iterdir()}
+    assert len({q["file"] for q in photos.values()}) == len(photos)          # never one picture for two players
+    for q in photos.values():
+        assert q["author"] and "unknown" not in q["author"].lower()
+        assert q["source"].startswith("https://commons.wikimedia.org/")
+        assert q["licence"] == "Public domain" or q["terms"].startswith("https://")
+
+
+def test_photo_rules():
+    from scripts.fetch_player_photos import problem
+    def file(title="File:Asha Rao.jpg", licence="CC BY 4.0", artist="Someone", cats=()):
+        return {"title": title, "categories": [{"title": c} for c in cats],
+                "imageinfo": [{"mime": "image/jpeg", "extmetadata": {"LicenseShortName": {"value": licence}, "Artist": {"value": artist}}}]}
+    ok = ["Asha Rao"]
+    assert problem(file(), ok) is None
+    for bad in (file(title="File:Wedding.jpg"), file(licence="Fair use"), file(licence="CC BY-NC 4.0"), file(artist="Unknown author"),
+                file(artist="Tata Ipl 2022"), file(cats=["Category:License review needed"]), {"title": "File:Asha Rao.jpg"}):
+        assert problem(bad, ok)
