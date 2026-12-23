@@ -24,7 +24,7 @@ from cricket_ai.matchplan import TYPES, facing, innings_values, type_records  # 
 from cricket_ai.pick import fill_gaps, load_rules, load_squad, rate_squad  # noqa: E402
 from cricket_ai.situations import batting_options, batting_rates  # noqa: E402
 from cricket_ai.solver import PHASE_OVERS, PHASES, solve  # noqa: E402
-from cricket_ai.world import COMPETITIONS, DB as WORLD_DB, records, shrink, world_ratings  # noqa: E402
+from cricket_ai.world import COMPETITIONS, DB as WORLD_DB, records, run_split, shrink, world_ratings  # noqa: E402
 
 DB, AS_OF, OUT = "data/ipl.duckdb", "2027-03-01", "web/data.json"
 TEAMS = {t: f"configs/squads/ipl_2027/{t}.json" for t in ("csk", "dc", "gt", "kkr", "lsg", "mi", "pbks", "rcb", "rr", "srh")}
@@ -116,11 +116,11 @@ def world(ids: dict[str, str]) -> tuple[dict[str, dict], dict[str, list[int]], d
     rate = r.set_index(["id", "kind", "phase"])
     prior = {k: float(shrink(pd.DataFrame({"kind": [k], "n": [0.0], "sv": [0.0]})).iloc[0]) for k in ("bat", "bowl")}
     career, pairs = records(con, list(ids.values()), AS_OF)
-    out = {}
+    out, split = {}, run_split(con, list(ids.values()), AS_OF)
     for p, i in ids.items():
         rates = {k: [round(100 * float(rate.rate.get((i, k, ph), prior[k]))) for ph in PHASES] for k in ("bat", "bowl")}
         seen = {f"{k}N": round(sum(float(rate.n.get((i, k, ph), 0)) for ph in PHASES)) for k in ("bat", "bowl")}
-        out[p] = rates | seen | ({c: int(v) for c, v in career.loc[i].items()} if i in career.index else {"matches": 0})
+        out[p] = rates | seen | ({c: int(v) for c, v in career.loc[i].items()} if i in career.index else {"matches": 0}) | ({"split": split[i]} if i in split else {})
     name = {i: p for p, i in ids.items()}
     n, last = con.execute("SELECT count(DISTINCT match_id), max(date) FROM deliveries WHERE date < CAST(? AS DATE)", [AS_OF]).fetchone()
     return (out, {f"{name[a]}|{name[b]}": [int(x) for x in v] for a, b, *v in pairs.itertuples(index=False)},

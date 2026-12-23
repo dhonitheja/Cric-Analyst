@@ -3,6 +3,7 @@ import * as T from './vendor/three.js';
 import { KIT, calm, createGround, prepare, shape, still, v } from './ground.js';
 import { MODES, spotsFor } from './fields.js';
 import * as C from './sim.js';
+import { pie } from './pie.js';
 import { connect, joinMatch, newMatch } from './link.js';
 
 const $ = id => document.getElementById(id), now = () => performance.now() / 1000;
@@ -94,6 +95,7 @@ function draw() {
     const last = inn().bowlers.at(-1), all = club(1 - S.bat).players;
     $('attackhead').textContent = batting() ? `${S.names[1 - S.bat]} is choosing a bowler` : 'Who bowls this over?';
     $('attacknote').textContent = S.innings && !inn().balls ? `Innings break. ${club(S.bat).name} need ${S.score[1 - S.bat].runs + 1} to win.` : last ? 'The same bowler cannot bowl twice in a row.' : `${club(S.bat).name} are batting.`;
+    $('crease').innerHTML = [inn().striker, inn().partner].map(batter).filter(Boolean).map(p => `<div><h3>${esc(p.name)}</h3>${pie(p.world?.split, p.world?.faced)}</div>`).join('');
     $('bowlers').innerHTML = batting() ? '' : bowlersOf(1 - S.bat).filter(p => p !== last).map(p => `<button type="button" data-p="${esc(p)}">${esc(all[p].name)}<small>${esc(all[p].style)}</small></button>`).join('');
   }
   if (step === 'finish') drawResult();

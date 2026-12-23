@@ -1,5 +1,6 @@
 // Page logic. Everything shown comes from data.json, written by scripts/export_web.py.
 import { fieldFor, phaseOf } from './fields.js';
+import { pie } from './pie.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const signed = n => (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n);
@@ -112,6 +113,7 @@ function drawCard() {
     <p>${job ? job[0].toUpperCase() + job.slice(1) + '. ' : ''}${why}</p>
     ${line ? `<dl class="career">${line}</dl>` : '<p>No IPL matches with bat or ball yet.</p>'}
     ${q.world && t20(q.world) ? `<p>In all T20s we have: ${t20(q.world)}, in ${q.world.matches} matches.</p>` : ''}
+    ${q.world?.split ? `<h4>Where the runs come from</h4>${pie(q.world.split, q.world.faced)}` : ''}
     ${bars('Batting', q.bat, q.batN)}${q.bowls ? bars('Bowling', q.bowl, q.bowlN) : ''}
     <p class="note">Runs per 100 balls better (+) or worse (\u2212) than the IPL average. Recent matches count more.</p>
     <button class="quiet rule" type="button">Rule out ${surname(p)}</button>`;
