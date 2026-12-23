@@ -109,7 +109,7 @@ async function secrets(room) {
 
 /** on: {start(seed, old), say(message), who([seats taken, starter here, joiner here]), ready(), fail(reason)}. Returns {send, close}.
     Everything goes through every relay; numbering each message lets the other side drop copies and notice gaps. */
-export function connect(match, on, save, { relays = RELAYS, relay = mqtt, wait = 120000 } = {}) {
+export function connect(match, on, save, { relays = RELAYS, relay = mqtt, wait = 30000 } = {}) {
   const hosting = match.seat === 0, since = Date.now(), calls = new Map();
   const safeSave = () => { try { save?.(); } catch {} };
   let nets = [], safe = null, ready = false, stopped = false, mine = null, lastDial = 0, out = Promise.resolve(), into = Promise.resolve();
@@ -137,13 +137,14 @@ export function connect(match, on, save, { relays = RELAYS, relay = mqtt, wait =
     if ('start' in p.d) { match.joined = true; safeSave(); side.conn = c; on.who([2, true, true]); }
     side.hear(p.d);
   }).catch(() => {}); };
-  function dial() { lastDial = Date.now(); mine = call(random(12)); side.synced = false; side.conn = null; mine.send({ hello: match.token }); }
+  // asked is kept with the match, so refreshing the page does not start the wait again.
+  function dial() { lastDial = Date.now(); if (!match.joined && !match.asked) { match.asked = lastDial; safeSave(); } mine = call(random(12)); side.synced = false; side.conn = null; mine.send({ hello: match.token }); }
   const beat = setInterval(() => {
     if (!ready) { if (Date.now() - since > 25000) fail('Could not reach the free relay services. Check the internet connection and try again.'); return; }
     if (hosting) { for (const [id, c] of calls) if (Date.now() - c.heard > QUIET) { calls.delete(id); side.lost(c); } else c.send({ ping: 1 }); return; }
     if (Date.now() - mine.heard <= (side.conn ? QUIET : 6000)) { if (side.conn) mine.send({ ping: 1 }); return; }
     if (side.conn) on.who([2, false, true]);
-    if (!match.joined && Date.now() - since > wait) return fail('No answer from that match. Check the code, and ask your friend to keep the match page open on their screen.');
+    if (!match.joined && Date.now() - match.asked > wait) return fail(`No match found for ${match.room}. Check the code, ask your friend to keep the match page open on their screen, then press Join again.`);
     dial();
   }, PING);
 

@@ -47,6 +47,29 @@ export function leagueAvg(data, toss) {
   return keys.reduce((sum, k) => sum + data.teams[k].sheets[''][toss].score, 0) / keys.length;
 }
 
+export const ordinal = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+
+/** Where this score stands among the ten teams, the others at full strength. */
+export const rankOf = (data, toss, team, score) =>
+  1 + Object.keys(data.teams).filter(k => k !== team && data.teams[k].sheets[''][toss].score > score).length;
+
+/** Why a player is not in the full-strength twelve, from the re-pick that had to include them. A list of sentences. */
+export function whyNot(data, team, toss, p) {
+  const T = data.teams[team], P = T.players, q = P[p], list = new Intl.ListFormat('en-GB');
+  if (!q.rated) return [`${q.name} has never played in the IPL, so there is nothing to rate them on and the model does not pick them.`];
+  const found = T.whyNot[toss][p], base = T.sheets[''][toss], twelve = [...base.xi, base.impact], names = ids => list.format(ids.map(x => P[x].name));
+  if (!found) return [`No legal team can include ${q.name}: the rules on overseas players, bowlers and the captain rule it out.`];
+  const others = found.in.filter(x => x !== p), places = twelve.filter(x => P[x].overseas);
+  return [
+    found.cost < 0.1 ? `It is as good as level: picking ${q.name} changes the model's score by less than 0.1 runs.`
+      : `Picking ${q.name} would cost about ${found.cost.toFixed(1)} runs on the model's estimate${found.cost < 1 ? ', which is very close' : ''}.`,
+    `The best team with them leaves out ${names(found.out)}${others.length ? ` and also brings in ${names(others)}` : ''}.`,
+    q.overseas && places.length === 4 ? `They are an overseas player, and the four overseas places go to ${names(places)}.` : '',
+    q.batN < THIN && q.bowlN < THIN ? 'They have little recent IPL data, so the model rates them cautiously.' : '',
+    'The model does not know auction prices, fitness or form outside the IPL.',
+  ].filter(Boolean);
+}
+
 export function lineupFor(sheet, toss, swapped) {
   const eleven = [...sheet.order];
   const batsAsImpact = toss === 'BOWL_FIRST';

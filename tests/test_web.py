@@ -55,6 +55,7 @@ def test_sheet_is_legal(team, out, scenario, s):
     assert sum(P[p]["overseas"] for p in twelve) <= 4
     assert set(s["order"]) == batting and len(s["order"]) == 11
     assert any(P[p]["keeper"] for p in fielding) and sum(P[p]["bowls"] for p in fielding) >= 6
+    assert all(p in s["overs"] or p in s["order"][:7] for p in twelve)                      # nobody is a passenger
     captain = next(p for p in P if P[p]["captain"])
     assert captain == out or (captain in s["xi"] and captain != s["replaced"])
     q = s["sequence"]
@@ -64,6 +65,23 @@ def test_sheet_is_legal(team, out, scenario, s):
     for ph, n in PHASE_OVERS.items():
         assert all(q[start:start + n].count(p) == o[ph] for p, o in s["overs"].items())
         start += n
+
+
+@pytest.mark.parametrize("team", TEAMS)
+def test_every_left_out_player_has_an_answer(team):
+    T = DATA["teams"][team]
+    for sc, sheet in T["sheets"][""].items():
+        twelve = {*sheet["xi"], sheet["impact"]}
+        assert set(T["whyNot"][sc]) == {p for p, q in T["players"].items() if q["rated"]} - twelve
+        for p, a in T["whyNot"][sc].items():
+            assert a is None or (a["cost"] >= 0 and p in a["in"] and set(a["out"]) <= twelve and len(a["in"]) == len(a["out"]))
+
+
+def test_fonts_and_share_image_exist_once():
+    page = (ROOT / "index.html").read_text(encoding="utf-8")
+    font = re.search(r'rel="preload" href="/([^"]+)"', page)[1]
+    assert (ROOT / font).exists() and not list((PUBLIC / "fonts").glob("*.woff2"))   # one copy, so one download
+    assert 'property="og:image" content="https://' in page and (PUBLIC / "preview.jpg").exists()
 
 
 def test_nobody_is_in_two_squads():

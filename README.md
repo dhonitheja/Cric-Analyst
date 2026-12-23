@@ -36,6 +36,8 @@ Bat-first and bowl-first team sheets (+ near-optimal alternatives)
 | Max 4 overs per bowler; only proven bowlers bowl | per player |
 | No back-to-back overs | max 3 powerplay and 3 death overs per bowler, which always leaves a legal over order |
 | At least 6 bowling options and a wicketkeeper in the fielding side | per scenario |
+| Nobody is a passenger: whoever does not bowl bats in the top seven | everyone in the twelve |
+| Overs 16-20 only for bowlers with 12+ recent-weighted balls there (or the squad's four most experienced, if it is short) | per player |
 | Captain starts and stays on | lock |
 | Bat first: Impact Player comes in to bowl. Bowl first: comes in to bat | scenario-specific eligibility |
 
@@ -63,9 +65,11 @@ Add another team: `python scripts/make_squad_template.py "Royal Challengers Beng
 
 ## Two-player match
 
-Two friends play a live match in the browser, on laptops or phones, wherever they are: one bowls, one bats, then they swap. Two overs and three wickets each. Open `game.html` on the website, press "Start a match" and send your friend the link.
+Play the computer on your own, or a friend live. Two friends play a live match in the browser, on laptops or phones, wherever they are: one bowls, one bats, then they swap. Two overs and three wickets each. Open `game.html` on the website, press "Play a friend" and send your friend the link.
 
 - **No server of ours** (`src/engine/link.js`): the page is built to plain static files (`dist/`), so GitHub Pages and Netlify can host it. Moves travel, encrypted with a key made from the match code, through two free public message relays, [HiveMQ](https://www.mqtt-dashboard.com) and [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker). Either one is enough. They come with no guarantee; if both are down, no match can be played.
+- **Playing the computer** (`src/engine/bot.js`) needs no connection. It sends the same messages as a second browser, so rules and physics are shared. It mistimes shots like a casual player: in 1,500 simulated innings it scored about 20 in its two overs, usually between 9 and 30.
+- A wrong match code gives up after 30 seconds with "No match found".
 - The player who starts the match must keep the page open. Either player can refresh and carry on.
 - **Physics** (`src/engine/sim.js`): gravity, air drag, bounce, swing and spin, simplified. The ball travels to the bat at 55% of real speed, because nobody can react to full speed through a screen. After the hit it moves at real speed.
 - **Skill first:** timing, aim and shot choice decide most of it. The ratings above change the batter's timing window by at most 20% and the bowler's accuracy by at most 32%. Player bodies are generic, not likenesses.
@@ -83,7 +87,7 @@ Dated roster format (the example shows the shape, not a complete roster):
 }}}}
 ```
 
-The observed-pool run scores 128 of 296 team sheets: the model shares 10.0 of 12 players with the actual team and a random 12 from the pool shares 8.6. On the **same 122 sheets with a previous recorded twelve**, the model shares 10.0, random shares 8.6, and repeating the previous twelve shares 11.0. Both baseline values are saved beside the model result in `data/backtest_observed.csv`. Another 123 sheets cannot be compared because the actual team includes someone who had not previously appeared for that side that season; 19 have no prior roster, 16 did not use an Impact Player, and 10 produce no legal model team. These results describe a selected subset, so they are not a replacement for a sourced match-day roster backtest.
+The observed-pool run scores 128 of 296 team sheets: the model shares 10.1 of 12 players with the actual team and a random 12 from the pool shares 8.6. On the **same 122 sheets with a previous recorded twelve**, the model shares 10.0, random shares 8.6, and repeating the previous twelve shares 11.0. Both baseline values are saved beside the model result in `data/backtest_observed.csv`. Another 123 sheets cannot be compared because the actual team includes someone who had not previously appeared for that side that season; 19 have no prior roster, 16 did not use an Impact Player, and 10 produce no legal model team. These results describe a selected subset, so they are not a replacement for a sourced match-day roster backtest.
 
 When a squad player has a Cricsheet person ID in `configs/player_styles.json`, the picker now checks that the ID and IPL name agree with earlier match records before assigning ratings. A mismatch stops the run instead of silently giving that player a newcomer prior. The 24 players without an ID or IPL record remain unresolved; check their identity when new match data arrives.
 
@@ -94,25 +98,27 @@ For each of the 148 matches, players were rated using only earlier matches. The 
 | Agreement with the actual XI + Impact Player | Players in common, of 12 |
 |---|---|
 | Random 12 from the same pool | 7.2 |
-| **Model** (271 team sheets) | **9.1** |
+| **Model** (271 team sheets) | **9.2** |
 | Repeating the team's previous 12 (after each team's first match) | 10.5 |
 
-- **Simply repeating the last team predicts selection better than the model does.** On those same 256 sheets the model gets 9.1.
+- **Simply repeating the last team predicts selection better than the model does.** On the 243 sheets where both can be compared, the model gets 9.2.
 - **The model's score does not pick winners.** The actual team with the higher score won 53.2% of 124 matches (margin of error 8.8 points), which is not distinguishable from a coin toss.
-- **Our teams score higher on the model's own scale (−14.5 against −19.9 runs on average). That is expected, not evidence:** the solver maximises that score. It picks from a season-long pool that can include players who were injured or had not yet joined.
+- **Our teams score higher on the model's own scale (−14.9 against −19.9 runs on average). That is expected, not evidence:** the solver maximises that score. It picks from a season-long pool that can include players who were injured or had not yet joined.
 
 | Team | Model often picked, team left out | Team often picked, model left out |
 |---|---|---|
-| Gujarat Titans | K Khejroliya (20 sheets) | R Tewatia (25), Arshad Khan (12) |
-| Punjab Kings | LH Ferguson (19), Harpreet Brar (19), Yash Thakur (15) | M Jansen (24), Vijaykumar Vyshak (12) |
-| Lucknow Super Giants | M Siddharth (10) | RR Pant (13) |
-| Royal Challengers Bengaluru | MS Bhandage (13), PD Salt (12) | JM Sharma (18), R Shepherd (11) |
+| Gujarat Titans | K Khejroliya (21 sheets) | R Tewatia (24), Arshad Khan (12) |
+| Punjab Kings | LH Ferguson (21), Harpreet Brar (19) | M Jansen (24), Vijaykumar Vyshak (12), N Wadhera (12) |
+| Lucknow Super Giants | M Siddharth (12) | RR Pant (13) |
+| Royal Challengers Bengaluru | Rasikh Salam (15), PD Salt (12) | Suyash Sharma (11) |
 
-Agreement was highest for Royal Challengers Bengaluru and Gujarat Titans (9.6 each) and lowest for Chennai (8.4) and Mumbai (8.5).
+Agreement was highest for Rajasthan Royals (9.8) and lowest for Chennai (8.4) and Mumbai (8.5).
+
+The no-passenger and death-over rules were added after a reader pointed out picks that neither bowled nor batted high. The 12-ball bar was chosen on IPL 2023 and 2024, where captains gave 86% of the last five overs to bowlers who cleared it. Agreement on 2025 and 2026 went from 9.13 to 9.21, too small a change to call an improvement.
 
 **What was left out.** 25 of 296 team sheets are not compared: in 16 the team used no Impact Player, and in 9 early-season games the model found no legal team because the pool had only 5 proven bowlers.
 
-**Assumptions.** Captains are not in the data, so no captain was locked. The actual team was not held to our keeper and six-bowler rules, and anyone who bowled that day was allowed to bowl. Overseas and keeper status come from Cricsheet records (`configs/player_facts.json`); two players with only IPL matches on record, A Mhatre and M Tiwari, are unknown and counted as not overseas.
+**Assumptions.** Captains are not in the data, so no captain was locked. The actual team was not held to our keeper, six-bowler, no-passenger and death-over rules, and anyone who bowled that day was allowed to bowl. Overseas and keeper status come from Cricsheet records (`configs/player_facts.json`); two players with only IPL matches on record, A Mhatre and M Tiwari, are unknown and counted as not overseas.
 
 ### Would worldwide batting data pick better teams?
 
@@ -120,8 +126,8 @@ No, on this test. Batting was re-rated on all T20s (see Website for the data) an
 
 | Players in common, of 12 | IPL batting data | All-T20 batting data | Difference (95% interval) |
 |---|---|---|---|
-| Everyone used that season (271 sheets) | 9.13 | 9.08 | -0.05 (-0.17 to +0.07) |
-| Only players already seen that season (128 sheets) | 10.00 | 9.98 | -0.02 (-0.16 to +0.11) |
+| Everyone used that season (271 sheets) | 9.21 | 9.18 | -0.02 (-0.13 to +0.08) |
+| Only players already seen that season (128 sheets) | 10.05 | 10.04 | -0.02 (-0.14 to +0.11) |
 
 It was worse in 2025 and better in 2026, which looks like chance. The higher-scoring actual team won just as often as before (53.2%). The all-T20 ratings do predict a batter's next IPL season better, but that did not bring the picks closer to the teams captains chose. The rule set before the run was to switch only for a clear gain, so the picker still uses IPL data. This measures agreement with captains, not whether a team was right.
 
@@ -136,8 +142,8 @@ Then every match was picked again with bowling ratings moved for the ground (`sc
 
 | Players in common, of 12 | Without the ground | With the ground | Difference (95% interval) |
 |---|---|---|---|
-| Everyone used that season (271 sheets) | 9.13 | 9.07 | -0.06 (-0.13 to +0.01) |
-| Only players already seen that season (128 sheets) | 10.00 | 9.89 | -0.11 (-0.21 to -0.01) |
+| Everyone used that season (271 sheets) | 9.21 | 9.18 | -0.03 (-0.10 to +0.04) |
+| Only players already seen that season (128 sheets) | 10.05 | 9.98 | -0.08 (-0.17 to +0.02) |
 
 The rule set before the run was to use the ground only for a clear gain, so the team sheet does not. The website's ground picker shows the lean and the change it would suggest, as advice. This measures agreement with captains, not whether a team was right. Bowling type is known only for players in the current squads, who bowled about 84% of the balls since 2024.
 
@@ -198,6 +204,8 @@ The chosen team stands on a 3D ground in batting order. You can switch team and 
 
 - It is a static page (HTML, CSS, JavaScript and a bundled copy of Three.js), so any static host can serve it. It loads nothing from other sites.
 - Every team sheet is solved in advance by the Python engine. The page itself never picks a player, and it covers one absence at a time.
+- "Why not him?" explains any player left out: the export re-solves the team with that player forced in, and the page shows what it costs and who makes way.
+- The address keeps the team, toss and ruled-out player (`?team=kkr&toss=bowl`), so a link opens the same sheet.
 - The briefing on the page is always the template, so the site makes no paid API calls.
 - Fields are ordinary coaching fields, not learned: the data has no shot directions or fielder positions. The bowler type, phase and ratings choose the field. An entered match situation can make it more attacking or defensive, and a bowling plan (yorkers, short, wide, slower balls) swaps in its own field.
 - Fields and all-T20 records use 8,286 matches: the IPL, internationals between full members and 18 other leagues. Each league is adjusted for its gap to the IPL. **The team picker does not use this data** (see "Would worldwide batting data pick better teams?"). Rating players before each season and comparing with what they then did (`scripts/check_world.py`), the correlation for batting rose from 0.23 with IPL data alone to 0.28 on IPL 2025-26, and for bowling barely moved (0.19 to 0.20). The weights were chosen on 2023-24.

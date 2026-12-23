@@ -37,6 +37,7 @@ class Rules:
     min_wicketkeepers: int = 1
     min_bowling_options: int = 6   # capable bowlers in the fielding side
     impact_player: bool = True
+    must_bat_by: int | None = 7    # anyone who does not bowl bats this high or higher; None: no such rule
     familiarity_penalty: float = 1.0  # runs per slot away from usual position
     deliveries_per_over: float = 6.3
 
@@ -57,12 +58,15 @@ class Selection:
 def solve(squad: pd.DataFrame, exposure: pd.DataFrame, scenario: str = "BAT_FIRST",
           rules: Rules = Rules(), top_k: int = 1, locked_in: list[str] | None = None,
           locked_out: list[str] | None = None,
-          fixed_swap: tuple[str, str] | None = None) -> list[Selection]:
+          fixed_swap: tuple[str, str] | None = None,
+          included: list[str] | None = None) -> list[Selection]:
     """fixed_swap=(impact player, replaced starter) scores a given substitution
     instead of choosing one. With a 12-player squad this fixes the whole team.
+    included: players who must be in the twelve, as starter or Impact Player.
 
     squad needs columns: player, overseas, wicketkeeper, captain, can_bowl,
-    usual_pos, bat_PP/MID/DEATH, bowl_PP/MID/DEATH."""
+    usual_pos, bat_PP/MID/DEATH, bowl_PP/MID/DEATH. Optional: can_death, who may bowl
+    the last five overs (everyone if missing)."""
     if scenario not in ("BAT_FIRST", "BOWL_FIRST"):
         raise ValueError(scenario)
     sq = squad.reset_index(drop=True)
@@ -131,6 +135,11 @@ def solve(squad: pd.DataFrame, exposure: pd.DataFrame, scenario: str = "BAT_FIRS
         cap = rules.max_overs_per_bowler if sq.loc[i, "can_bowl"] else 0
         add({**{io(i, p): 1 for p in range(3)},
              **{j: -cap * v for j, v in field_terms(i).items()}}, -INF, 0)
+    # no passengers: everyone in the twelve bowls at least one over or bats in the top seven
+    if rules.must_bat_by is not None:
+        for i in range(n):
+            add({ix(i): 1, iy(i): 1, **{ib(i, k): -1 for k in range(rules.must_bat_by)},
+                 **{io(i, p): -1 for p in range(3)}}, -INF, 0)
     # depth: enough bowling options in the fielding side
     add({j: v for i in range(n) if sq.loc[i, "can_bowl"] for j, v in field_terms(i).items()},
         rules.min_bowling_options, INF)
@@ -148,6 +157,8 @@ def solve(squad: pd.DataFrame, exposure: pd.DataFrame, scenario: str = "BAT_FIRS
         name = sq.loc[i, "player"]
         if name in lock_in:
             add({ix(i): 1, iz(i): -1}, 1, 1)   # starts and is not substituted out
+        if name in set(included or []):
+            add({ix(i): 1, iy(i): 1}, 1, 1)
         if name in set(locked_out or []):
             add({ix(i): 1, iy(i): 1}, 0, 0)
         if fixed_swap and name == fixed_swap[0]:
@@ -163,6 +174,8 @@ def solve(squad: pd.DataFrame, exposure: pd.DataFrame, scenario: str = "BAT_FIRS
     # can be put in a legal over-by-over order.
     for p, ph in enumerate(PHASES):
         ub[o0 + p::3] = min(rules.max_overs_per_bowler, (PHASE_OVERS[ph] + 1) // 2)
+    if "can_death" in sq:
+        ub[o0 + PHASES.index("DEATH")::3][~sq["can_death"].to_numpy(dtype=bool)] = 0
 
     results: list[Selection] = []
     for _ in range(top_k):

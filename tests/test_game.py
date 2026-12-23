@@ -244,6 +244,47 @@ def test_handshake_survives_storage_error_and_second_relay_coming_up_late():
     assert host_who == [2, True, True] and guest_who == [2, True, True] and guest_states == [2]
 
 
+def node(code: str):
+    r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_a_wrong_code_gives_up_even_after_a_refresh():
+    fails, asked = node(LINK + """
+    const relay = (url, topic, on) => { setTimeout(on.up, 5); return { send() {}, close() {} }; };
+    const fails = [], on = { start() {}, say() {}, who() {}, fail: x => fails.push(x) }, pause = ms => new Promise(r => setTimeout(r, ms));
+    const m = joinMatch('ABCDEF'), first = connect(m, on, () => {}, { relays: ['a'], relay, wait: 3000 }); await pause(2500); first.close();
+    const asked = m.asked; connect(m, on, () => {}, { relays: ['a'], relay, wait: 3000 });
+    for (let i = 0; i < 1500 && !fails.length; i++) await pause(10);
+    console.log(JSON.stringify([fails, m.asked === asked]));""")
+    assert len(fails) == 1 and fails[0].startswith("No match found for ABCDEF") and asked
+
+
+def test_the_computer_plays_a_whole_legal_match():
+    """A scripted human against the computer: the match ends, both sides bat, and a refresh in the middle carries on."""
+    phase, result, overs, bowlers, by = node(f"""import * as C from {json.dumps((ENGINE / 'sim.js').as_uri())};
+    import {{ playComputer, soloMatch }} from {json.dumps((ENGINE / 'bot.js').as_uri())};
+    const man = {{ hand: 'R', bat: [0, 0, 0] }}, arm = {{ kind: 'pace', style: 'Right-arm fast', bowl: [0, 0, 0] }}, match = {{ ...soloMatch(), seed: 5 }};
+    const field = [[-20, 3, ''], [19, 4, ''], [-9, 20, ''], [9, 20, ''], [-60, -9, ''], [55, 23, ''], [21, 57, ''], [-21, 57, ''], [11, -24, ''], [-.75, 6.6, 'bowler'], [-.5, -17.5, 'keeper']];
+    const view = () => ({{ teams: ['mi', 'csk'], batter: man, bowler: arm, field, bowlers: ['x', 'y'] }}), pause = ms => new Promise(r => setTimeout(r, ms));
+    let S, link, by = new Set(), seen = '';
+    const on = {{ start(seed) {{ S = C.fresh(seed); }}, say(m) {{ by.add(m.by); S = C.next(S, m); }}, who() {{}}, ready() {{}} }};
+    const open = () => {{ link = playComputer(match, on, () => {{}}, view, {{ roll: C.dice(9), wait: .004 }}); }};
+    open(); let refreshed = false;
+    for (let i = 0; i < 8000 && S.phase !== 'over'; i++) {{
+      await pause(2); const me = S.bat === 0, stamp = JSON.stringify([S.phase, S.score]); if (stamp === seen) continue; seen = stamp;
+      if (!refreshed && S.innings === 1 && S.phase === 'ready') {{ refreshed = true; link.close(); open(); }}
+      if (S.phase === 'teams') link.send({{ k: 'team', team: 'mi' }});
+      else if (S.phase === 'toss' && S.tossWon === 0) link.send({{ k: 'choose', bat: true }});
+      else if (S.phase === 'bowler' && !me) link.send({{ k: 'bowler', id: S.score[1].bowlers.at(-1) === 'a' ? 'b' : 'a' }});
+      else if (S.phase === 'ready' && !me) {{ link.send({{ k: 'runup' }}); link.send({{ k: 'ball', d: C.delivery(arm, 'straight', {{ x: -.2, z: -4 }}, 0, i) }}); }}
+      else if (S.phase === 'ball' && me) {{ const out = C.play(S.ball, man, {{ type: 'ground', angle: 0, err: .05 }}, field); link.send({{ k: 'hit', out }}); link.send({{ k: 'done', r: C.verdict(S.ball, man, out, [], S.freeHit) }}); }}
+    }}
+    link.close(); console.log(JSON.stringify([S.phase, S.result ?? null, S.score.map(s => s.balls), S.score.map(s => s.bowlers.length), [...by].sort()]));""")
+    assert phase == "over" and result and all(0 < n <= 12 for n in overs) and all(n >= 1 for n in bowlers) and by == [0, 1]
+
+
 def test_match_codes_are_long_enough_not_to_be_guessed():
     a, b = link("return [newMatch(), joinMatch('ABCDEF')];")
     assert re.fullmatch("[A-HJKMNP-Z]{6}", a["room"]) and len(a["token"]) == 16 and a["token"] != b["token"] and (a["seat"], b["seat"]) == (0, 1)

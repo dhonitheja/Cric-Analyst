@@ -91,12 +91,13 @@ def evaluate(con, match: dict, pools: dict, facts: dict, batting: dict | None = 
 
         keeper_rule = rules if rated.wicketkeeper.any() else replace(rules, min_wicketkeepers=0)
         ours = solve(rated, exposure, t["scenario"], keeper_rule)
-        # The actual team only has to be legal: no keeper or six-bowler test, and anyone who
-        # bowled that day may bowl. This helps the actual team, never the model.
+        # The actual team only has to be legal: no keeper, six-bowler or idle-player test, and anyone
+        # who bowled that day may bowl, at any stage. This helps the actual team, never the model.
         theirs = rated[rated.player.isin(actual)].copy()
         theirs["can_bowl"] |= theirs.player.isin(t["bowled"])
+        theirs["can_death"] = theirs.can_bowl
         real = solve(theirs, exposure, t["scenario"],
-                     replace(rules, min_wicketkeepers=0, min_bowling_options=0),
+                     replace(rules, min_wicketkeepers=0, min_bowling_options=0, must_bat_by=None),
                      fixed_swap=t["swap"])
         row |= {"pool": len(pool), "actual": sorted(actual),
                 "actual_overseas": int(theirs.overseas.sum())}
