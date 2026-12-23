@@ -13,18 +13,21 @@ const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 const data = await (await fetch('data.json')).json();
 
 /* ---------- talking to the other player ---------- */
-let me = JSON.parse(sessionStorage.getItem('match') || 'null'), S = null, who = [0, false, false], ready = false, link = null, early = [];
+const loadMatch = () => { try { return JSON.parse(sessionStorage.getItem('match') || 'null'); } catch { return null; } };
+const saveMatch = m => { try { sessionStorage.setItem('match', JSON.stringify(m)); } catch {} };
+const clearMatch = () => { try { sessionStorage.removeItem('match'); } catch {} };
+let me = loadMatch(), S = null, who = [0, false, false], ready = false, link = null, early = [];
 const send = m => (link ? link.send(m) : early.push(m));
 function enter(match) {
   me = match; ready = false; link = null; early = []; who = [0, false, false]; let old = 0, seen = 0;
-  const save = () => sessionStorage.setItem('match', JSON.stringify(me));
+  const save = () => saveMatch(me);
   save();
   const on = {
     start(seed, n) { S = C.fresh(seed); old = n; send({ k: 'name', name: $('name').value }); if (!old) draw(); },
     say(m) { seen++; take(m, seen <= old); if (seen === old) resume(); },
     who(w) { who = w; draw(); },
     ready() { ready = true; draw(); },
-    fail(text) { sessionStorage.removeItem('match'); me = S = act = link = null; $('error').textContent = text; draw(); },
+    fail(text) { clearMatch(); me = S = act = link = null; $('error').textContent = text; draw(); },
   };
   link = connect(me, on, save); early.splice(0).forEach(send); draw();
 }
@@ -211,7 +214,8 @@ addEventListener('keydown', e => {
 $('name').value = localStorage.getItem('name') ?? '';
 $('name').onchange = () => localStorage.setItem('name', $('name').value);
 const invitation = () => `${location.origin}${location.pathname}?room=${me.room}`;
-$('cancel').onclick = () => { link?.close(); sessionStorage.removeItem('match'); location.href = location.pathname; };
+const leave = () => { link?.close(); clearMatch(); location.href = location.pathname; };
+$('cancel').onclick = $('leave').onclick = leave;
 $('create').onclick = () => { $('error').textContent = ''; enter(newMatch()); };
 $('join').onsubmit = e => { e.preventDefault(); $('error').textContent = ''; enter(joinMatch($('code').value.toUpperCase())); };
 $('share').onclick = async () => {
@@ -343,6 +347,8 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize(); setTimeout(() => prepare(), 1500);
 document.body.dataset.team = 'mi';
 const invited = new URLSearchParams(location.search).get('room'); if (invited) $('code').value = invited.slice(0, 6).toUpperCase();
+const code = invited && /^[A-Za-z]{6}$/.test(invited) ? invited.toUpperCase() : '';
+if (code && me && me.room !== code && me.seat === 0 && !me.guest) { clearMatch(); me = null; }
 if (me) enter(me); else draw();
 tick();
 

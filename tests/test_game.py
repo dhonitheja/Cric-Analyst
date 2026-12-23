@@ -216,6 +216,27 @@ def test_two_browsers_play_through_relays_that_copy_drop_and_scramble():
     assert fails == ["That match already has two players."] and not readable and not named
 
 
+def test_handshake_survives_storage_error_and_second_relay_coming_up_late():
+    """If sessionStorage throws, both players still join and never see the invite screen as the guest."""
+    code = LINK + """
+    const nets = []; const relay = (url, topic, on) => { const n = { url, topic, on }; nets.push(n);
+      const up = () => setTimeout(on.up, url === 'a' ? 5 : 400); up();
+      return { send: (to, bytes) => { nets.forEach(m => { if (m.url === 'b' && m.topic === to && url === 'b') setTimeout(() => m.on.hear(bytes), 5); }); }, close() {} }; };
+    const opt = { relays: ['a', 'b'], relay }, pause = ms => new Promise(r => setTimeout(r, ms));
+    const until = async ok => { for (let i = 0; i < 1000 && !ok(); i++) await pause(10); };
+    const who = [[], []], guestStates = []; let guestS = false;
+    const on = i => ({ start() { if (i) { guestS = true; guestStates.push(who[1].at(-1)?.[0] ?? 0); } }, say() {}, who: w => who[i].push(w), fail() {} });
+    const boom = () => { throw new Error('storage full'); };
+    const m = newMatch(), host = connect(m, on(0), boom, opt), guest = connect(joinMatch(m.room), on(1), boom, opt);
+    await until(() => (who[0].at(-1)?.[0] === 2) && guestS);
+    [host, guest].forEach(x => x.close());
+    console.log(JSON.stringify([who[0].at(-1), who[1].at(-1), guestStates]));"""
+    r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    host_who, guest_who, guest_states = json.loads(r.stdout)
+    assert host_who == [2, True, True] and guest_who == [2, True, True] and guest_states == [2]
+
+
 def test_match_codes_are_long_enough_not_to_be_guessed():
     a, b = link("return [newMatch(), joinMatch('ABCDEF')];")
     assert re.fullmatch("[A-HJKMNP-Z]{6}", a["room"]) and len(a["token"]) == 16 and a["token"] != b["token"] and (a["seat"], b["seat"]) == (0, 1)
