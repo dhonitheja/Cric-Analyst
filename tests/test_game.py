@@ -202,11 +202,12 @@ def test_two_browsers_play_through_relays_that_copy_drop_and_scramble():
     const nets = [], seen = []; const relay = (url, topic, on) => { const n = { url, topic, on, dead: false }; nets.push(n); setTimeout(on.up, url === 'a' ? 5 : 40);
       return { send: (to, bytes) => { if (n.dead) return; seen.push(new TextDecoder().decode(bytes)); nets.forEach(m => { if (m.url === url && m.topic === to && !m.dead) setTimeout(() => m.on.hear(bytes), url === 'a' ? 3 : 9); }); }, close() { n.dead = true; } }; };
     const opt = { relays: ['a', 'b'], relay }, logs = [[], []], pause = ms => new Promise(r => setTimeout(r, ms)), fails = [];
+    const until = async ok => { for (let i = 0; i < 2000 && !ok(); i++) await pause(10); }, heard = n => () => logs.every(l => l.length >= n);   // a busy computer is slow to make keys
     const on = i => ({ start() {}, say: m => logs[i].push(m), who() {}, fail: x => fails.push(x) });
-    const m = newMatch(), host = connect(m, on(0), () => {}, opt), guest = connect(joinMatch(m.room), on(1), () => {}, opt); await pause(1500);
-    host.send({ k: 'secret', i: 0 }); guest.send({ i: 1 }); await pause(100); nets.filter(n => n.url === 'a').forEach(n => { n.dead = true; });
-    guest.send({ i: 2 }); host.send({ i: 3 }); await pause(200);
-    const third = connect(joinMatch(m.room), on(1), () => {}, opt); await pause(600); [host, guest, third].forEach(x => x.close());
+    const m = newMatch(), host = connect(m, on(0), () => {}, opt), guest = connect(joinMatch(m.room), on(1), () => {}, opt);
+    host.send({ k: 'secret', i: 0 }); guest.send({ i: 1 }); await until(heard(2)); nets.filter(n => n.url === 'a').forEach(n => { n.dead = true; });
+    guest.send({ i: 2 }); host.send({ i: 3 }); await until(heard(4));
+    const third = connect(joinMatch(m.room), on(1), () => {}, opt); await until(() => fails.length); await pause(100); [host, guest, third].forEach(x => x.close());
     console.log(JSON.stringify([logs, fails, seen.some(s => s.includes('secret') || s.includes(m.room)), nets.some(n => n.topic.includes(m.room))]));"""
     r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
