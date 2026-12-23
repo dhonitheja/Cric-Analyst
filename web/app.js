@@ -25,7 +25,7 @@ const state = {
   team: 'mi', toss: 'BAT_FIRST', out: '', swapped: false, picked: null,
   foe: 'csk', side: 'mi', phase: 'PP', plan: '', match: '',
   score: { over: 0, runs: 0, wickets: 0, target: 180, fresh: false },
-  whole: true, aerial: false, over: 0, lastDuel: {},
+  whole: true, aerial: false, over: 0, lastDuel: {}, venue: data.venues.most.mi,
 };
 let stage = null;
 
@@ -75,7 +75,7 @@ function dropdown(el, keys, current, pick) {
 function chooseTeam(k) {
   if (k === state.team) return;
   if (k === state.foe) state.foe = state.team;
-  Object.assign(state, { team: k, side: k, out: '', swapped: false, picked: null });
+  Object.assign(state, { team: k, side: k, venue: data.venues.most[k], out: '', swapped: false, picked: null });
   draw(); drawDuels(); stage?.focus(null);
 }
 
@@ -366,6 +366,22 @@ function innings(bats) {
   });
   return { bowls, A, B, order, rows: rows.sort((x, y) => y.edge - x.edge) };
 }
+function drawVenue() {
+  const V = data.venues.grounds, g = V[state.venue], s = sheet(), P = squad(), list = names => new Intl.ListFormat('en-GB').format(names.map(full));
+  $('v-ground').innerHTML = Object.entries(V).map(([k, x]) => `<option value="${k}">${esc(x.city)}, ${esc(x.name)}</option>`).join('');
+  $('v-ground').value = state.venue; $('v-ground').onchange = e => { state.venue = e.target.value; drawVenue(); };
+  $('v-kpis').innerHTML = [['Matches since 2023', g.matches], ['Average first innings', g.first], ['Chases won', `${g.chased} of ${g.decided}`]]
+    .map(([k, v]) => `<div class="kpi-pill"><small>${k}</small><b>${v}</b></div>`).join('');
+  const size = Math.abs(g.edge), c = g.change[state.team][state.toss], [was, now] = c.spin;
+  const helps = size < .1 ? 'No clear lean to spin or pace' : `Helps ${g.edge > 0 ? 'spin' : 'pace'}${size < .3 ? ' a little' : ''}`;
+  $('v-text').innerHTML = `<b>${helps}</b> <span>${size < .1 ? 'Neither has done better here than usual.' : `${g.edge > 0 ? 'Spin' : 'Pace'} has been about ${size.toFixed(1)} runs an over better here than usual, measured against ${g.edge > 0 ? 'pace' : 'spin'}, with wickets counted.`}${g.matches < 15 ? ` Only ${g.matches} matches since 2023, so treat this with care.` : ''}</span>`
+    + `<span><i>For ${esc(data.teams[state.team].name)}</i> ${state.out ? 'Worked out with everyone fit, so clear the ruled-out player to see it.'
+      : (c.in.length ? `Bring in ${list(c.in)} for ${list(c.out)}. ${c.gain < .05 ? 'That makes almost no difference.' : `Worth about ${c.gain} runs, if you trust the ground.`}` : 'Keep the same twelve.')
+        + (was === now ? ` Spin still bowls ${now} of the 20 overs.` : ` Spin bowls ${now} of the 20 overs, not ${was}.`)}</span>`;
+  const row = p => { const { bat: b, bowl: w } = g.records[p] ?? {};
+    return `<tr><th scope="row">${full(p)}</th><td>${b?.[1] ? `${b[0]} off ${b[1]}, out ${b[2]}` : 'None'}</td><td>${w?.[0] ? `${w[2]} for ${w[1]} in ${Math.floor(w[0] / 6)}${w[0] % 6 ? '.' + w[0] % 6 : ''} overs` : P[p].bowls ? 'None' : ''}</td></tr>`; };
+  $('v-players').innerHTML = `<thead><tr><th scope="col">Player</th><th scope="col">Batting</th><th scope="col">Bowling</th></tr></thead><tbody>${[...new Set([...s.order, ...s.xi, s.impact])].map(row).join('')}</tbody>`;
+}
 function drawPlan() {
   const teams = Object.keys(data.teams);
   dropdown($('mp-team'), teams, state.team, chooseTeam);
@@ -449,7 +465,7 @@ function draw() {
   segment($('teams'), Object.keys(data.teams).map(k => [k, k.toUpperCase(), data.teams[k].name]), state.team, chooseTeam);
   dropdown($('team-pick'), Object.keys(data.teams), state.team, chooseTeam);   // the same choice on small screens
   segment($('toss'), Object.entries(TOSS), state.toss, k => { if (k !== state.toss) { Object.assign(state, { toss: k, swapped: false, picked: null }); draw(); stage?.focus(null); } });
-  drawStage(); drawCard(); drawFly(); drawSheet(); drawMoves(); drawBowling(); drawPlan();
+  drawStage(); drawCard(); drawFly(); drawSheet(); drawMoves(); drawBowling(); drawVenue(); drawPlan();
 }
 
 function setTheme(day) {

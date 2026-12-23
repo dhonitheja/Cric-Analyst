@@ -2,7 +2,7 @@
 
 Picks an IPL Playing XI, Impact Player, batting order and 20-over bowling plan from a franchise squad, using ball-by-ball data and an exact optimizer. **The math picks the team; an AI layer only explains it.** The IPL selection and bowling rules listed below are hard constraints.
 
-> Status: v0.1, the core engine, an LLM coach briefing, a backtest and a website with a 3D ground. Next: venue and dew adjustments, and putting the website online.
+> Status: v0.1, the core engine, an LLM coach briefing, a backtest and a website with a 3D ground. Next: dew adjustments.
 
 ## How it works
 
@@ -53,6 +53,7 @@ python scripts/backtest.py                                    # reproduces the r
 python scripts/backtest.py --pool observed                    # past appearances only; writes data/backtest_observed.csv
 python scripts/backtest.py --pool dated --rosters rosters.json # independently sourced match-day rosters
 python scripts/backtest.py --batting world                    # batting rated on all T20s, compared with the run above
+python scripts/backtest.py --ground                           # bowling moved for the ground, compared with the run above
 python scripts/backtest_order.py                              # next-batter backtest, IPL 2025-26
 python scripts/backtest_bowl.py                               # next-bowler backtest, IPL 2025-26
 python -m pytest -q                                           # rule, leakage, briefing and backtest tests
@@ -123,6 +124,22 @@ No, on this test. Batting was re-rated on all T20s (see Website for the data) an
 | Only players already seen that season (128 sheets) | 10.00 | 9.98 | -0.02 (-0.16 to +0.11) |
 
 It was worse in 2025 and better in 2026, which looks like chance. The higher-scoring actual team won just as often as before (53.2%). The all-T20 ratings do predict a batter's next IPL season better, but that did not bring the picks closer to the teams captains chose. The rule set before the run was to switch only for a clear gain, so the picker still uses IPL data. This measures agreement with captains, not whether a team was right.
+
+### Would picking for the ground help?
+
+No, on this test, although the ground effect looks real. For each ground, `cricket_ai/venue.py` measures how much better spin has done there than pace, comparing each bowler with their own average. Settings were chosen on 2023 and 2024 (`scripts/check_grounds.py`), then checked on 2025 and 2026:
+
+- **Spin or pace: it carries over.** The slope was +0.89 (95% interval +0.08 to +1.82, 142 matches), where 1 means the measured lean held up in full and 0 that it was noise.
+- **A player's own record at a ground: little or nothing.** Batters +0.37 (-0.03 to +0.78), bowlers -0.08 (-0.58 to +0.40).
+
+Then every match was picked again with bowling ratings moved for the ground (`scripts/backtest.py --ground`):
+
+| Players in common, of 12 | Without the ground | With the ground | Difference (95% interval) |
+|---|---|---|---|
+| Everyone used that season (271 sheets) | 9.13 | 9.07 | -0.06 (-0.13 to +0.01) |
+| Only players already seen that season (128 sheets) | 10.00 | 9.89 | -0.11 (-0.21 to -0.01) |
+
+The rule set before the run was to use the ground only for a clear gain, so the team sheet does not. The website's ground picker shows the lean and the change it would suggest, as advice. This measures agreement with captains, not whether a team was right. Bowling type is known only for players in the current squads, who bowled about 84% of the balls since 2024.
 
 ## If the innings does not go to plan
 
@@ -204,7 +221,7 @@ GitHub Actions runs everything except the leakage tests, which need the database
 ## Limitations (honest)
 
 - The bowling plan gives overs per phase, not who bowls each over. A legal order always exists, but it is not printed.
-- Ratings don't yet adjust for venue, dew, opposition or batter-vs-bowler matchups (the next-over helper uses matchups as a small nudge).
+- Team sheets don't adjust for the ground (tested, see "Would picking for the ground help?"), dew, opposition or batter-vs-bowler matchups (the next-over helper uses matchups as a small nudge).
 - A newcomer with no IPL record has no usual batting position, so the solver can place them anywhere at no cost. Proven bowlers who have never batted are assumed to bat at 10.
 - The IPL 2027 squads (`configs/squads/ipl_2027/`) cover all ten teams and come from team announcements, Wikipedia, a fan-made site and press reports after the 16 December 2026 auction; each file names its sources. Overseas and wicketkeeper flags are hand-entered. Injuries and later replacements are not tracked.
 - 48 of the 249 players in the ten squads have never played in the IPL. The website lists them, with their other T20 records where known, but never picks them; `pick.py` still can, as a tie-break with nothing behind it.
