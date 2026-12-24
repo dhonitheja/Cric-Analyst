@@ -1,25 +1,38 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KIT } from '../engine/ground.js';
-import { MODES, spotsFor } from '../engine/fields.js';
+import { MODES } from '../engine/fields.js';
 import * as C from '../engine/sim.js';
-import { connect, joinMatch, newMatch } from '../engine/link.js';
-import { playComputer, soloMatch } from '../engine/bot.js';
+import { CHEERS, connect, joinMatch, newMatch, watchMatch } from '../engine/link.js';
+import { cloudOn, connectCloud } from '../engine/cloud.js';
+import { LEVELS, playComputer, soloMatch } from '../engine/bot.js';
+import { batterAt, bowlerNow, bowlersOf, createJudge, fieldAt, orderOf } from '../engine/judge.js';
+import { identity } from '../engine/clubLink.js';
 import { createGameController } from '../engine/gameController.js';
 import { Pie } from '../shared/Pie.jsx';
+import { Chrome } from '../shared/Chrome.jsx';
+import { addMatch, getMe, setMe as setPlayer, useMe } from '../shared/me.js';
+import { badges, cards, rivalId, rivalries } from '../shared/record.js';
+import { eventOf, line } from '../shared/lines.js';
+import { CoinToss, Levels, Lobby, Modes } from './Setup.jsx';
+import { Finish } from './Finish.jsx';
 
 const now = () => performance.now() / 1000;
 const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 const SHORT = { attack: 'Attack', standard: 'Balanced', defend: 'Defend' };
 const WORDS = { 0: 'No run', 1: 'One run', 2: 'Two runs', 3: 'Three runs', 4: 'Four', 5: 'Five runs', 6: 'Six' };
-const timing = e => (Math.abs(e) < 0.045 ? 'Timed perfectly' : `${Math.abs(e).toFixed(2)} s too ${e < 0 ? 'early' : 'late'}`);
+const timing = e => (Math.abs(e) < 0.045 ? 'Timed perfectly' : `${Math.round(Math.abs(e) * 1000)} ms ${e < 0 ? 'early' : 'late'}`);
+// When the key or finger really went down, not when the busy page got round to it.
+const pressedAt = e => { const t = e.timeStamp / 1000, n = now(); return t <= n && n - t < 0.25 ? t : n; };
 const mark = b => (b.w ? 'W' : b.x === 'wide' ? (b.r ? `${b.r + 1}wd` : 'wd') : b.x ? (b.r ? `${b.r + 1}nb` : 'nb') : b.r || '0');
 const zone = t => part(t, 0.3, C.CUE + 0.2) * 100;
 
 const loadMatch = () => { try { return JSON.parse(sessionStorage.getItem('match') || 'null'); } catch { return null; } };
 const saveMatch = m => { try { sessionStorage.setItem('match', JSON.stringify(m)); } catch {} };
 const clearMatch = () => { try { sessionStorage.removeItem('match'); } catch {} };
-const loadName = () => { try { return localStorage.getItem('name') ?? ''; } catch { return ''; } };
-const saveName = v => { try { localStorage.setItem('name', v); } catch {} };
+const query = new URLSearchParams(location.search), code = k => (/^[A-Za-z]{6}$/.test(query.get(k) ?? '') ? query.get(k).toUpperCase() : '');
+/** A match played for a club says so, so its result can be told there. */
+const tag = m => ({ ...m, ...(code('club') && { club: code('club') }), ...(/^[\w:-]{1,60}$/.test(query.get('fixture') ?? '') && { fixture: query.get('fixture') }) });
+const startRules = C.tidyRules({ mode: query.get('mode') ?? 'quick', nets: query.get('nets') ?? '' });
 
 function svgPoint(svg, e) {
   const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
@@ -34,11 +47,13 @@ export function GameApp() {
   const mapRef = useRef(null);
 
   const [data, setData] = useState(null);
-  const [name, setName] = useState(loadName);
-  const [codeInput, setCodeInput] = useState(() => {
-    const invited = new URLSearchParams(location.search).get('room');
-    return invited ? invited.slice(0, 6).toUpperCase() : '';
-  });
+  const player = useMe(), { name } = player;
+  const [codeInput, setCodeInput] = useState(() => (query.get('room') ?? '').slice(0, 6).toUpperCase());
+  const [rules, setRules] = useState(startRules);
+  const [level, setLevel] = useState(Object.hasOwn(LEVELS, query.get('level') ?? '') ? query.get('level') : 'medium');
+  const [said, setSaid] = useState(null);               // the commentator's last line
+  const [cheers, setCheers] = useState([]);
+  const [end, setEnd] = useState({ card: null, earned: [] });
   const [me, setMe] = useState(null);
   const [S, setS] = useState(null);
   const [who, setWho] = useState([0, false, false]);
@@ -58,7 +73,10 @@ export function GameApp() {
     data: null,
     me: null,
     S: null,
-    name: loadName(),
+    judge: null,
+    log: [],
+    used: [],
+    stopKeys: false,
     mode: 'standard',
     kind: 'straight',
     aim: { x: -0.2, z: -4 },
@@ -74,7 +92,6 @@ export function GameApp() {
     held: new Set(),
   });
 
-  useEffect(() => { refs.current.name = name; }, [name]);
   useEffect(() => { refs.current.mode = mode; }, [mode]);
   useEffect(() => { refs.current.kind = kind; }, [kind]);
   useEffect(() => { refs.current.aim = aim; }, [aim]);
@@ -88,24 +105,27 @@ export function GameApp() {
     const st = r.S;
     const m = r.me;
     const batting = () => st && m && st.bat === m.seat;
+    const bowling = () => st && m && st.bat === 1 - m.seat;              // someone watching does neither
     const club = i => d.teams[st.teams[i]];
     const inn = () => st.score[st.bat];
-    const order = i => club(i).sheets[''].BAT_FIRST.order;
-    const bowlersOf = i => [...new Set(club(i).sheets[''].BAT_FIRST.sequence)];
-    const batter = k => club(st.bat).players[order(st.bat)[k]];
-    const bowlerNow = () => club(1 - st.bat).players[inn().bowlers.at(-1)];
+    const order = i => orderOf(d, st.teams[i]);
+    const batter = k => batterAt(d, st, k);
     const rightSide = () => (batter(inn().striker)?.hand === 'L' ? -1 : 1);
-    const fieldNow = () => {
-      const b = bowlerNow();
-      const at = spotsFor(d.fields, batter(inn().striker), b, inn().balls < 6 ? 'MID' : 'DEATH', r.mode).map(p => [p.x, p.z, '']);
-      return [...at, [(/left/i.test(b.style) ? 1 : -1) * 0.75, 6.6, 'bowler'], [-0.5 * rightSide(), b.kind === 'pace' ? -17.5 : -11.8, 'keeper']];
-    };
-    return { batting, club, inn, order, bowlersOf, batter, bowlerNow, rightSide, fieldNow };
+    const fieldNow = () => fieldAt(d, st, r.mode);
+    return { batting, bowling, club, inn, order, bowlersOf: i => bowlersOf(d, st.teams[i]), batter, bowlerNow: () => bowlerNow(d, st), rightSide, fieldNow };
   }, []);
 
   const sendMsg = useCallback(m => {
     if (refs.current.link) refs.current.link.send(m);
     else refs.current.early.push(m);
+  }, []);
+
+  /** Says something about what just happened, in the voice the player picked. */
+  const comment = useCallback((event, S, extra) => {
+    const r = refs.current, l = line(event, getMe(), { me: S.names[S.bat], them: S.names[1 - S.bat], ...extra }, r.used);
+    if (!l) return;
+    r.used = [...r.used, l.raw].slice(-8);
+    setSaid({ text: l.text, id: Math.random() });
   }, []);
 
   const placeField = useCallback(() => {
@@ -125,25 +145,27 @@ export function GameApp() {
 
   const bowlIt = useCallback(tap => {
     const r = refs.current;
-    if (r.act) { if (r.act.sent) return; r.act.sent = true; }
     const h = helpers();
+    if (!h.bowling()) return;
+    if (r.act) { if (r.act.sent) return; r.act.sent = true; }
     const b = h.bowlerNow();
     const balls = C.BALLS[b.kind];
     const pickedKind = r.kind in balls ? r.kind : Object.keys(balls)[0];
-    sendMsg({ k: 'ball', d: { ...C.delivery(b, pickedKind, r.aim, tap, Math.floor(Math.random() * 2 ** 31)), mode: r.mode } });
+    sendMsg({ k: 'ball', pick: { ball: pickedKind, x: r.aim.x, z: r.aim.z, tap, mode: r.mode } });
   }, [helpers, sendMsg]);
 
-  const swing = useCallback(leave => {
+  const swing = useCallback((leave, at = now()) => {
     const r = refs.current;
     const h = helpers();
     if (!h.batting() || !r.act?.d || r.act.out || (!leave && !r.act.rel)) return;
     const f = r.act.f ??= C.flight(r.act.d);
-    const contact = r.act.rel + f.bat / C.SLOW;
-    const err = leave ? undefined : now() - (contact - C.SWING);
+    const contact = r.act.rel + f.bat / C.slow(r.act.d);
+    const err = leave ? undefined : at - (contact - C.SWING);
     if (err < -0.5) return;
-    const out = C.play(r.act.d, h.batter(h.inn().striker), leave ? null : { ...r.shot, err }, r.act.field);
+    // Only the shot is sent. The judge works out the same result; this one is for this screen, so there is no wait for the network.
+    const shot = leave ? null : { ...r.shot, err }, out = C.play(r.act.d, h.batter(h.inn().striker), shot, r.act.field, r.S.rules.house);
     Object.assign(r.act, { out, err, angle: leave ? undefined : r.shot.angle, pressed: now() });
-    sendMsg({ k: 'hit', out, angle: r.act.angle });
+    sendMsg({ k: 'hit', shot });
     bumpAct();
   }, [bumpAct, helpers, sendMsg]);
 
@@ -152,7 +174,7 @@ export function GameApp() {
     const h = helpers();
     if (!h.batting() || !r.act?.out?.path.length || r.act.done) return;
     const f = r.act.f ??= C.flight(r.act.d);
-    const contact = r.act.rel + f.bat / C.SLOW;
+    const contact = r.act.rel + f.bat / C.slow(r.act.d);
     const t = now() - contact;
     const made = C.running({ ...r.act.out, end: t, boundary: false, wicket: false }, r.act.calls);
     if (t < 0 || t > r.act.out.end || r.act.calls.length > made.runs + 1) return;
@@ -160,30 +182,34 @@ export function GameApp() {
     sendMsg({ k: 'run', t });
   }, [helpers, sendMsg]);
 
-  const pressBowl = useCallback(() => {
+  const pressBowl = useCallback((at = now()) => {
     const r = refs.current;
     if (!r.S || !r.me) return;
     const h = helpers();
-    if (h.batting()) return;
+    if (!h.bowling()) return;
     if (r.S.phase === 'ready' && !r.act && now() - r.asked > 0.6) {
       r.asked = now();
       sendMsg({ k: 'runup' });
     } else if (r.S.phase === 'runup' && r.act && now() - r.act.t0 > 0.5) {
-      bowlIt(now() - r.act.t0 - C.CUE);
+      bowlIt(at - r.act.t0 - C.CUE);
     }
   }, [bowlIt, helpers, sendMsg]);
 
   const finishBall = useCallback(res => {
     const r = refs.current;
-    const big = res.wicket ? `Out, ${res.wicket}`
+    const big = res.fine ? `That was a window. Lose ${res.fine}` : res.wicket ? `Out, ${res.wicket}`
       : res.extra === 'wide' ? 'Wide'
         : res.extra ? (res.runs ? `No-ball and ${res.runs}` : 'No-ball')
           : res.boundary ? WORDS[res.runs]
             : res.dropped ? `Dropped. ${WORDS[res.runs]}`
               : WORDS[res.runs];
-    const sub = r.S?.freeHit ? 'Free hit next'
-      : r.act?.err !== undefined && res.how !== 'left' ? timing(r.act.err) : '';
-    setCallBanner({ big, sub });
+    const sub = [
+      r.S?.freeHit && 'Free hit next',
+      res.track,
+      r.act?.err !== undefined && res.how !== 'left' && timing(r.act.err),
+      r.act?.d && `${C.kph(r.act.d)} km/h`,
+    ].filter(Boolean).join(res.track ? ' ' : ', ');
+    setCallBanner({ big, sub, kind: res.wicket ? 'out' : res.runs === 6 ? 'six' : res.runs === 4 && res.boundary ? 'four' : '' });
     const mine = r.shown = Math.random();
     clearTimeout(r.callTimer);
     r.callTimer = setTimeout(() => {
@@ -211,6 +237,9 @@ export function GameApp() {
     setReady(false);
     setCopied(false);
     setError('');
+    setSaid(null);
+    setEnd({ card: null, earned: [] });
+    r.log = [];
     bumpAct();
 
     let old = 0, seen = 0;
@@ -220,7 +249,7 @@ export function GameApp() {
     const resume = () => {
       const h = helpers();
       if (r.S.phase !== 'teams' && r.S.phase !== 'toss' && r.S.phase !== 'over' && h.inn().bowlers.length) placeField();
-      if (r.S.phase === 'runup' && !h.batting()) bowlIt(null);
+      if (r.S.phase === 'runup' && h.bowling()) bowlIt(null);
       if (r.S.phase === 'ball') {
         r.act = { t0: now() - C.RELEASE, d: r.S.ball, calls: [], mine: h.batting() };
         if (MODES.includes(r.S.ball.mode)) { r.mode = r.S.ball.mode; setMode(r.S.ball.mode); }
@@ -228,8 +257,19 @@ export function GameApp() {
         bumpAct();
       }
       if (r.S.phase === 'live' && h.batting()) {
-        sendMsg({ k: 'done', r: C.verdict(r.S.ball, h.batter(h.inn().striker), r.S.out, [], r.S.freeHit) });
+        sendMsg({ k: 'done' });
       }
+    };
+
+    /** Writes every finished game of this match into the player's own record. A refresh writes nothing twice. */
+    const record = () => {
+      if (match.seat > 1) return;
+      const list = cards(match, r.log, Date.now(), (t, k) => r.data.teams[t].players[orderOf(r.data, t)[k]].name), card = list.at(-1);
+      if (!card) return;
+      const had = badges(getMe().matches, getMe()).filter(b => b.done).map(b => b.id);
+      const mine = { ...card, seat: match.seat, ...(match.club && { club: match.club }), ...(match.fixture && { fixture: match.fixture }) };
+      addMatch(mine);
+      setEnd({ card: mine, earned: badges(getMe().matches, getMe()).filter(b => b.done && !had.includes(b.id)) });
     };
 
     const take = (m, isOld) => {
@@ -242,6 +282,8 @@ export function GameApp() {
       const nextS = C.next(r.S, m);
       r.S = nextS;
       setS(nextS);
+      if (nextS !== was && m.k === 'done' && nextS.phase === 'over') record();
+      if (nextS !== was && m.k === 'again' && nextS.phase !== 'over') { setEnd({ card: null, earned: [] }); r.act = null; }
       const h = helpers();
       if (m.k === 'field' && MODES.includes(m.mode) && m.by !== nextS.bat && nextS.phase === 'ready') {
         r.mode = m.mode;
@@ -253,10 +295,18 @@ export function GameApp() {
         r.act.calls.push(m.t);
       }
       if (nextS === was || isOld) return;
+      const inns = nextS.score[was.bat];
+      if (m.k === 'choose' || (was.phase === 'teams' && nextS.phase === 'bowler')) comment('start', nextS);
+      if (m.k === 'runup' && nextS.innings === 1 && inns.balls === nextS.rules.overs * 6 - 1) comment('last', nextS);
+      if (m.k === 'done') {
+        const { result } = nextS, names = { winner: nextS.names[result?.winner], loser: nextS.names[1 - result?.winner] };
+        if (nextS.phase === 'over' && !nextS.rules.nets) comment(result.winner === null ? 'tie' : /^by [1-3] runs?$/.test(result.text) || inns.balls === nextS.rules.overs * 6 ? 'close' : 'win', was, names);
+        else comment(eventOf(m.r, inns.log, inns.cards[was.score[was.bat].striker]?.balls), was);
+      }
       if (m.k === 'runup') { r.act = { t0: now(), calls: [], mine: h.batting() }; bumpAct(); }
       if (m.k === 'ball') {
         r.act ??= { t0: now() - C.RELEASE, calls: [], mine: h.batting() };
-        r.act.d = m.d;
+        r.act.d = nextS.ball;
         if (MODES.includes(m.d.mode)) { r.mode = m.d.mode; setMode(m.d.mode); }
         r.act.field = h.fieldNow();
         bumpAct();
@@ -268,17 +318,30 @@ export function GameApp() {
 
     const on = {
       start(seed, n) {
-        r.S = C.fresh(seed);
+        r.S = C.fresh(seed, match.solo ? match.rules : undefined);
+        match.seed = seed;
         setS(r.S);
         old = n;
-        sendMsg({ k: 'name', name: r.name });
+        if (match.seat > 1) return;
+        if (!match.solo && match.seat === 0 && !n) sendMsg({ k: 'rules', rules: match.rules });
+        identity().then(i => i.id, () => '').then(id => { if (r.me === match) sendMsg({ k: 'name', name: getMe().name, id }); });
       },
       say(m) {
         seen++;
+        r.log.push(m);
         take(m, seen <= old);
         if (seen === old) resume();
       },
-      who(w) { setWho(w); },
+      who(w) {
+        if (r.lastWho?.every(Boolean) && !w.every(Boolean)) match.resumed = true;
+        r.lastWho = w;
+        setWho(w);
+      },
+      cheer(e, by) {
+        const id = Math.random();
+        setCheers(l => [...l.slice(-9), { e, by, id, x: 12 + Math.random() * 70 }]);
+        setTimeout(() => setCheers(l => l.filter(c => c.id !== id)), 2600);
+      },
       ready() { setReady(true); },
       fail(text) {
         clearMatch();
@@ -289,6 +352,7 @@ export function GameApp() {
         bumpAct();
       },
     };
+    const judge = m => r.judge(r.S, m);
     if (match.solo) {
       r.link = playComputer(match, on, save, () => {
         const h = helpers();
@@ -300,32 +364,29 @@ export function GameApp() {
           field: live && (r.act?.field ?? h.fieldNow()),
           bowlers: r.S.teams[1] ? h.bowlersOf(1) : [],
         };
-      });
-    } else r.link = connect(match, on, save);
+      }, { judge });
+    } else r.link = cloudOn ? connectCloud(match, on, save) : connect(match, on, save, { judge });
     r.early.splice(0).forEach(sendMsg);
-  }, [bowlIt, bumpAct, finishBall, helpers, placeField, sendMsg]);
+  }, [bowlIt, bumpAct, comment, finishBall, helpers, placeField, sendMsg]);
 
   // Mount Three.js ground controller and load data.json once
   useEffect(() => {
     let alive = true;
     const r = refs.current;
-    document.body.dataset.team = 'mi';
+    document.body.dataset.team = getMe().team || 'mi';
 
     try {
       r.controller = createGameController(canvasRef.current, {
         getCueEl: () => cueRef.current,
         getMeterEl: () => meterBarRef.current,
         getState: () => {
-          if (!r.S || !r.data) return { S: r.S, act: r.act, aim: r.aim, batting: () => false };
+          if (!r.S || !r.data) return { S: r.S, act: r.act, aim: r.aim, batting: () => false, bowling: () => false };
           const h = helpers();
           return { S: r.S, act: r.act, aim: r.aim, ...h };
         },
         onAutoBowl: () => bowlIt(null),
         onAutoLeave: () => swing(true),
-        onBallDone: act => {
-          const h = helpers();
-          sendMsg({ k: 'done', r: C.verdict(act.d, h.batter(h.inn().striker), act.out, act.calls, r.S.freeHit) });
-        },
+        onBallDone: () => sendMsg({ k: 'done' }),
       });
     } catch {
       setWebglError(true);
@@ -337,14 +398,16 @@ export function GameApp() {
       .then(loaded => {
         if (!alive) return;
         r.data = loaded;
+        r.judge = createJudge(loaded);
         setData(loaded);
         let saved = loadMatch();
-        const invited = new URLSearchParams(location.search).get('room');
-        const code = invited && /^[A-Za-z]{6}$/.test(invited) ? invited.toUpperCase() : '';
-        if (code && saved && saved.room !== code && saved.seat === 0 && !saved.guest) {
-          clearMatch();
-          saved = null;
-        }
+        const invited = code('room'), hosting = code('host'), seeing = code('watch'), asked = invited || hosting || seeing;
+        // A new invitation wins over a match against the computer, or one that nobody joined.
+        if (asked && saved && saved.room !== asked && (saved.solo || (saved.seat === 0 && !saved.guest))) { clearMatch(); saved = null; }
+        // A challenge from the Dugout: the challenger opens the match under the code the club has already seen.
+        if (!saved && hosting) saved = tag({ ...newMatch(), room: hosting, rules: { ...startRules, ...(startRules.mode === 'nets' && { mode: 'quick' }), lobby: true } });
+        if (!saved && seeing) saved = watchMatch(seeing);
+        if (!saved && invited && code('club') && getMe().name.trim()) saved = tag(joinMatch(invited));   // accepted in the club: no second question
         if (saved && r.controller) enterMatch(saved);
       })
       .catch(() => { if (alive) setError('Could not load team data. Please refresh.'); });
@@ -360,7 +423,7 @@ export function GameApp() {
   }, [bowlIt, enterMatch, helpers, sendMsg, swing]);
 
   useEffect(() => {
-    if (S && me) document.body.dataset.team = S.teams[me.seat] ?? 'mi';
+    if (S && me) document.body.dataset.team = S.teams[me.seat] ?? (getMe().team || 'mi');
   }, [S, me]);
 
   // Keyboard shortcuts
@@ -370,9 +433,7 @@ export function GameApp() {
     const onKeyDown = e => {
       const r = refs.current;
       if (!r.S || !r.me || !r.data || e.ctrlKey || e.metaKey || e.altKey) return;
-      const stepNow = who[0] < 2 ? 'invite' : { teams: 'squads', toss: 'toss', bowler: 'attack', over: 'finish' }[r.S.phase];
-      const holdNow = r.act && (r.S.phase === 'bowler' || r.S.phase === 'over');
-      if (stepNow && !holdNow) return;
+      if (r.stopKeys || r.me.seat > 1 || !r.S.teams[1]) return;
       const h = helpers();
       const arrow = e.key.startsWith('Arrow'), k = e.key.toLowerCase();
       if (h.batting()) {
@@ -388,7 +449,7 @@ export function GameApp() {
         } else if (e.repeat) {
           if (k === ' ') e.preventDefault();
           return;
-        } else if (k === ' ') swing();
+        } else if (k === ' ') swing(false, pressedAt(e));
         else if (k === 'r') callRun();
         else if (k === 'l' && !r.act?.out) {
           const next = { ...r.shot, type: r.shot.type === 'loft' ? 'ground' : 'loft' };
@@ -407,7 +468,7 @@ export function GameApp() {
         r.aim = next;
         setAim(next);
       } else if (k === ' ') {
-        if (!e.repeat) pressBowl();
+        if (!e.repeat) pressBowl(pressedAt(e));
       } else if (/^[1-4]$/.test(k) && r.S.phase === 'ready') {
         const all = Object.keys(C.BALLS[h.bowlerNow().kind]);
         if (all[k - 1]) { r.kind = all[k - 1]; setKind(all[k - 1]); }
@@ -422,23 +483,27 @@ export function GameApp() {
       removeEventListener('blur', onBlur);
       removeEventListener('keydown', onKeyDown);
     };
-  }, [callRun, helpers, pressBowl, swing, who]);
+  }, [callRun, helpers, pressBowl, swing]);
 
   const act = refs.current.act;
   const h = data && S ? helpers() : null;
-  const batting = h ? h.batting() : false;
+  const batting = h ? h.batting() : false, bowling = h ? h.bowling() : false, watching = me?.seat === 2;
   const inn = h ? h.inn() : null;
   const step = !me ? 'start' : !S ? 'joining' : who[0] < 2 ? 'invite' : { teams: 'squads', toss: 'toss', bowler: 'attack', over: 'finish' }[S.phase];
   const hold = act && (S?.phase === 'bowler' || S?.phase === 'over');
+  useEffect(() => { refs.current.stopKeys = Boolean(step && !hold); });
   const playing = Boolean(S && data && !['teams', 'toss'].includes(S.phase) && who[0] === 2);
-  const gone = Boolean(S && me && who[0] === 2 && !who[2 - me.seat]);
-  const invitation = me ? `${location.origin}${location.pathname}?room=${me.room}` : '';
+  const gone = Boolean(S && me && who[0] === 2 && !who[watching ? 1 : 2 - me.seat]);
+  const invitation = me ? `${location.origin}${location.pathname}?room=${me.room}` : '', friends = Boolean(me && !me.solo);
+  const past = S && me && !watching ? rivalries(player.matches).find(x => (end.card ? x.id === rivalId(end.card) : x.id === (S.ids[1 - me.seat] || S.names[1 - me.seat]))) : null;
+  const final = Boolean(playing && S.innings === 1 && inn.balls === S.rules.overs * 6 - 1 && ['ready', 'runup', 'ball', 'live'].includes(S.phase));
+  const card = end.card && past ? { ...end.card, tally: me.seat ? [past.lost, past.won] : [past.won, past.lost] } : end.card;
 
   const leave = () => {
-    if (playing && S.phase !== 'over' && !confirm('Leave this match? It cannot be resumed.')) return;
+    if (playing && !watching && S.phase !== 'over' && !confirm('Leave this match? It cannot be resumed.')) return;
     refs.current.link?.close();
     clearMatch();
-    location.href = location.pathname;
+    location.href = me?.club ? 'community.html#pavilion' : location.pathname;
   };
 
   const shareInvite = async () => {
@@ -473,15 +538,15 @@ export function GameApp() {
 
   const exits = (
     <>
-      <button type="button" onClick={leave}>Exit match</button>
-      <a href="./">Home</a>
+      <button type="button" onClick={leave}>{watching ? 'Stop watching' : 'Exit match'}</button>
+      <a href="./" onClick={() => { if (S?.phase === 'over') clearMatch(); }}>Home</a>
     </>
   );
 
   // Derived scoreboard values
   let board = null;
   if (playing && inn && h) {
-    const left = C.OVERS * 6 - inn.balls;
+    const left = S.rules.overs * 6 - inn.balls;
     const target = S.innings ? S.score[1 - S.bat].runs + 1 : 0;
     let from = inn.log.length;
     const full = Math.max(0, Math.ceil(inn.balls / 6) - 1) * 6;
@@ -491,7 +556,7 @@ export function GameApp() {
       from = i;
     }
     const pairLabel = k => {
-      const p = h.batter(k), c = inn.cards[k];
+      const p = k < 0 ? null : h.batter(k), c = inn.cards[k];
       if (!p) return ['', ''];
       return [`${p.name.split(' ').at(-1)} ${c?.runs ?? 0} (${c?.balls ?? 0})${k === inn.striker ? '*' : ''}`, p.hand === 'L' ? 'LHB' : 'RHB'];
     };
@@ -501,15 +566,15 @@ export function GameApp() {
     board = {
       team: h.club(S.bat).name,
       runs: `${inn.runs}/${inn.wickets}`,
-      overs: `${C.overText(inn.balls)} of ${C.OVERS} overs`,
+      overs: `${C.overText(inn.balls)} of ${S.rules.overs} ${S.rules.overs === 1 ? 'over' : 'overs'}`,
       need: S.phase === 'over' ? 'Match over' : target ? `Need ${Math.max(0, target - inn.runs)} off ${left}${S.freeHit ? '. Free hit' : ''}` : S.freeHit ? 'Free hit' : `${S.names[S.bat]} batting`,
       balls: inn.log.slice(from),
-      pair: [pairLabel(inn.striker), pairLabel(inn.partner), bowlerLabel],
+      pair: [pairLabel(inn.striker), pairLabel(inn.partner), bowlerLabel].filter(([a]) => a),
     };
   }
 
   // Derived bowling SVG data
-  const showBowling = Boolean(playing && !batting && ['ready', 'runup'].includes(S.phase) && (!act || S.phase === 'runup') && inn?.bowlers.length);
+  const showBowling = Boolean(playing && bowling && ['ready', 'runup'].includes(S.phase) && (!act || S.phase === 'runup') && inn?.bowlers.length);
   const showBatting = Boolean(playing && batting && ['ready', 'runup', 'ball', 'live'].includes(S.phase) && inn?.bowlers.length);
 
   let bowlingSvg = null;
@@ -532,7 +597,7 @@ export function GameApp() {
     const dist = shot.type === 'block' ? 5 : shot.type === 'loft' ? 58 : 24;
     const tx = -Math.sin(a) * dist * s;
     const ty = 8.75 - Math.cos(a) * dist;
-    const aimed = act?.out ? (act.out.path.length ? 'Run?' : '') : `${{ ground: 'Along the ground', loft: 'In the air', block: 'Block' }[shot.type]}. Hit when the rings meet.`;
+    const aimed = act?.out ? (act.out.path.length ? 'Run?' : '') : `${{ ground: 'Along the ground', loft: 'In the air', block: 'Block' }[shot.type]}. ${S.pro ? 'Watch the ball: no rings.' : 'Hit when the rings meet.'}`;
     battingSvg = { at, tx, ty, aimed };
   }
 
@@ -545,14 +610,14 @@ export function GameApp() {
         id="ground"
         ref={canvasRef}
         aria-hidden="true"
-        onPointerDown={e => { e.preventDefault(); if (S) swing(); }}
+        onPointerDown={e => { e.preventDefault(); if (S) swing(false, pressedAt(e)); }}
       />
 
       {board && (
         <header id="board">
           <div className="total">
             <b id="team">{board.team}</b>
-            <strong id="runs">{board.runs}</strong>
+            <strong id="runs" key={board.runs}>{board.runs}</strong>
             <span id="overs">{board.overs}</span>
           </div>
           <p id="need">{board.need}</p>
@@ -563,7 +628,7 @@ export function GameApp() {
           </ol>
           <p id="pair">
             {board.pair.map(([a, b], i) => (
-              <span key={i} className={i === 2 ? 'v' : undefined}>
+              <span key={i} className={a.startsWith('v ') ? 'v' : undefined}>
                 {a}{' '}
                 <small>
                   {b === 'LHB' ? <abbr title="Left-hand bat">LHB</abbr>
@@ -585,7 +650,13 @@ export function GameApp() {
 
       <div id="cue" ref={cueRef} aria-hidden="true" hidden><i /></div>
 
-      <p id="call" role="status" aria-live="polite">
+      {final && <div className="bars" aria-hidden="true" />}
+      {S && S.rules.best > 1 && playing && step !== 'finish' && <p className="series-bar">{S.names[0]} {S.wins[0]} &ndash; {S.wins[1]} {S.names[1]}</p>}
+      {playing && !step && said && <p key={said.id} className="booth" role="status">{said.text}</p>}
+      {cheers.map(c => <i key={c.id} className="cheer" style={{ left: `${c.x}%` }} aria-hidden="true">{c.e}</i>)}
+      {friends && playing && <div className={`cheers ${batting ? 'up' : ''}`} role="group" aria-label="React">{CHEERS.map(e => <button key={e} type="button" onClick={() => sendMsg({ k: 'cheer', e })}>{e}</button>)}</div>}
+
+      <p id="call" className={callBanner?.kind} role="status" aria-live="polite">
         {callBanner && (
           <>
             {callBanner.big}
@@ -594,45 +665,31 @@ export function GameApp() {
         )}
       </p>
 
+      {step === 'start' && <Chrome page="play" skip="#card" />}
       {step && !hold && (
-        <main id="card" className="sheet">
+        <main id="card" className={`sheet ${step}`}>
           {step === 'start' && (
             <section id="start">
-              <h1>Two-over match</h1>
-              <p>One bowls, one bats, then you swap. Two overs and three wickets each. Play the computer now, or a friend live, wherever they are.</p>
+              <h1>{code('room') ? 'You have been challenged' : 'What are we playing?'}</h1>
               <label htmlFor="name">Your name</label>
-              <input
-                id="name"
-                maxLength={18}
-                autoComplete="nickname"
-                value={name}
-                onChange={e => { setName(e.target.value); saveName(e.target.value); }}
-              />
-              <button
-                id="solo"
-                className="main"
-                type="button"
-                disabled={!readyToStart}
-                onClick={() => enterMatch(soloMatch())}
-              >
-                {data ? 'Play the computer' : 'Loading'}
-              </button>
-              <button
-                id="create"
-                type="button"
-                disabled={!readyToStart}
-                onClick={() => enterMatch(newMatch())}
-              >
-                Play a friend
-              </button>
+              <input id="name" maxLength={18} autoComplete="nickname" value={name} onChange={e => setPlayer({ name: e.target.value })} />
+              {!code('room') && (
+                <>
+                  <Modes rules={rules} onChange={setRules} />
+                  <p className="note">How good is the computer?</p>
+                  <Levels level={level} onChange={setLevel} />
+                  <button id="solo" className="main" type="button" disabled={!readyToStart} onClick={() => enterMatch(tag({ ...soloMatch(), rules, level }))}>{!data ? 'Loading' : rules.mode === 'nets' ? 'Go to the nets' : 'Play the computer'}</button>
+                  {rules.mode !== 'nets' && <button id="create" type="button" disabled={!readyToStart} onClick={() => enterMatch(tag({ ...newMatch(), rules: { ...rules, lobby: true } }))}>Challenge a friend</button>}
+                </>
+              )}
               <form
                 id="join"
                 onSubmit={e => {
                   e.preventDefault();
-                  enterMatch(joinMatch(codeInput.toUpperCase()));
+                  enterMatch(tag(joinMatch(codeInput.toUpperCase())));
                 }}
               >
-                <label htmlFor="code">Or enter your friend&apos;s code</label>
+                <label htmlFor="code">{code('room') ? 'The match code' : 'Or enter your friend\u2019s code'}</label>
                 <div className="row">
                   <input
                     id="code"
@@ -646,16 +703,17 @@ export function GameApp() {
                     value={codeInput}
                     onChange={e => setCodeInput(e.target.value)}
                   />
-                  <button disabled={!readyToStart} type="submit">Join</button>
+                  <button className={code('room') ? 'main' : undefined} disabled={!readyToStart} type="submit">Join</button>
                 </div>
+                <button type="button" disabled={!readyToStart || !/^[A-Za-z]{6}$/.test(codeInput)} onClick={() => enterMatch(watchMatch(codeInput.toUpperCase()))}>Just watch</button>
               </form>
               <p id="error" role="alert">{error}</p>
-              <p><a href="./">Back to the IPL AI Analyst</a></p>
-              <p className="note">Against a friend, moves travel, encrypted, through two free public relay services: HiveMQ and EMQX.</p>
+              <p className="note">{cloudOn ? 'Against a friend, the match server scores every ball.' : 'Against a friend, moves travel, encrypted, through two free public relay services: HiveMQ and EMQX.'}</p>
               <details>
                 <summary>How to play</summary>
                 <p><b>Bowling.</b> Pick a ball, tap the pitch where it should land, then press Bowl. Press Release when the bar reaches the bright mark. The closer you are, the straighter it goes. Too late is a no-ball.</p>
-                <p><b>Batting.</b> The round map shows the field. Tap it to choose where to hit. Then press Hit, or tap the ground, when the closing ring meets the inner one. Inside the dashed circle is along the ground, outside is in the air, and next to the batter is a block.</p>
+                <p><b>Batting.</b> The round map shows the field. Tap it to choose where to hit. Then press Hit, or tap the ground, when the closing ring meets the inner one. Inside the dashed circle is along the ground, outside is in the air, and next to the batter is a block. Miss a straight one and you can be bowled or lbw. Miss a big hit off a spinner and you can be stumped.</p>
+                <p><b>Level.</b> Standard slows the ball to 45% of real speed and shows a ring for timing. Pro runs at 70%, asks for tighter timing and has no ring. Whoever starts the match picks it.</p>
                 <p><b>Running.</b> Press Run once for each run. If the throw arrives first, you are run out.</p>
                 <p><b>Keys.</b> Bowling: arrows move the target, 1 to 4 pick the ball, Space bowls and releases. Batting: arrows aim, L switches between ground and air, B blocks, Space swings, R runs.</p>
               </details>
@@ -664,7 +722,7 @@ export function GameApp() {
 
           {step === 'joining' && (
             <section id="joining">
-              <h2>Joining the match</h2>
+              <h2>{watching ? 'Finding a seat' : 'Joining the match'}</h2>
               <p role="status">Looking for match <b>{me.room}</b>. Your friend needs the match page open on their screen, so ask them to go back to it.</p>
               <button id="cancel" type="button" onClick={leave}>Cancel</button>
             </section>
@@ -678,6 +736,7 @@ export function GameApp() {
               <button id="share" className="main" type="button" disabled={!ready} onClick={shareInvite}>
                 {copied ? 'Link copied' : 'Send link'}
               </button>
+              <a className="wa" href={`https://wa.me/?text=${encodeURIComponent(`Big talk. Two overs. You and me: ${invitation}`)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
               <p>Match code <b id="room">{me.room}</b></p>
               <p id="waiting" className="note" role="status">
                 {ready ? 'Waiting for them to join. Keep this page open.' : 'Getting the match ready.'}
@@ -687,48 +746,15 @@ export function GameApp() {
           )}
 
           {step === 'squads' && data && S && (
-            <section id="squads">
-              <h2>Pick your team</h2>
-              <p id="picked" role="status">
-                {S.teams[1 - me.seat]
-                  ? `${S.names[1 - me.seat]} picked ${data.teams[S.teams[1 - me.seat]].name}.`
-                  : S.teams[me.seat] ? `Waiting for ${S.names[1 - me.seat]} to pick.` : ''}
-              </p>
-              <div id="sides">
-                {Object.entries(data.teams).map(([k, t]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={k === S.teams[me.seat]}
-                    disabled={k === S.teams[1 - me.seat]}
-                    onClick={() => sendMsg({ k: 'team', team: k })}
-                  >
-                    <i style={{ background: KIT[k].shirt }} />
-                    {t.name}
-                  </button>
-                ))}
-              </div>
-            </section>
+            <Lobby S={S} seat={me.seat} look={player} rival={past} online={[who[1], who[2]]} send={sendMsg} teams={Object.entries(data.teams).map(([k, t]) => [k, t.name, KIT[k].shirt])} />
           )}
 
-          {step === 'toss' && S && (
-            <section id="toss">
-              <h2 id="tosshead">
-                {S.tossWon === me.seat ? 'You won the toss' : `${S.names[S.tossWon]} won the toss and is choosing`}
-              </h2>
-              {S.tossWon === me.seat && (
-                <div className="row" id="choose">
-                  <button className="main" type="button" onClick={() => sendMsg({ k: 'choose', bat: true })}>Bat first</button>
-                  <button className="main" type="button" onClick={() => sendMsg({ k: 'choose', bat: false })}>Bowl first</button>
-                </div>
-              )}
-            </section>
-          )}
+          {step === 'toss' && S && <CoinToss key={S.games} S={S} seat={me.seat} send={sendMsg} />}
 
           {step === 'attack' && h && inn && (
             <section id="attack">
               <h2 id="attackhead">
-                {batting ? `${S.names[1 - S.bat]} is choosing a bowler` : 'Who bowls this over?'}
+                {bowling ? 'Who bowls this over?' : `${S.names[1 - S.bat]} is choosing a bowler`}
               </h2>
               <p id="attacknote">
                 {S.innings && !inn.balls
@@ -737,7 +763,7 @@ export function GameApp() {
                     ? 'The same bowler cannot bowl twice in a row.'
                     : `${h.club(S.bat).name} are batting.`}
               </p>
-              {!batting && (
+              {bowling && (
                 <div id="bowlers">
                   {h.bowlersOf(1 - S.bat)
                     .filter(p => p !== inn.bowlers.at(-1))
@@ -753,7 +779,7 @@ export function GameApp() {
                 </div>
               )}
               <div id="crease">
-                {[inn.striker, inn.partner].map(h.batter).filter(Boolean).map(p => (
+                {[inn.striker, inn.partner].filter(k => k >= 0).map(h.batter).filter(Boolean).map(p => (
                   <div key={p.name}>
                     <h3>{p.name}</h3>
                     <Pie split={p.world?.split} faced={p.world?.faced} />
@@ -764,42 +790,7 @@ export function GameApp() {
           )}
 
           {step === 'finish' && h && S?.result && (
-            <section id="finish">
-              <h2 id="winner">
-                {S.result.winner === null
-                  ? S.result.text
-                  : `${S.result.winner === me.seat ? 'You win' : `${S.names[S.result.winner]} wins`} ${S.result.text}`}
-              </h2>
-              <div id="cards">
-                {[1 - S.bat, S.bat].map(i => {
-                  const s = S.score[i];
-                  return (
-                    <table key={i}>
-                      <caption>
-                        {h.club(i).name} {s.runs}/{s.wickets} <small>({C.overText(s.balls)})</small>
-                      </caption>
-                      <tbody>
-                        {Object.entries(s.cards).map(([k, c]) => (
-                          <tr key={k}>
-                            <td>
-                              {h.club(i).players[h.order(i)[k]].name} <small>{c.out ?? 'not out'}</small>
-                            </td>
-                            <td>{c.runs} ({c.balls})</td>
-                          </tr>
-                        ))}
-                        <tr>
-                          <td>Extras</td>
-                          <td>{s.extras}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  );
-                })}
-              </div>
-              <button id="again" className="main" type="button" onClick={() => sendMsg({ k: 'again' })}>
-                Play again
-              </button>
-            </section>
+            <Finish S={S} seat={me.seat} card={card} earned={end.earned} rival={past} line={said?.text} look={player} watching={watching} send={sendMsg} club={me.club} />
           )}
 
           {['squads', 'toss', 'attack', 'finish'].includes(step) && <div className="exits">{exits}</div>}
@@ -863,7 +854,7 @@ export function GameApp() {
               id="bowl"
               className="main"
               type="button"
-              onPointerDown={e => { e.preventDefault(); pressBowl(); }}
+              onPointerDown={e => { e.preventDefault(); pressBowl(pressedAt(e)); }}
               onClick={e => { if (!e.detail) pressBowl(); }}
             >
               {bowlingSvg.busy ? 'Release' : 'Bowl'}
@@ -881,7 +872,7 @@ export function GameApp() {
                 id="hit"
                 className="main"
                 type="button"
-                onPointerDown={e => { e.preventDefault(); swing(); }}
+                onPointerDown={e => { e.preventDefault(); swing(false, pressedAt(e)); }}
                 onClick={e => { if (!e.detail) swing(); }}
               >
                 Hit

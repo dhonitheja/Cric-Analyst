@@ -66,15 +66,71 @@ Add another team: `python scripts/make_squad_template.py "Royal Challengers Beng
 
 ## Two-player match
 
-Play the computer on your own, or a friend live. Two friends play a live match in the browser, on laptops or phones, wherever they are: one bowls, one bats, then they swap. Two overs and three wickets each. Open `game.html` on the website, press "Play a friend" and send your friend the link.
+Play the computer on your own, or a friend live. Two friends play a live match in the browser, on laptops or phones, wherever they are: one bowls, one bats, then they swap. Two overs and three wickets each. Open `game.html` on the website, press "Challenge a friend" and send your friend the link.
 
 - **No server of ours** (`src/engine/link.js`): the page is built to plain static files (`dist/`), so GitHub Pages and Netlify can host it. Moves travel, encrypted with a key made from the match code, through two free public message relays, [HiveMQ](https://www.mqtt-dashboard.com) and [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker). Either one is enough. They come with no guarantee; if both are down, no match can be played.
 - **Playing the computer** (`src/engine/bot.js`) needs no connection. It sends the same messages as a second browser, so rules and physics are shared. It mistimes shots like a casual player: in 1,500 simulated innings it scored about 20 in its two overs, usually between 9 and 30.
 - A wrong match code gives up after 30 seconds with "No match found".
 - The player who starts the match must keep the page open. Either player can refresh and carry on.
-- **Physics** (`src/engine/sim.js`): gravity, air drag, bounce, swing and spin, simplified. The ball travels to the bat at 55% of real speed, because nobody can react to full speed through a screen. After the hit it moves at real speed.
+- **Physics** (`src/engine/sim.js`): gravity, air drag, bounce, swing and spin, simplified. Pace bowlers bowl at about 124 to 144 km/h, by the style on their record. Fielders speed up before they reach full pace, and can dive. The ball travels to the bat at 45% of real speed on the Standard level and 70% on Pro, because few people can react to full speed through a screen. Pro also has a tighter timing window and no timing ring. After the hit the ball moves at real speed.
 - **Skill first:** timing, aim and shot choice decide most of it. The ratings above change the batter's timing window by at most 20% and the bowler's accuracy by at most 32%. Player bodies are generic, not likenesses.
-- **Rules:** wides, no-balls, free hits, catches, bowled, run outs and ties. There is no lbw, stumping, bye or review yet.
+- **Rules:** wides, no-balls, free hits, catches, bowled, run outs and ties. So are lbw, with the ball's path shown, and stumpings off spin. There are no byes or reviews yet.
+
+## Live weather
+
+The Grounds section loads the forecast for the chosen ground and match day from [Open-Meteo](https://open-meteo.com/) (`src/analyst/weather.js`). It needs no key, is free for non-commercial use only and must be credited. The visitor's browser asks Open-Meteo directly, so Open-Meteo sees their IP address. Dew is a rule of thumb that has not been checked against matches, and none of it changes the team sheet.
+
+## Live toss and teams
+
+The "Toss and teams" section compares the named teams with the model's twelve for the same toss. `netlify/functions/match-day.mjs` asks [Sportmonks](https://www.sportmonks.com/cricket-api/indian-premier-league-api/) for today's IPL matches and shares each answer with every visitor for two minutes. Without a key the page shows a sample match, marked as made up.
+
+To connect it:
+
+1. Start a Sportmonks cricket plan that includes the IPL and create an API token.
+2. In Netlify, open the site's environment variables and add `SPORTMONKS_TOKEN` with that token. Never put it in this repository or in the page.
+3. Deploy the site again.
+
+This works on Netlify only, because GitHub Pages cannot run the function or hide a key. The format follows the provider's published IPL example and has not been tried with a real key. Teams count as named once exactly eleven starters are listed.
+
+There is no live pitch data. Each ground and day has a pitch note that visitors write for themselves; it stays in their own browser and does not change the team sheet.
+
+## The Dugout (`community.html`)
+
+A private club for up to ten friends, joined with a six-letter code or a WhatsApp link. No accounts: each browser makes its own signing key on the first visit.
+
+- **Dressing room:** members, who is here now, open challenges to accept or watch, results, head to head.
+- **Talk:** a room for everyone, and rooms for matches and players, with stickers, polls, shared cards, a coin toss and a 3D ground (`src/community/scene.js`).
+- **Predictions:** each club calls the toss, playing eleven, winner and first innings total of real IPL matches, with a table for the whole season (points are in `src/community/predict.js`). Calls stay hidden until they close: toss and eleven 35 minutes before the first ball, the rest at the first ball. Without `SPORTMONKS_TOKEN`, a member adds each match and two members must write down the same result. With it, fixtures and results come from `/api/season` (`netlify/functions/season.mjs`), which has not been run with a real key. The time of a call comes from the caller's own clock, so someone technical could cheat.
+- **League:** everyone plays everyone, then play-offs. Table and net run rate come only from matches both players' browsers report with the same score.
+- **Auction:** a mock auction in play money. Base prices and squad strength come from the ratings that pick the team sheets. Any number of sides can be run by the computer.
+- **Beat the Analyst:** decisions with an answer from the model or the ball-by-ball record.
+
+How it works: every browser keeps the whole club as a list of signed entries and swaps what others are missing, encrypted, through the two relays above (`src/engine/clubLink.js`, `src/community/club.js`). So nobody can write in somebody else's name, and a club catches up whenever two members are online together. It also means that anyone with the code can read the club, there is nobody to moderate it, and a member's browser data is the only copy. Clearing site data makes a new player.
+
+## Matches
+
+| Mode | |
+|---|---|
+| Quick match | Two overs, three wickets |
+| Super over | Six balls, two wickets |
+| Gully cricket | Brick wickets and house rules: one tip one hand, hitting the building is out, a broken window costs runs, last man stands |
+| Best of three | First to two wins |
+| Practice nets | Batting or bowling only, no result |
+
+The computer has four levels. `src/engine/judge.js` works out every ball from what the players did (ball, aim, timing); a player never sends a score. Between friends it runs in the challenger's browser, so a challenger who edits the page could cheat. To rule that out, connect the server below. The other player's choice of ball stays hidden until it is bowled.
+
+Profile, badges, rivalries and leaderboards are counted from finished matches kept in the browser. They are never mixed with IPL statistics.
+
+## Optional match server (Supabase)
+
+Off unless configured. With it, the server judges every ball with the same `judge.js`, keeps results, limits how fast people can act, and players cannot write anything directly. Clubs keep using the relays.
+
+1. Create a Supabase project and switch on anonymous sign-ins (Authentication, Sign in / Providers).
+2. `npx supabase link`, then `npx supabase db push` to run `supabase/migrations`.
+3. `npx supabase functions deploy referee --no-verify-jwt`. The function checks the player's session itself.
+4. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`) in Netlify and build again.
+
+The database rules and the referee's scoring are tested (`tests/test_server.py`), but this has not been run against a live Supabase project. For the database test: `npm install --no-save @electric-sql/pglite`.
 
 ## Backtest: IPL 2025 and 2026
 
@@ -194,7 +250,7 @@ Checked on 1,728 overs from the 7th on in IPL 2025 and 2026 chases, using only e
 
 ```bash
 npm install                                                  # install React and Vite
-npm run dev                                                  # local dev server (index.html and game.html)
+npm run dev                                                  # local dev server (all pages)
 npm run build                                                # production build to dist/
 python -m cricket_ai.world                                   # other T20 data for fields and records, about 45 MB, one minute
 python scripts/export_web.py                                 # rebuild public/data.json after new data, squads or solver changes (about 2.5 minutes)
@@ -244,3 +300,20 @@ GitHub Actions runs everything except the leakage tests, which need the database
 ## Data
 
 Ball-by-ball data from [Cricsheet](https://cricsheet.org), used under the Open Data Commons Attribution License.
+
+## Auction Adda (`/auction-adda`)
+
+A watch party for the real IPL auction. Code in `src/adda/`, its own page, nothing shared with the match game.
+
+- `engine.js` and `meme.js` are the rules. A party is one ordered list of events; an authority checks each action and adds to the list, and every screen folds the same list. Predictions stay with the authority until they lock.
+- `score.js` works out points, receipts, moods, report cards and awards from that list. `lines.js` holds the roasts.
+- **Without Supabase** (`room.js`) the host's browser is the authority. The host's page has to stay open; actions wait and are sent again when it comes back. Actions are signed, everything is encrypted with a key made from the party code, and predictions are encrypted to the host alone. Two limits: a host with developer tools could read sealed predictions, and somebody removed from a party still knows its code, so start a new party to shut them out completely.
+- **With Supabase** (`cloud.js`) the edge function `adda` is the authority, so neither limit applies. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, turn on anonymous sign-ins, run the migrations and deploy the function.
+- **Sales** are typed in by the host, or come from a licensed feed through `netlify/functions/auction-live.mjs`. The rehearsal uses made-up players and is labelled on every screen.
+
+### Meme Dugout
+
+- `links.js` recognises Instagram, X, YouTube, GIPHY and Tenor links and keeps only the kind and the post's number. Player addresses are built from those, never taken from a message. Other https links become a card with a button.
+- Posts play in each platform's own frame, sandboxed, after a press of Play. Names and "deleted or private" come from the official oEmbed answers. No platform HTML or script runs in the page, and no media is copied.
+- Pictures are checked by content, redrawn as a JPEG of at most 110 kB (which drops location data) and named by their SHA-256. They go over the encrypted link, or into a private Supabase bucket. An animated GIF file cannot be uploaded; share its GIPHY or Tenor link.
+- `public/adda.webmanifest` makes the page installable and adds it to Android's share menu. iPhones do not offer that to websites, so paste the link there. There is no offline mode: a party needs a connection.

@@ -52,7 +52,54 @@ def test_late_release_is_a_no_ball_and_good_timing_is_accurate():
 
 def test_missing_a_straight_ball_is_bowled_and_a_wide_is_a_wide():
     r = js(SETUP + "return [[0, null], [0, { type: 'ground', angle: 0, err: .5 }], [-.5, null], [-1.3, null]].map(([x, shot]) => C.play(good(x, -6), right, shot, far).how);")
-    assert r == ["bowled", "bowled", "left", "wide"]
+    assert set(r[:2]) <= {"bowled", "lbw"} and r[2:] == ["left", "wide"]
+
+
+def test_lbw_follows_the_law():
+    """In line and hitting is out, unless it pitched outside leg, or hit outside off with a shot offered."""
+    r = js(SETUP + """const at = (x, z, hit) => { let d = good(x, z), lo = -40, hi = 40;      // bend the ball until it reaches the batter at x = hit
+          for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2, f = C.flight({ ...d, turn: mid }); if (f.at(f.bat)[0] < hit) lo = mid; else hi = mid; } return { ...d, turn: lo }; };
+        const inline = at(0, -6, .02);
+        return [C.lbw(inline, false, true), C.lbw(at(.4, -6, .1), false, true), C.lbw(at(.4, -6, .1), true, true), C.lbw(at(-.6, -6, -.2), false, true), C.lbw(at(-.6, -6, -.2), false, false), C.lbw(at(0, 1, 0), false, true)].map(o => o.how);""")
+    assert r == ["lbw", "pads", "lbw", "pads", "lbw", "pads"]      # the last one is short and goes over
+
+
+def test_pace_follows_the_bowlers_style_and_air_slows_the_ball():
+    speeds = js("""return ['Right-arm fast', 'Right-arm fast-medium', 'Left-arm medium-fast', 'Right arm medium'].map(style => { let s = 0;
+          for (let i = 0; i < 200; i++) s += C.kph(C.delivery({ kind: 'pace', style, bowl: [0, 0, 0] }, 'straight', { x: 0, z: -4 }, 0, i)); return s / 200; });""")
+    assert speeds == sorted(speeds, reverse=True) and 140 < speeds[0] < 148 and 120 < speeds[3] < 128
+    arrive, plain = js(SETUP + "const d = good(), f = C.flight(d); return [f.bounce, 13.1 / d.speed];")
+    assert 1.03 < arrive / plain < 1.08
+
+
+def test_pro_level_is_faster_tighter_and_only_the_starter_picks_it():
+    r = js(SETUP + """const s = C.fresh(1), pro = C.next(s, { k: 'level', by: 0, pro: true }); let easy = 0, hard = 0;
+        for (let i = 0; i < 300; i++) { const shot = { type: 'ground', angle: 0, err: .23 }, d = { ...good(-.3), seed: i }; easy += C.play(d, right, shot, far).path.length > 0; hard += C.play({ ...d, pro: true }, right, shot, far).path.length > 0; }
+        return [s.pro, pro.pro, C.next(s, { k: 'level', by: 1, pro: true }).pro, C.slow({ pro: true }) > C.slow({}), easy > hard, ball(start(pro), {}).pro];""")
+    assert r == [False, True, False, True, True, True]
+
+
+def test_a_well_hit_straight_drive_usually_beats_the_bowler():
+    stopped = js(SETUP + """const f = [[-.75, 6.6, 'bowler'], [0, -60, '']]; let n = 0;
+        for (let i = 0; i < 300; i++) { const o = C.play({ ...good(-.1, -4), seed: i }, right, { type: 'ground', angle: 0, err: 0 }, f); n += o.who === 0 && o.at < 1; } return n / 300;""")
+    assert .05 < stopped < .5
+
+
+def test_outcomes_match_the_ipl():
+    """Computer against computer with real squads, compared with overs 19 and 20 of IPL 2024 to 2026 (first innings, 2,453 balls)."""
+    r = node(f"""import fs from 'node:fs'; import * as C from {json.dumps((ENGINE / 'sim.js').as_uri())}; import * as B from {json.dumps((ENGINE / 'bot.js').as_uri())}; import {{ spotsFor }} from {json.dumps((ENGINE / 'fields.js').as_uri())};
+    const D = JSON.parse(fs.readFileSync({json.dumps(str(PUBLIC / 'data.json'))})), keys = Object.keys(D.teams), roll = C.dice(77), pick = l => l[Math.floor(roll() * l.length)], n = {{ runs: 0, legal: 0, W: 0 }};
+    for (let i = 0; i < 12000; i++) {{
+      const a = D.teams[pick(keys)], b = D.teams[pick(keys)], w = b.players[pick(b.sheets[''].BAT_FIRST.sequence)], q = a.players[a.sheets[''].BAT_FIRST.order[Math.floor(roll() * 5)]], left = q.hand === 'L';
+      const field = [...spotsFor(D.fields, q, w, pick(['MID', 'DEATH']), pick(['attack', 'standard', 'defend'])).map(p => [p.x, p.z, '']), [(/left/i.test(w.style) ? 1 : -1) * .75, 6.6, 'bowler'], [left ? .5 : -.5, w.kind === 'pace' ? -17.5 : -11.8, 'keeper']];
+      const k = B.pickBall(w, left, roll), d = C.delivery(w, k.ball, k.aim, k.tap, Math.floor(roll() * 2 ** 31)), o = C.play(d, q, B.pickShot(d, q, field, roll), field), v = C.verdict(d, q, o, B.pickRuns(o, roll), false);
+      if (v.extra) continue;
+      n.legal++; n.runs += v.runs; const key = v.wicket ? 'W' : v.runs; n[key] = (n[key] ?? 0) + 1;
+    }} console.log(JSON.stringify(n));""")
+    share = {k: 100 * r[k] / r["legal"] for k in ("0", "1", "2", "4", "6", "W")}
+    ipl = {"0": 19.3, "1": 31.0, "2": 9.7, "4": 15.6, "6": 12.6, "W": 11.4}
+    assert all(abs(share[k] - ipl[k]) < 4 for k in ipl), share
+    assert 9.5 < 6 * r["runs"] / r["legal"] < 12.5
 
 
 def test_wides_depend_on_the_batters_hand():

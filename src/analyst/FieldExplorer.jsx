@@ -159,11 +159,13 @@ export function FieldExplorer({
   );
 
   return (
-    <section id="duels" className="band alt">
+    <section id="duels" className="band">
       <div className="wrap">
-        <p className="eyebrow">Tactical fielding &amp; matchups</p>
+        <div className="scene">
         <h2>Set the field</h2>
         <p className="measure">Pick any batter and bowler to see where all eleven fielders could stand.</p>
+        </div>
+        <div className="slab">
         <div className="matchup-bar">
           <label className="against">
             Your team{' '}
@@ -472,6 +474,7 @@ export function FieldExplorer({
         <p className="note measure">
           This is history, not a forecast. In our tests, past meetings barely predicted the next one, so they do not affect the team above.
         </p>
+        </div>
       </div>
     </section>
   );

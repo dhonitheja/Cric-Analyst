@@ -45,12 +45,11 @@ export function RecordsSection({ data, stats, photos }) {
   const shown = all ? rows : rows.slice(0, FIRST);
 
   return (
-    <section id="records" className="band alt">
+    <section id="records" className="band">
       <div className="wrap">
-        <div className="section-head">
+        <div className="scene section-head">
           <div>
-            <p className="eyebrow">IPL career &amp; venue totals</p>
-            <h2>Runs, wickets, no-balls &amp; grounds</h2>
+            <h2>Runs, wickets, no{'\u2011'}balls &amp; grounds</h2>
             <p className="measure">
               All-time IPL totals across the current ten squads and every ground with 5+ matches. Cricsheet does not record clock time per over, so ground rate averages are shown as <strong>runs per over</strong>.
             </p>
@@ -70,6 +69,7 @@ export function RecordsSection({ data, stats, photos }) {
           )}
         </div>
 
+        <div className="slab">
         <div className="rec-controls">
           <div className="seg" id="rec-tabs" role="group" aria-label="Records view">
             {[['bat', 'Batters'], ['bowl', 'Bowlers'], ['grounds', 'Grounds']].map(([k, lbl]) => (
@@ -227,6 +227,7 @@ export function RecordsSection({ data, stats, photos }) {
                 : `Showing ${shown.length} of ${rows.length} grounds with 5+ IPL matches (renamed grounds merged, e.g. Bangalore/Bengaluru and Feroz Shah Kotla/Arun Jaitley). All dismissal types including run outs are counted on grounds.`}
           </p>
         )}
+        </div>
       </div>
     </section>
   );

@@ -12,7 +12,8 @@ Give it an IPL squad and it picks the best team it can: the playing XI, the Impa
 - **Answers "Why not him?"** for any player it left out.
 - **Helps plan a match:** suggested fields, which bowlers to attack, and what each ground favours.
 - **Shows IPL records** for batters, bowlers and grounds.
-- **Has a two-over match to play**, against the computer or a friend online.
+- **Has a two-over match to play**, against the computer or a friend online, with super overs, gully rules and a best of three.
+- **Has the Dugout**, a private club for friends: chat, predictions on real IPL matches, leagues, mock auctions, badges and rivalries.
 
 ## How it works
 
