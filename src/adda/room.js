@@ -1,7 +1,7 @@
 /* A live party with no server of ours. The host's browser is the authority: it checks every action, puts it on the list and sends the list
    to everyone, encrypted, through the same free relays as a friends' match (see engine/link.js). Every action is signed by the browser
    that sent it, and predictions are sealed so that only the host's browser can open them. */
-import { RELAYS, mqtt, secrets } from '../engine/link.js';
+import { BLOCKED, RELAYS, mqtt, secrets } from '../engine/link.js';
 import { identity } from '../engine/clubLink.js';
 import { PIC, album, genuine, hash } from './pics.js';
 import { CHEERS, START, authority, fold, newSecret, step } from './engine.js';
@@ -29,7 +29,7 @@ const BEAT = 4000, AWAY = 11000, PAGE = 60, PART = 12000;
     start: only for the host, {k: 'room', ...} the first time. Returns {send(action), cheer(emoji), close()}; send gives '' or why not. */
 export function openParty(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me = identity(), store = { kept, keep }, pics = album, beat = BEAT, now = Date.now } = {}) {
   const old = store.kept(code); let log = old?.log ?? [], state = fold(log), secret = hosting ? old?.secret ?? newSecret() : null, pair = null, box = null, who, safe, nets = [], stopped = false, told = '', heard = 0, ups = 0, link = 'joining', busy = Promise.resolve(), out = Promise.resolve(), n = 0, saver;
-  const wait = new Map(), done = new Map(), seen = new Map(), strikes = [], run = Math.random().toString(36).slice(2, 10);           // run: this opening of the page
+  const opened = now(), wait = new Map(), done = new Map(), seen = new Map(), strikes = [], run = Math.random().toString(36).slice(2, 10);           // run: this opening of the page
   const say = s => { if (s !== link) { link = s; on.status(s); } }, save = () => { clearTimeout(saver); saver = null; if (store.keep(code, { log, hosting, at: now(), ...(hosting && { secret }) }) === false) on.note('This browser is not saving the party. Keep this page open.'); };
   const change = () => { saver ??= setTimeout(save, 300); on.state(state); };
   const post = d => { out = out.then(async () => { if (stopped || !safe) return; const bytes = await seal(safe.key, d); nets.forEach(x => x.send(`${safe.topic}/adda`, bytes)); }).catch(() => {}); };
@@ -119,6 +119,7 @@ export function openParty(code, on, { hosting = false, relays = RELAYS, relay = 
     busy = busy.then(async () => { if (stopped) return; let d; try { d = await unseal(safe.key, bytes); } catch { return; } if (!d || stopped) return; if (typeof d.want === 'string') { give(d.want); return; } if (typeof d.pic === 'string') { await take(d); return; } await (hosting ? asHost(d) : asGuest(d)); }).catch(() => {}); };
   const timer = setInterval(() => {
     if (!box || stopped) return;
+    if (!ups && now() - opened > BLOCKED) say('off');                                  // it keeps trying, and up() below takes this back
     for (const w of wanted.values()) if (now() - w.at > beat * 1.5) want(w);
     if (hosting) { hb(); return; }
     hi(false); if (heard && now() - heard > AWAY) say('away'); else if (!heard && ups && now() - ups > 20000) say('none');
@@ -128,7 +129,7 @@ export function openParty(code, on, { hosting = false, relays = RELAYS, relay = 
   const begun = Promise.all([me, secrets(code), crypto.subtle.generateKey(ECDH, false, ['deriveKey'])]).then(async ([m, s, keys]) => {
     who = m; safe = s; pair = keys; box = { pub: b64(await crypto.subtle.exportKey('raw', keys.publicKey)) }; if (stopped) return;
     if (hosting) roll();
-    nets = relays.map(url => relay(url, `${s.topic}/adda`, { hear, up() { if (stopped) return; ups ||= now(); if (hosting) { say('live'); hb(); page(Math.max(0, log.length - 1)); } else hi(true); } }));
+    nets = relays.map(url => relay(url, `${s.topic}/adda`, { hear, up() { if (stopped) return; ups ||= now(); if (hosting) { say('live'); hb(); page(Math.max(0, log.length - 1)); } else { if (link === 'off') say('joining'); hi(true); } } }));
   }).catch(() => say('off'));
   if (typeof addEventListener === 'function') addEventListener('pagehide', save);
   return {

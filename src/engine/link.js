@@ -1,5 +1,5 @@
-/* Joins two browsers with no server of ours. Every move travels, encrypted, through two free public message relays (MQTT), so it
-   works on any network that can open web pages, and one relay can be down.
+/* Joins two browsers with no server of ours. Every move travels, encrypted, through three free public message relays (MQTT). Any one
+   is enough. Office, school and hotel networks often block unusual ports, so one of the three uses 443, the port of every website.
    The player who started the match keeps the list of messages and sends it out, so both screens see the same order. */
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', PING = 2000, QUIET = 7000, MAX = 4000;   // no I, L or O: easy to misread
 const random = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => LETTERS[x % LETTERS.length]).join('');
@@ -62,7 +62,9 @@ export class Guest {
 }
 
 /* ---------- the free relays: a minimal MQTT 3.1.1 client over a secure websocket ---------- */
-export const RELAYS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+export const BLOCKED = 20000;                                                  // no relay after this long: tell the person
+// public:public is the sign-in shiftr.io publishes for everyone, not a secret. The messages are encrypted before they get there.
+export const RELAYS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://public:public@public.cloud.shiftr.io/mqtt'];
 const utf = new TextEncoder(), text = s => { const b = utf.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
 export function frame(type, body) {
   const size = []; let n = body.length;
@@ -82,13 +84,14 @@ export function frames(bytes) {
 }
 /** One relay. Reconnects by itself, also after a phone has slept. */
 export function mqtt(url, topic, { up, hear }) {
+  const { username, password, protocol, host, pathname } = new URL(url), address = `${protocol}//${host}${pathname}`;
   let ws, live = false, closed = false, last = 0, rest = new Uint8Array(0), retry;
   const put = (type, body) => { if (ws?.readyState === 1) ws.send(frame(type, body)); };
   function open() {
     if (closed) return;
     clearTimeout(retry);
-    live = false; last = Date.now(); rest = new Uint8Array(0); const mine = ws = new WebSocket(url, 'mqtt'); ws.binaryType = 'arraybuffer';
-    ws.onopen = () => put(0x10, [...text('MQTT'), 4, 2, 0, 60, ...text('ca' + random(18))]);
+    live = false; last = Date.now(); rest = new Uint8Array(0); const mine = ws = new WebSocket(address, 'mqtt'); ws.binaryType = 'arraybuffer';
+    ws.onopen = () => put(0x10, [...text('MQTT'), 4, username ? 0xc2 : 2, 0, 60, ...text('ca' + random(18)), ...(username ? [...text(username), ...text(password)] : [])]);
     ws.onmessage = e => {
       if (mine !== ws) return;
       const got = new Uint8Array(e.data), all = new Uint8Array(rest.length + got.length); all.set(rest); all.set(got, rest.length);
@@ -160,7 +163,7 @@ export function connect(match, on, save, { relays = RELAYS, relay = mqtt, wait =
   // asked is kept with the match, so refreshing the page does not start the wait again.
   function dial() { lastDial = Date.now(); if (!match.joined && !match.asked) { match.asked = lastDial; safeSave(); } mine = call(random(12)); side.synced = false; side.conn = null; mine.send({ hello: match.token, ...(match.seat === 2 && { watch: true }) }); }
   const beat = setInterval(() => {
-    if (!ready) { if (Date.now() - since > 25000) fail('Could not reach the free relay services. Check the internet connection and try again.'); return; }
+    if (!ready) { if (Date.now() - since > 25000) fail('Could not reach other players. This network may be blocking the connection. Try mobile data or another Wi-Fi, then start again.'); return; }
     if (hosting) { for (const [id, c] of calls) if (Date.now() - c.heard > QUIET) { calls.delete(id); side.lost(c); } else c.send({ ping: 1 }); return; }
     if (Date.now() - mine.heard <= (side.conn ? QUIET : 6000)) { if (side.conn) mine.send({ ping: 1 }); return; }
     if (side.conn) on.who([2, false, true]);

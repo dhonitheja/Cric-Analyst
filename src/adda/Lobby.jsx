@@ -74,7 +74,7 @@ export function Lobby({ onOpen, onJoin }) {
             <li key={p.code}><button type="button" onClick={() => onJoin(p.code)}><b>{room?.name ?? p.code}</b><small>{new Date(p.log[0].at).toLocaleDateString()}, {p.hosting ? 'you hosted' : 'guest'}, {sales.length} sold{sales.length ? `, ${crore(sales.reduce((n, e) => n + e.b.amount, 0))}` : ''}</small></button><button type="button" className="quiet" aria-label={`Remove ${room?.name ?? p.code} from this browser`} onClick={() => { if (confirm(`Remove ${room?.name ?? p.code} from this browser?${p.hosting && !cloudOn ? ' You are the host, so the party closes for everyone.' : ''}`)) { forget(p.code); setOld(parties()); } }}>Remove</button></li>
           ); })}</ul></>}
           <Install />
-          <p className="fine">{cloudOn ? 'Parties are kept on this site\u2019s server. Only people with the code can read them.' : 'There is no server in the middle: the host\u2019s browser runs the party, so their page has to stay open. Everything travels encrypted through two free public relays. Anyone with the code can come in, so share it only with friends.'}</p>
+          <p className="fine">{cloudOn ? 'Parties are kept on this site\u2019s server. Only people with the code can read them.' : 'There is no server in the middle: the host\u2019s browser runs the party, so their page has to stay open. Everything travels encrypted through free public relays. Anyone with the code can come in, so share it only with friends.'}</p>
         </section>
       </div>
     </main>

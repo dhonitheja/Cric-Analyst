@@ -68,7 +68,7 @@ Add another team: `python scripts/make_squad_template.py "Royal Challengers Beng
 
 Play the computer on your own, or a friend live. Two friends play a live match in the browser, on laptops or phones, wherever they are: one bowls, one bats, then they swap. Two overs and three wickets each. Open `game.html` on the website, press "Challenge a friend" and send your friend the link.
 
-- **No server of ours** (`src/engine/link.js`): the page is built to plain static files (`dist/`), so GitHub Pages and Netlify can host it. Moves travel, encrypted with a key made from the match code, through two free public message relays, [HiveMQ](https://www.mqtt-dashboard.com) and [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker). Either one is enough. They come with no guarantee; if both are down, no match can be played.
+- **No server of ours** (`src/engine/link.js`): the page is built to plain static files (`dist/`), so GitHub Pages and Netlify can host it. Moves travel, encrypted with a key made from the match code, through three free public message relays, [HiveMQ](https://www.mqtt-dashboard.com), [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) and [shiftr.io](https://www.shiftr.io/try). Any one is enough. The last one uses port 443, for networks that block unusual ports. They come with no guarantee; if none can be reached, no match can be played.
 - **Playing the computer** (`src/engine/bot.js`) needs no connection. It sends the same messages as a second browser, so rules and physics are shared. It mistimes shots like a casual player: in 1,500 simulated innings it scored about 20 in its two overs, usually between 9 and 30.
 - A wrong match code gives up after 30 seconds with "No match found".
 - The player who starts the match must keep the page open. Either player can refresh and carry on.
@@ -105,7 +105,7 @@ A private club for up to ten friends, joined with a six-letter code or a WhatsAp
 - **Auction:** a mock auction in play money. Base prices and squad strength come from the ratings that pick the team sheets. Any number of sides can be run by the computer.
 - **Beat the Analyst:** decisions with an answer from the model or the ball-by-ball record.
 
-How it works: every browser keeps the whole club as a list of signed entries and swaps what others are missing, encrypted, through the two relays above (`src/engine/clubLink.js`, `src/community/club.js`). So nobody can write in somebody else's name, and a club catches up whenever two members are online together. It also means that anyone with the code can read the club, there is nobody to moderate it, and a member's browser data is the only copy. Clearing site data makes a new player.
+How it works: every browser keeps the whole club as a list of signed entries and swaps what others are missing, encrypted, through the relays above (`src/engine/clubLink.js`, `src/community/club.js`). So nobody can write in somebody else's name, and a club catches up whenever two members are online together. It also means that anyone with the code can read the club, there is nobody to moderate it, and a member's browser data is the only copy. Clearing site data makes a new player.
 
 ## Matches
 

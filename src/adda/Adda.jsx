@@ -51,7 +51,7 @@ function Room({ code, hosting, first, books, onLeave, gift, onGift }) {
   const [read, setRead] = useState(0), side = tab === 'stage' ? 'talk' : tab, news = s.chat.filter(m => m.id > read && m.by !== me).length; useEffect(() => { if (tab === 'talk') setRead(s.chat.at(-1)?.id ?? 0); }, [tab, s.chat]);
   const link = `${location.origin}${location.pathname}#${code}`, invite = `Watch the IPL auction with me in ${s.name || 'Auction Adda'}. Bring opinions: ${link}`;
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { prompt('Copy this link', link); } };
-  const say = { joining: 'Finding the hall\u2026', live: '', away: 'Lost the host. Trying again; nothing you typed is thrown away.', none: `Nobody is hosting ${code} right now. Check the code, or ask the host to open their page. This page keeps trying.`, off: 'This browser could not connect. Check the internet and refresh.' }[status];
+  const say = { joining: 'Finding the hall\u2026', live: '', away: 'Lost the host. Trying again; nothing you typed is thrown away.', none: `Nobody is hosting ${code} right now. Check the code, or ask the host to open their page. This page keeps trying.`, off: 'Could not connect. You may be offline, or this network may be blocking it. Try mobile data or another Wi-Fi. This page keeps trying.' }[status];
   const banned = s.banned.includes(me);
   return (
     <Meme.Provider value={ctx}>

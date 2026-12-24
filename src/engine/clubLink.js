@@ -1,7 +1,7 @@
 /* A private club: up to ten friends, one six-letter code, no server of ours. Every browser keeps the whole notebook of signed entries
    and swaps what the others are missing, encrypted, through the same free relays as a match. So the club works whenever any two
    members are online, and nobody can write as somebody else: an entry carries its author's signature. */
-import { RELAYS, mqtt, secrets } from './link.js';
+import { BLOCKED, RELAYS, mqtt, secrets } from './link.js';
 
 const utf = new TextEncoder(), SIGN = { name: 'ECDSA', namedCurve: 'P-256' }, HASH = { name: 'ECDSA', hash: 'SHA-256' };
 export const LIMITS = { entry: 6000, author: 1500, members: 10, perMinute: 60 };
@@ -91,7 +91,7 @@ export function openClub(code, on, { relays = RELAYS, relay = mqtt, me = identit
   }).catch(() => {}); };
   const onStore = e => { if (e.key === shelf(code) && keep) { const next = new Notebook(code, load(code)); if (next.last > book.last) { book = next; on.change(book.all); } } };   // the same club in another tab
   if (typeof addEventListener === 'function') addEventListener('storage', onStore);
-  const timer = setInterval(() => { if (who && safe && !(typeof document !== 'undefined' && document.hidden)) hi(false); roll(); }, beat);
+  const opened = Date.now(), timer = setInterval(() => { if (!ups && Date.now() - opened > BLOCKED) on.state('off'); if (who && safe && !(typeof document !== 'undefined' && document.hidden)) hi(false); roll(); }, beat);
   on.change(book.all); on.state('joining');
   Promise.all([me, secrets(code)]).then(([m, s]) => {
     if (stopped) return;

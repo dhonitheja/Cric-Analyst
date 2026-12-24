@@ -708,7 +708,7 @@ export function GameApp() {
                 <button type="button" disabled={!readyToStart || !/^[A-Za-z]{6}$/.test(codeInput)} onClick={() => enterMatch(watchMatch(codeInput.toUpperCase()))}>Just watch</button>
               </form>
               <p id="error" role="alert">{error}</p>
-              <p className="note">{cloudOn ? 'Against a friend, the match server scores every ball.' : 'Against a friend, moves travel, encrypted, through two free public relay services: HiveMQ and EMQX.'}</p>
+              <p className="note">{cloudOn ? 'Against a friend, the match server scores every ball.' : 'Against a friend, moves travel, encrypted, through free public relay services: HiveMQ, EMQX and shiftr.io.'}</p>
               <details>
                 <summary>How to play</summary>
                 <p><b>Bowling.</b> Pick a ball, tap the pitch where it should land, then press Bowl. Press Release when the bar reaches the bright mark. The closer you are, the straighter it goes. Too late is a no-ball.</p>

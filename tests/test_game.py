@@ -250,6 +250,18 @@ def test_relay_packets_survive_being_joined_and_cut():
     assert sizes == [0, 5, 127, 128, 20000] and set(kinds) == {3} and left == 0
 
 
+def test_a_relay_gets_its_sign_in_but_never_in_the_address():
+    code = f"import {{ RELAYS, mqtt, frames }} from {json.dumps((ENGINE / 'link.js').as_uri())};" + """
+    const got = []; globalThis.WebSocket = class { constructor(url) { this.url = url; this.readyState = 1; setTimeout(() => this.onopen()); }
+      send(b) { const { body } = frames(b).list[0], at = 10, parts = []; for (let i = at; i < body.length;) { const n = body[i] * 256 + body[i + 1]; parts.push(new TextDecoder().decode(body.slice(i + 2, i + 2 + n))); i += 2 + n; } got.push([this.url, body[7], parts.slice(1)]); } close() {} };
+    RELAYS.forEach(u => mqtt(u, 't', { up() {}, hear() {} })); setTimeout(() => { console.log(JSON.stringify(got)); process.exit(); }, 50);"""
+    r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    plain, plain2, web = json.loads(r.stdout)
+    assert plain[1:] == plain2[1:] == [2, []] and "@" not in web[0] and web[1:] == [0xC2, ["public", "public"]]
+    assert re.fullmatch(r"wss://[^/:]+/mqtt", web[0])                          # port 443: other ports are blocked on many networks
+
+
 def test_two_browsers_play_through_relays_that_copy_drop_and_scramble():
     """Both relays carry everything; one then dies. Nothing is lost, doubled or readable on the way."""
     code = LINK + """
