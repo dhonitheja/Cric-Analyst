@@ -6,14 +6,24 @@ Give it an IPL squad and it picks the best team it can: the playing XI, the Impa
 
 ## What it does
 
+### Pick a team
+
 - **Picks a team** for each of the ten IPL 2027 squads, batting first or bowling first.
 - **Follows the rules:** four overseas players at most, four overs per bowler, a wicketkeeper, and nobody bowling two overs in a row.
 - **Re-picks the team** when you rule a player out.
 - **Answers "Why not him?"** for any player it left out.
 - **Helps plan a match:** suggested fields, which bowlers to attack, and what each ground favours.
 - **Shows IPL records** for batters, bowlers and grounds.
-- **Has a two-over match to play**, against the computer or a friend online, with super overs, gully rules and a best of three.
-- **Has the Dugout**, a private club for friends: chat, predictions on real IPL matches, leagues, mock auctions, badges and rivalries.
+- **Shows match day conditions:** a weather forecast for the stadium and a pitch note you write yourself. The real toss and playing XI need a data key (see below); without one the page shows a labelled sample.
+
+### Play and meet friends
+
+- **A short match in 3D**, against the computer or a friend online: two overs, a super over, gully cricket, a best of three, or practice in the nets.
+- **The Dugout**, a private club for friends: chat, stickers, predictions on real IPL matches, leagues, mock auctions, badges and rivalries.
+- **Auction Adda**, a watch party for the real IPL auction. Join with a six-letter code, seal your predictions before each sale, react, roast and collect awards. The host enters each sale, and a rehearsal with made-up players is always labelled.
+- **Meme Dugout**, inside Auction Adda. Share Instagram, X, YouTube and GIF links that play in their own official players, make memes, and hold 60-second meme battles.
+
+Nobody needs an account. Without a server, the host's page has to stay open during an Auction Adda party.
 
 ## How it works
 
@@ -41,6 +51,20 @@ python -m cricket_ai.pick configs/squads/ipl_2027/csk.json    # pick a team
 npm install
 npm run dev                                                   # open the website locally
 ```
+
+To run the tests, first `npm run build`, then `python -m pytest -q`.
+
+### Optional connections
+
+The website works without any of these. Add them to the site's environment variables in Netlify. The two `VITE_` settings also work locally in a `.env.local` file; see `.env.example`.
+
+| Setting | What it adds |
+| --- | --- |
+| `SPORTMONKS_TOKEN` | Real toss and playing XI on match day |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Matches and Auction Adda parties run by a server, once the files in `supabase/` are set up |
+| `AUCTION_FEED_URL`, `AUCTION_FEED_TOKEN` | Live auction sales from a feed you hold a licence for |
+
+Never put a Supabase service role key in a `VITE_` setting: those are visible to everyone.
 
 Full method, test results and limits: [docs/details.md](docs/details.md).
 
