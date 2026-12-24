@@ -6,7 +6,7 @@ export const KIT = {
   dc: { shirt: '#2a62d6', trousers: '#173f94', trim: '#e0322e' },
   gt: { shirt: '#26375f', trousers: '#1d2b4d', trim: '#c9a65a' },
   kkr: { shirt: '#552f98', trousers: '#432478', trim: '#e0b94a' },
-  lsg: { shirt: '#b3182c', trousers: '#1f3586', trim: '#d9b35b' },
+  lsg: { shirt: '#1f56a8', trousers: '#173f80', trim: '#f0812b' },
   mi: { shirt: '#0b5cad', trousers: '#0a4e94', trim: '#d9b35b' },
   pbks: { shirt: '#d8232a', trousers: '#c21d24', trim: '#d5d8dd' },
   rcb: { shirt: '#c8102e', trousers: '#191c26', trim: '#d9b35b' },

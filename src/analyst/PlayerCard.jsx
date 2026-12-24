@@ -56,6 +56,7 @@ export function PlayerCard({ p, team, data, photos, stats, sheet, squad, pieAt, 
         <div>
           <h2>{q.name}</h2>
           <p className="role">{roleOf(q)}</p>
+          <p><a href={`community.html#${encodeURIComponent('p-' + p)}`}>Talk about {q.name}</a></p>
         </div>
       </div>
       {photos[p] && (

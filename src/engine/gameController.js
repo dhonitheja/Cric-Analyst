@@ -11,7 +11,9 @@ const swingLegs = t => { const c = (t * 4.4) % 2; return c > 1 ? 2 - c : c; };
 export function createGameController(canvas, { getCueEl, getMeterEl, getState, onAutoBowl, onAutoLeave, onBallDone }) {
   const G = createGround(canvas);
   const { renderer, scene, camera, key, figure, dress } = G;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  const touch = matchMedia('(pointer: coarse)').matches;
+  let sharp = Math.min(devicePixelRatio, touch ? 1.25 : 1.5), slowFrames = 0, frames = 0;
+  renderer.setPixelRatio(sharp);
   G.setTheme(false);
   G.paintCrowd('mi');
   key.target.position.z = -2;
@@ -28,6 +30,45 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
   ball.castShadow = true;
   ball.visible = spot.visible = false;
   scene.add(ball, spot);
+  // Ball tracking: the path of a ball that hit the pads or the stumps, drawn on to the wicket
+  const BEADS = 70, trail = new T.InstancedMesh(
+    new T.SphereGeometry(0.045, 10, 8), new T.MeshBasicMaterial({ color: '#ff5a36', depthTest: false, transparent: true, opacity: 0.85 }), BEADS);
+  const spotAt = new T.Matrix4();
+  trail.frustumCulled = false; trail.renderOrder = 5; trail.visible = false;
+  scene.add(trail);
+  const tracked = act => ['lbw', 'pads', 'bowled'].includes(act?.out?.how);
+  function track(act, f, tl) {
+    trail.visible = tracked(act) && tl > 0.35;
+    if (!trail.visible) return;
+    if (act.traced !== f) {
+      act.traced = f;
+      for (let i = 0; i < BEADS; i++) trail.setMatrixAt(i, spotAt.makeTranslation(...f.at(f.stumps * i / (BEADS - 1))));
+      trail.instanceMatrix.needsUpdate = true;
+    }
+    trail.count = Math.ceil(BEADS * part(tl, 0.35, 1.25));
+  }
+
+  /* The street round the ground in gully cricket: a building and a lit window where the rules say they are, and brick wickets. */
+  const street = new T.Group(), brick = new T.MeshStandardMaterial({ color: '#b2502f', roughness: .95 }), bricks = [];
+  {
+    const wall = (x, y, z, w, h, d, material, parent) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), material); m.position.set(x, y, z); parent.add(m); return m; };
+    const put = (bearing, far) => { const g = new T.Group(); g.position.set(Math.sin(bearing) * far, 0, Math.cos(bearing) * far); g.rotation.y = bearing + Math.PI; street.add(g); return g; };
+    const paint = (color, glow = 0) => new T.MeshStandardMaterial({ color, roughness: .9, emissive: glow ? color : '#000000', emissiveIntensity: glow });
+    const plaster = paint('#d98a5b'), trim = paint('#7d3f22'), glass = paint('#ffcf70', .7), green = paint('#0d5a46');
+    const flats = put(C.STREET.building[0], C.ROPE + 9), wide = 2 * (C.ROPE + 9) * Math.tan(C.STREET.building[1]);
+    wall(0, 8, 0, wide, 16, 4, plaster, flats); wall(0, 16.3, 0, wide + 1, .6, 5, trim, flats);
+    for (let i = -3; i <= 3; i++) for (const y of [4.5, 9, 13]) wall(i * wide / 7.6, y, 2.05, 2.6, 2.4, .15, (i + y) % 2 ? glass : trim, flats);
+    const house = put(C.STREET.window[0], C.ROPE + 9), across = 2 * (C.ROPE + 9) * Math.tan(C.STREET.window[1]);
+    wall(0, 5, 0, across, 10, 4, green, house); wall(0, 10.3, 0, across + 1, .6, 5, trim, house); wall(0, 5.4, 2.05, across * .72, 5.6, .2, glass, house);
+    for (const x of [-.18, 0, .18]) wall(x * across * 1.3, 5.4, 2.2, .3, 5.6, .2, trim, house);
+    for (const z of [C.STUMPS, -C.STUMPS]) for (let i = 0; i < 5; i++) { const b = wall(i % 2 ? .02 : -.02, .075 + i * .15, z, .3, .14, .16, brick, street); b.home = b.position.clone(); bricks.push(b); }
+    street.visible = false; scene.add(street);
+  }
+  /** Bricks fall with the wickets they stand in for. */
+  function stack() {
+    const fell = -G.stumps[0].rotation.x;
+    bricks.forEach((b, i) => { const k = i < 5 ? fell : 0, n = i % 5; b.position.set(b.home.x + k * (n % 2 ? .5 : -.4) * n * .4, Math.max(.07, b.home.y - k * n * .3), b.home.z - k * n * .35); b.rotation.set(-k * n, 0, k * n * .6); });
+  }
 
   let men = [], pair = [], kits = '', rafId = 0, prepTimer = 0, disposed = false;
 
@@ -46,6 +87,8 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
       men = Array.from({ length: 11 }, (_, i) => make(S.teams[1 - S.bat], i === 10 ? 'keep' : 'field'));
       pair = [0, 1].map(() => make(S.teams[S.bat], 'bat'));
     }
+    street.visible = S.rules.mode === 'gully';
+    G.stumps.forEach(s => { s.visible = !street.visible; });
     const at = fieldNow();
     men.forEach((f, i) => {
       const [x, z] = at[i];
@@ -134,12 +177,13 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
 
   function film(act, S) {
     const t = now() - act.t0;
-    if (act.d && !act.rel && t >= C.RELEASE) act.rel = now();
+    if (act.d && !act.rel && t >= C.RELEASE) act.rel = t < C.RELEASE + 0.1 ? act.t0 + C.RELEASE : now();   // not a frame late, so timing is exact
     if (!act.sent && !act.d && !act.mine && S.phase === 'runup' && t > C.CUE + 0.2) onAutoBowl();
     bowler(act, t);
+    trail.visible = false;
     if (!act.rel) { dress(pair[0], still('lift', part(t, 1.2, 1.62))); return null; }
     const f = act.f ??= C.flight(act.d);
-    const hit = act.rel + f.bat / C.SLOW, tl = now() - hit;
+    const hit = act.rel + f.bat / C.slow(act.d), tl = now() - hit;
     const stroke = act.out && act.angle !== undefined, side = pair[0].side;
     if (act.mine && !act.out && tl > 0.02) onAutoLeave();
     ball.visible = true;
@@ -154,12 +198,14 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
     }
     let p;
     if (tl < 0 || !act.out?.path.length) {
-      const real = Math.max(0, now() - act.rel) * C.SLOW;
-      const stop = act.out?.wicket ? f.stumps : f.bat + (Math.abs(men[10].home.z - C.BAT_Z) - 0.5) / act.d.speed;
+      const real = Math.max(0, now() - act.rel) * C.slow(act.d), how = act.out?.how;
+      const gloves = f.bat + (Math.abs(men[10].home.z - C.BAT_Z) - 0.5) / act.d.speed, bails = how === 'stumped' ? gloves + 0.12 : f.stumps;
+      const stop = how === 'lbw' || how === 'pads' ? f.bat : how === 'bowled' || how === 'played on' ? f.stumps : gloves;
       p = v(...f.at(Math.min(real, stop)));
-      if (act.out?.wicket && real >= f.stumps) {
-        G.stumps.slice(0, 3).forEach((s, i) => { s.rotation.x = -part(real, f.stumps, f.stumps + 0.15) * (0.5 + i * 0.25); });
+      if (['bowled', 'played on', 'stumped'].includes(how) && real >= bails) {
+        G.stumps.slice(0, 3).forEach((s, i) => { s.rotation.x = -part(real, bails, bails + 0.15) * (0.5 + i * 0.25); });
       }
+      track(act, f, tl);
     } else {
       p = ballAt(act.out, tl);
       rally(act, tl);
@@ -177,7 +223,7 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
     const el = getCueEl();
     if (!el) return;
     const f = act?.d ? (act.f ??= C.flight(act.d)) : null;
-    const left = act?.rel && act.mine && !act.out && f ? (act.rel + f.bat / C.SLOW) - C.SWING - now() : null;
+    const left = act?.rel && act.mine && !act.out && f && !act.d.pro ? (act.rel + f.bat / C.SLOW) - C.SWING - now() : null;
     el.hidden = left === null || left < -0.15;
     if (el.hidden) return;
     const p = v(...f.at(f.bat)).project(camera);
@@ -188,7 +234,7 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
   }
 
   function shootFrom(st, chased, dt) {
-    const { S, act, batting } = st;
+    const { S, act, batting } = st, last = S?.innings === 1 && S.score[S.bat].balls === S.rules.overs * 6 - 1;
     const bat = act ? act.mine : S && batting();
     const tall = camera.aspect < 1;
     const live = S && S.teams[0] && men.length && !['teams', 'toss', 'over'].includes(S.phase);
@@ -203,6 +249,11 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
       fov = Math.max(16, Math.min(46, 900 / to.distanceTo(chased)));
       quick = 5;
       if (tall) fov *= 1.3;
+    } else if (trail.visible) {          // where the umpire stands
+      to.set(0, 2.6, 13);
+      aimAt.set(0, 0.3, -10);
+      fov = tall ? 26 : 17;
+      quick = 7;
     } else if (bat) {
       to.set(-0.6 * (pair[0].side ?? 1), 2.6, -14.8);
       aimAt.set(0, tall ? -0.3 : 0.8, 4);
@@ -214,6 +265,7 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
       fov = tall ? 26 : 20;
       quick = 4;
     }
+    if (live && last && !chased && !trail.visible) fov *= 0.86;                  // the last ball: the camera leans in
     const k = calm.matches && !chased ? 1 : 1 - Math.exp(-dt * quick);
     eye.lerp(to, k);
     look.lerp(aimAt, k);
@@ -221,7 +273,8 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
     camera.lookAt(look);
     camera.fov += (fov - camera.fov) * k;
     camera.updateProjectionMatrix();
-    if (men.length) men[10].g.visible = !(live && bat && !chased && men[10].g.position.z > -14);
+    if (men.length) men[9].g.visible = !trail.visible;          // out of the way of the ball tracking
+    if (men.length) men[10].g.visible = !(live && bat && !chased && !trail.visible && men[10].g.position.z > -14);
   }
 
   let last = now();
@@ -233,8 +286,8 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
     const { S, act, aim, batting } = st;
     let chased = null;
     if (act && men.length) chased = film(act, S);
-    else ball.visible = false;
-    if (!act && S?.phase === 'ready' && men.length && !batting()) {
+    else ball.visible = trail.visible = false;
+    if (!act && S?.phase === 'ready' && men.length && st.bowling()) {
       spot.visible = true;
       spot.position.set(aim.x, 0.04, aim.z);
     } else if (!act) {
@@ -244,6 +297,10 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
     if (meter) {
       meter.style.width = `${act && S?.phase === 'runup' ? part(now() - act.t0, 0.3, C.CUE + 0.2) * 100 : 0}%`;
     }
+    if (street.visible) stack();
+    // On a slow device draw fewer pixels, a step at a time, until it keeps up.
+    frames++; if (dt > 0.03) slowFrames++;
+    if (frames === 90) { if (slowFrames > 45 && sharp > 0.7) { sharp = Math.max(0.7, sharp - 0.25); renderer.setPixelRatio(sharp); resize(); if (sharp < 1) renderer.shadowMap.enabled = false; } frames = slowFrames = 0; }
     shootFrom(st, chased, dt);
     updateCue(act);
     renderer.render(scene, camera);

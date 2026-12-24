@@ -1,6 +1,6 @@
 """Does the next-over helper agree with captains, and do its choices concede less?
 
-    python scripts/backtest_bowl.py    # needs data/ipl.duckdb; prints the README numbers
+    python scripts/backtest_bowl.py    # needs data/ipl.duckdb; prints the docs/details.md numbers
 
 Every over from the 7th on in IPL 2025 and 2026 chases (or the seasons given). Candidates are
 players in the fielding side trusted with overs, plus anyone who has already bowled. Ratings

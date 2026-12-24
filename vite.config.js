@@ -12,6 +12,11 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         game: resolve(import.meta.dirname, 'game.html'),
+        community: resolve(import.meta.dirname, 'community.html'),
+        leaderboard: resolve(import.meta.dirname, 'leaderboard.html'),
+        profile: resolve(import.meta.dirname, 'profile.html'),
+        result: resolve(import.meta.dirname, 'result.html'),
+        adda: resolve(import.meta.dirname, 'auction-adda.html'),
       },
     },
   },

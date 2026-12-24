@@ -8,6 +8,10 @@ import {
   computeInnings, fmtSigned, leagueAvg, lineupFor, ordinal, rankOf, roleOf, signed, surname, whyNot,
 } from './helpers.js';
 import { Credit } from './ui.jsx';
+import { MatchDay } from './MatchDay.jsx';
+import { Weather } from './Weather.jsx';
+import { Chrome } from '../shared/Chrome.jsx';
+import { getMe, useDay } from '../shared/me.js';
 
 const NAV = [
   ['#sheet', 'Team sheet'],
@@ -26,7 +30,7 @@ const TOSS_PARAM = { BAT_FIRST: 'bat', BOWL_FIRST: 'bowl' };
 function readAddress() {
   const q = new URLSearchParams(location.search), team = q.get('team');
   return {
-    team: Object.hasOwn(SHORT, team ?? '') ? team : 'mi',
+    team: Object.hasOwn(SHORT, team ?? '') ? team : getMe().team || 'mi',
     toss: q.get('toss') === 'bowl' ? 'BOWL_FIRST' : 'BAT_FIRST',
     out: q.get('out') ?? '',
   };
@@ -55,7 +59,7 @@ export function AnalystApp() {
   const [customSpots, setCustomSpots] = useState(null);
   const [slowOverRate, setSlowOverRate] = useState(false);
   const [lastDuel, setLastDuel] = useState({});
-  const [day, setDay] = useState(false);
+  const day = useDay();
   const [aerial, setAerial] = useState(false);
   const [has3d, setHas3d] = useState(true);
   const [stageReady, setStageReady] = useState(false);
@@ -66,8 +70,6 @@ export function AnalystApp() {
   const [faceoffText, setFaceoffText] = useState(null);
   const [mpOver, setMpOver] = useState(6);
   const [mpDown, setMpDown] = useState(1);
-  const [activeNav, setActiveNav] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [asked, setAsked] = useState('');
 
   const canvasRef = useRef(null);
@@ -116,8 +118,8 @@ export function AnalystApp() {
 
   useEffect(() => {
     if (!data) return;
-    const url = new URL(location.href), q = url.searchParams, plain = team === 'mi' && toss === 'BAT_FIRST' && !out;
-    for (const [k, v] of [['team', plain ? '' : team], ['toss', plain ? '' : TOSS_PARAM[toss]], ['out', out]]) {
+    const url = new URL(location.href), q = url.searchParams;             // always written: the bare address is the home page
+    for (const [k, v] of [['team', team], ['toss', TOSS_PARAM[toss]], ['out', out]]) {
       if (v) q.set(k, v); else q.delete(k);
     }
     if (url.href !== location.href) history.replaceState(history.state, '', url);
@@ -126,7 +128,6 @@ export function AnalystApp() {
   // Theme & document attributes
   useEffect(() => {
     document.documentElement.dataset.team = team;
-    document.documentElement.dataset.theme = day ? 'day' : 'night';
     stageRef.current?.setTheme(day);
   }, [team, day]);
 
@@ -186,7 +187,7 @@ export function AnalystApp() {
         title: `${P[p].name}, ${off ? tail : n ? `bats ${n}` : 'in the eleven'}`,
         label: `${n ? `<b>${n}</b>` : ''}<span>${surname(p, P)}${P[p].captain ? ' (c)' : ''}</span>${tail ? `<i>${tail}</i>` : ''}`,
       };
-    }));
+    }), s.sequence.find(p => l.eleven.includes(p)));
   }, [data, team, toss, out, swapped, foe]);
 
   // Mount Three.js stage controller once data loads
@@ -227,19 +228,32 @@ export function AnalystApp() {
     syncStage(stageRef.current);
   }, [stageReady, has3d, syncStage]);
 
-  // Scroll, dock, and nav observers
+  // Scrolling flies the camera from one section's view to the next
   useEffect(() => {
-    const onScroll = () => document.body.classList.toggle('scrolled', scrollY > 24);
+    if (!data) return;
+    const sections = NAV.map(([href]) => document.querySelector(href));
+    const onScroll = () => {
+      document.body.classList.toggle('scrolled', scrollY > 24);
+      let i = 0, t = 0;
+      sections.forEach((el, k) => {
+        const p = Math.min(1, (0.95 - el.getBoundingClientRect().top / innerHeight) / 0.75);
+        if (p > 0) [i, t] = p === 1 ? [k + 1, 0] : [k, p];
+      });
+      document.body.classList.toggle('touring', i + t > 0.25);
+      stageRef.current?.tour(i, t);
+    };
     onScroll();
     addEventListener('scroll', onScroll, { passive: true });
-    return () => removeEventListener('scroll', onScroll);
-  }, []);
+    addEventListener('resize', onScroll);
+    return () => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); };
+  }, [data, stageReady]);
+
+  // Dock and nav observers
 
   useEffect(() => {
     if (!data || !groundRef.current) return;
     const go = new IntersectionObserver(([e]) => {
       document.body.classList.toggle('over-ground', e.isIntersecting);
-      if (e.isIntersecting) setActiveNav('');
       if (!e.isIntersecting && clockRef.current) stopClock();
     }, { rootMargin: '-70px 0px 0px' });
     go.observe(groundRef.current);
@@ -252,20 +266,9 @@ export function AnalystApp() {
       : null;
     if (duelsEl && dockObs) dockObs.observe(duelsEl);
 
-    const secObs = new IntersectionObserver(entries => {
-      if (document.body.classList.contains('over-ground') && scrollY < 200) return;
-      const hit = entries.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (hit) setActiveNav(`#${hit.target.id}`);
-    }, { rootMargin: '-30% 0px -55% 0px', threshold: [0, 0.1, 0.5] });
-    NAV.forEach(([href]) => {
-      const el = document.querySelector(href);
-      if (el) secObs.observe(el);
-    });
-
     return () => {
       go.disconnect();
       dockObs?.disconnect();
-      secObs.disconnect();
     };
   }, [data, stopClock]);
 
@@ -273,7 +276,6 @@ export function AnalystApp() {
   useEffect(() => {
     const onKey = e => {
       if (e.key !== 'Escape') return;
-      setMenuOpen(false);
       if (overRef.current) { stopInnings(); playBtnRef.current?.focus({ preventScroll: true }); }
       else if (actingRef.current) { stopDuel(); duelsAnchorRef.current?.scrollIntoView(); }
       else if (pickedRef.current) pickPlayer(null);
@@ -441,36 +443,13 @@ export function AnalystApp() {
 
   return (
     <>
-      <a className="skip" href="#sheet">Skip to the team sheet</a>
-
-      <header className="top">
-        <a className="brand" href="#ground">
-          <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-            <path d="M8.6 2.1q4.6 9.9 0 19.8M15.4 2.1q-4.6 9.9 0 19.8" fill="none" stroke="var(--accent)" strokeWidth="1.6" strokeDasharray="2.1 1.9" />
-          </svg>
-          <span>IPL AI Analyst</span>
-        </a>
-        <a className="nav-play" href="game.html">Play a match</a>
-        <button id="menu-button" className="quiet" type="button" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(o => !o)}>
-          Menu
-        </button>
-        <nav id="menu" className={menuOpen ? 'open' : undefined} aria-label="Sections" onClick={() => setMenuOpen(false)}>
-          {NAV.map(([href, label]) => (
-            <a key={href} href={href} className={activeNav === href ? 'active' : undefined}>{label}</a>
-          ))}
-        </nav>
-        <button id="theme" className="quiet" type="button" onClick={() => setDay(d => !d)}>
-          {day ? 'Night' : 'Day'}<span className="wide">match</span>
-        </button>
-      </header>
+      <Chrome page="analyse" skip="#sheet" />
 
       <main>
         <section id="ground" className="ground" aria-label="The team on the field" ref={groundRef}>
           <canvas id="stage" ref={canvasRef} aria-hidden="true" />
           <div id="labels" className="labels" ref={labelsRef} />
           <div className="intro">
-            <p className="eyebrow light">IPL 2027 · Ball-by-ball optimizer</p>
             <h1>The eleven the numbers would pick</h1>
             <p id="lede">
               {teamData.name}, IPL {teamData.season}, if they {toss === 'BAT_FIRST' ? 'bat' : 'bowl'} first.
@@ -663,8 +642,7 @@ export function AnalystApp() {
               </div>
             </div>
 
-            <div className="sheet-side">
-              <p className="eyebrow">Scenario simulator</p>
+            <div className="sheet-side slab">
               <h2>Someone injured?</h2>
               <p className="measure">Rule out one player and see the best team without them. Every answer is a full re-pick, not a like-for-like swap.</p>
               <p id="diff" className="diff" role="status">
@@ -717,11 +695,12 @@ export function AnalystApp() {
           </div>
         </section>
 
-        <section id="moves" className="band alt">
+        <MatchDay data={data} />
+
+        <section id="moves" className="band">
           <div className="wrap">
-            <div className="section-head">
+            <div className="scene section-head">
               <div>
-                <p className="eyebrow">Auction &amp; trades</p>
                 <h2>New for 2027</h2>
                 <p id="moves-text" className="measure">
                   {teamData.name} have {allP.length} players, {allP.filter(q => q.overseas).length} of them from overseas. {allP.find(q => q.captain).name} is captain.{' '}
@@ -736,7 +715,7 @@ export function AnalystApp() {
                 ))}
               </div>
             </div>
-            <div className="moves-grid">
+            <div className="slab moves-grid">
               <div className="card-panel">
                 <div className="list-head"><h3 className="in-head">In</h3><span id="joined-count" className="count-pill">{joined.length} in</span></div>
                 <ul id="joined" className="moved">
@@ -760,11 +739,13 @@ export function AnalystApp() {
 
         <section id="bowling" className="band">
           <div className="wrap">
-            <p className="eyebrow">20-over allocation</p>
+            <div className="scene">
             <h2>Twenty overs, planned</h2>
             <p id="bowl-text" className="measure">
               {seqWho.length} bowlers share the innings. {P[topDeath[0]].name} gets the most of the last five overs, with {topDeath[1].DEATH}. Nobody can bowl more than four.
             </p>
+            </div>
+            <div className="slab">
             <div className="table-card">
               <div className="scroll" tabIndex={0} role="region" aria-label="Bowling plan, over by over">
                 <table id="overs" className="overs">
@@ -820,14 +801,14 @@ export function AnalystApp() {
                 );
               })}
             </dl>
+            </div>
           </div>
         </section>
 
-        <section id="venue" className="band alt">
+        <section id="venue" className="band">
           <div className="wrap">
-            <div className="section-head">
+            <div className="scene section-head">
               <div>
-                <p className="eyebrow">Ground report</p>
                 <h2>Pick the ground</h2>
                 <p className="measure">See whether a ground has helped spin or pace, and what that would change in this team.</p>
                 <label className="against v-pick">
@@ -845,6 +826,7 @@ export function AnalystApp() {
                 ))}
               </div>
             </div>
+            <div className="slab">
             <p id="v-text" className="duel duel-card" role="status">
               <b>{vHelps}</b>{' '}
               <span>
@@ -858,8 +840,9 @@ export function AnalystApp() {
               </span>
             </p>
             <p className="note measure">
-              This is advice, not the team above. In IPL 2025 and 2026, grounds that had helped spin or pace usually kept doing so. But when the model picked teams for the ground, they matched the real teams slightly less often: 9.18 of 12 names against 9.21. So the team sheet does not use it.
+              This is advice, not the team above. In IPL 2025 and 2026, grounds that had helped spin or pace usually kept doing so. But when the model picked teams for the ground, they matched the real teams slightly less often: 9.17 of 12 names against 9.20. So the team sheet does not use it.
             </p>
+            <Weather ground={activeVenue} city={vg.city} />
             <h3>This team at this ground</h3>
             <div className="table-card">
               <div className="scroll" tabIndex={0} role="region" aria-label="Player records at this ground">
@@ -881,16 +864,19 @@ export function AnalystApp() {
               </div>
             </div>
             <p className="note measure">
-              All IPL seasons, and history only. A player&apos;s own record at a ground told us little or nothing about later matches there. Our data has no pitch reports, dew, weather or boundary sizes.
+              All IPL seasons, and history only. A player&apos;s own record at a ground told us little or nothing about later matches there. Our match data has no pitch reports, dew, weather or boundary sizes.
             </p>
+            </div>
           </div>
         </section>
 
         <section id="match-plan" className="band">
           <div className="wrap">
-            <p className="eyebrow">Head-to-head strategy</p>
+            <div className="scene">
             <h2>Plan the match</h2>
             <p className="measure">Choose an opponent, then plan either innings. Each side uses the team and overs the model picked for it.</p>
+            </div>
+            <div className="slab">
             <div className="matchup-bar">
               <label className="against">
                 Your team{' '}
@@ -1024,6 +1010,7 @@ export function AnalystApp() {
             <p className="note measure">
               This is history, not a forecast. Over 42,799 balls of IPL 2023 to 2026, a batter&apos;s earlier record against a kind of bowling told us almost nothing about the next season, so it does not affect the plan above. Our data has no ball speeds, lengths, shot directions, pitch, dew or fielder speeds, so the plan leaves them out.
             </p>
+            </div>
           </div>
         </section>
 
@@ -1060,10 +1047,11 @@ export function AnalystApp() {
 
         <section id="proof" className="band">
           <div className="wrap">
-            <div className="proof-grid">
+            <div className="scene">
+              <h2>Does it beat the coach? No evidence that it does</h2>
+            </div>
+            <div className="slab proof-grid">
               <div>
-                <p className="eyebrow">Backtest · IPL 2025 &amp; 2026</p>
-                <h2>Does it beat the coach? No evidence that it does</h2>
                 <p className="measure">We re-picked teams for the 148 matches of IPL 2025 and 2026, using only what was known before each one, then counted how many of the 12 names matched the team that played.</p>
                 <p className="measure">The model shared 9.2 names on average. Picking at random shares 7.2. Simply repeating the last team shares 10.5, so habit still predicts selection better than the model does.</p>
                 <p className="measure">The team the model scored higher won 53.2% of 124 matches. That is too close to a coin toss to claim anything.</p>
@@ -1095,10 +1083,12 @@ export function AnalystApp() {
           </div>
         </section>
 
-        <section id="how" className="band alt">
+        <section id="how" className="band">
           <div className="wrap">
-            <p className="eyebrow">Behind the picks</p>
-            <h2>How it works</h2>
+            <div className="scene">
+              <h2>How it works</h2>
+            </div>
+            <div className="slab">
             <ol className="how">
               <li><h3>Collect</h3><p>Every ball of {data.meta.matches.toLocaleString()} IPL matches comes from Cricsheet and goes into a DuckDB database.</p></li>
               <li><h3>Rate</h3><p>Each player gets batting and bowling ratings for the powerplay, middle and last five overs. Recent matches count more, and a player with little data is rated cautiously.</p></li>
@@ -1107,6 +1097,7 @@ export function AnalystApp() {
             </ol>
             <p className="measure"><b>Built with</b> Python, DuckDB and SciPy for the model, and React, Three.js and Vite for this site. No AI chooses or changes a player.</p>
             <p className="measure">Made by <b>Sai Teja Ragula</b>. <a href="https://github.com/dhonitheja/Cric-Analyst">See the code on GitHub</a>.</p>
+            </div>
           </div>
         </section>
       </main>

@@ -6,7 +6,7 @@
 Plans every remaining over exactly (4-over cap, nobody bowls two in a row), so a strong
 death bowler is saved when that is worth more. Bowlers are valued by their phase ratings.
 The record against the two batters at the crease only nudges the next over, because past
-meetings barely predict the next one (see README). Only data before `as_of` is used.
+meetings barely predict the next one (see docs/details.md). Only data before `as_of` is used.
 
 It knows nothing about field settings, the pitch, dew, injuries or bowler type
 (pace/spin): the ball-by-ball data does not hold them.

@@ -1,0 +1,41 @@
+{
+  "id": "/auction-adda",
+  "name": "Auction Adda",
+  "short_name": "Auction Adda",
+  "description": "A private watch party for the IPL auction.",
+  "start_url": "./auction-adda",
+  "scope": "./auction-adda",
+  "display": "standalone",
+  "background_color": "#091022",
+  "theme_color": "#091022",
+  "icons": [
+    {
+      "src": "adda/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "adda/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "adda/icon-mask.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./auction-adda?share=1",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}

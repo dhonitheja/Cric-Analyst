@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-const TEAM_SHIRT = {
-  csk: '#e0ac00', dc: '#2a62d6', gt: '#26375f', kkr: '#552f98', lsg: '#b3182c',
+export const TEAM_SHIRT = {
+  csk: '#e0ac00', dc: '#2a62d6', gt: '#26375f', kkr: '#552f98', lsg: '#1f56a8',
   mi: '#0b5cad', pbks: '#d8232a', rcb: '#c8102e', rr: '#e4458f', srh: '#f26a1b',
 };
 

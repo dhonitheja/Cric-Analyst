@@ -106,6 +106,9 @@ def check(sel, sq):
     assert any(info.loc[p, "wicketkeeper"] for p in f)
     # no passengers: whoever does not bowl bats in the top seven
     assert all(p in sel.overs or p in sel.batting_order[:RULES.must_bat_by] for p in {*sel.xi, sel.impact_player})
+    # batting first, the Impact Player comes on to bowl at least two overs
+    if sel.scenario == "BAT_FIRST":
+        assert sum(sel.overs[sel.impact_player].values()) >= 2
     # only bowlers trusted at the death bowl there
     if "can_death" in info:
         assert all(info.loc[p, "can_death"] for p, o in sel.overs.items() if o["DEATH"])
