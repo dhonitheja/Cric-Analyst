@@ -8,7 +8,7 @@ import { openParty } from './room.js';
 import { cloudOn, openCloudParty } from './cloud.js';
 
 export function useParty(code, hosting) {
-  const [s, setS] = useState(START), [online, setOnline] = useState([]), [status, setStatus] = useState('joining'), [me, setMe] = useState(''), [note, setNote] = useState(''), [ahead, setAhead] = useState(0), [floats, setFloats] = useState([]);
+  const [s, setS] = useState(START), [online, setOnline] = useState([]), [status, setStatus] = useState('joining'), [me, setMe] = useState(''), [note, setNote] = useState(''), [ahead, setAhead] = useState(0), [floats, setFloats] = useState([]), [saving, setSaving] = useState(true), [back, setBack] = useState(null);
   const link = useRef(null), timer = useRef(0);
   const tell = useCallback(t => { setNote(t); clearTimeout(timer.current); if (t) timer.current = setTimeout(() => setNote(''), 6000); }, []);
   const float = useCallback((e, by) => { const id = Math.random(); setFloats(f => [...f.slice(-14), { id, e, by, x: 6 + Math.random() * 84 }]); setTimeout(() => setFloats(f => f.filter(x => x.id !== id)), 2800); }, []);
@@ -16,13 +16,13 @@ export function useParty(code, hosting) {
     if (!cloudOn) identity().then(i => setMe(i.id), () => setStatus('off'));
     const l = (cloudOn ? openCloudParty : openParty)(code, {
       state: setS, online: setOnline, status: setStatus, note: tell, clock: setAhead, me: setMe,
-      cheer: float,
+      cheer: float, saving: setSaving, back: setBack,
     }, { hosting });
     link.current = l; return () => l.close();
   }, [code, hosting, tell, float]);
   /** True when it is on the list. The reason is shown when it is not. */
   const send = useCallback(async b => { const why = await link.current.send(b); if (why) tell(why); return !why; }, [tell]);
-  return { float, s, online, status, me, note, tell, ahead, floats, link, send, cheer: e => link.current?.cheer(e), boss: !!me && s.host === me };
+  return { float, s, online, status, me, note, tell, ahead, floats, link, send, cheer: e => link.current?.cheer(e), saving, back, takeOver: () => link.current?.takeOver?.(), boss: !!me && s.host === me && status !== 'other' };
 }
 
 const get = url => fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
