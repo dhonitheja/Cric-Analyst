@@ -13,7 +13,7 @@ CODE = "QWERTY"
 # A browser with a store that remembers every write, a socket that counts, and no network.
 BROWSER = """
 const shop = start => { const o = { ...start }, writes = []; for (const [k, f] of Object.entries({ getItem: k => (Object.hasOwn(o, k) ? o[k] : null), setItem: (k, v) => { writes.push(k); o[k] = String(v); }, removeItem: k => { writes.push(k); delete o[k]; }, key: i => Object.keys(o)[i] ?? null }))
-  Object.defineProperty(o, k, { value: f }); Object.defineProperty(o, 'length', { get: () => Object.keys(o).length }); Object.defineProperty(o, 'writes', { value: writes }); return o; };
+  Object.defineProperty(o, k, { value: f, configurable: true }); Object.defineProperty(o, 'length', { get: () => Object.keys(o).length }); Object.defineProperty(o, 'writes', { value: writes }); return o; };
 const sockets = []; globalThis.WebSocket = class { constructor(u) { sockets.push(u); } send() {} close() {} }; const fetched = []; globalThis.fetch = u => { fetched.push(String(u)); return new Promise(() => {}); };
 """
 
@@ -163,10 +163,43 @@ def test_a_damaged_player_record_is_put_by_before_anything_is_written_over_it():
 
 def test_a_friends_match_left_in_the_tab_is_neither_joined_nor_lost():
     friend = json.dumps({"room": CODE, "token": "t", "seat": 0, "guest": "g", "log": [{"k": "x"}]})
-    got = node(f"""globalThis.sessionStorage = shop({{ match: {json.dumps(friend)} }}); const S = await import({uri('game/slot.js')}), first = S.loadMatch();
+    got = node(f"""globalThis.localStorage = shop({{}}); globalThis.sessionStorage = shop({{ match: {json.dumps(friend)} }}); const S = await import({uri('game/slot.js')}), first = S.loadMatch();
     S.saveMatch({{ solo: true, log: [] }}); const mine = S.loadMatch(); S.clearMatch(); const after = S.loadMatch(), same = sessionStorage.getItem('match'); sessionStorage.removeItem('match');
-    sessionStorage.setItem('match', JSON.stringify({{ solo: true, log: [null] }})); const damaged = S.loadMatch(); S.setAside(); console.log(JSON.stringify([first, mine, after, same, damaged, sessionStorage.getItem('match'), sessionStorage.getItem('match-aside')]));""")
+    sessionStorage.setItem('match', JSON.stringify({{ solo: true, log: [null] }})); const damaged = S.loadMatch(); S.setAside(); console.log(JSON.stringify([first, mine, after, same, damaged, sessionStorage.getItem('match'), localStorage.getItem('match:damaged')]));""")
     assert got == [None, {"solo": True, "log": []}, None, friend, None, None, '{"solo":true,"log":[null]}']
+
+
+def test_every_damaged_player_record_is_kept_not_only_the_first():
+    got = node(f"""const bad = ['{{"name":', '[1]', '{{"name":"Asha","matches":"x"}}', '{{"name":"Asha","team":"zz"}}', '{{"name":"Asha","matches":[{{"id":"x","mode":{{"toString":1}}}}]}}']; globalThis.localStorage = shop({{ player: bad[0] }}); const M = await import({uri('shared/me.js')});
+    for (const b of [...bad, bad[1]]) {{ localStorage.setItem('player', b); M.setMe({{ nick: 'x' }}); }} const all = Object.keys(localStorage).filter(k => k.startsWith('player:')).map(k => localStorage.getItem(k));
+    const {{ savedCopy }} = await import({uri('shared/copy.js')}), sent = Object.keys(savedCopy()).filter(k => k.startsWith('player:')).length;
+    // No room for a copy: the damaged record is left where it is, and the page is told nothing was saved.
+    const put = localStorage.setItem; localStorage.setItem('player', '{{"last":'); Object.defineProperty(localStorage, 'setItem', {{ value: (k, v) => {{ if (k.includes('damaged')) throw new Error('full'); put(k, v); }} }});
+    const M2 = M.setMe({{ nick: 'y' }}); M.addMatch({{ id: 'one' }}); M.addMatch({{ id: 'two' }}); const held = [localStorage.getItem('player'), M.getMe().nick, M.getMe().matches.map(m => m.id)]; localStorage.setItem('player', '{{"name":"Asha"}}');
+    console.log(JSON.stringify([JSON.stringify(all) === JSON.stringify(bad), sent, M2, ...held, M.setMe({{ nick: 'z' }})]));""")
+    assert got == [True, 5, False, '{"last":', "y", ["one", "two"], True]
+
+
+def test_a_solo_match_that_cannot_be_read_is_kept_before_the_next_one_takes_its_place():
+    got = node(f"""globalThis.localStorage = shop({{}}); globalThis.sessionStorage = shop({{ match: '{{"solo":true,"log":[' }}); const S = await import({uri('game/slot.js')}), solo = {{ solo: true, log: [] }}, out = [S.loadMatch()];
+    S.saveMatch(solo); S.saveMatch(solo); out.push(S.loadMatch()); sessionStorage.setItem('match', '{{"solo":true,"log":[null]}}'); S.clearMatch(); out.push(sessionStorage.getItem('match'));
+    sessionStorage.setItem('match', '{{"solo":true,"log":7}}'); S.setAside(); out.push(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)]));
+    sessionStorage.setItem('match', '{{"solo":'); Object.defineProperty(localStorage, 'setItem', {{ value() {{ throw new Error('full'); }} }}); S.saveMatch(solo); out.push(sessionStorage.getItem('match:damaged'), S.loadMatch()); S.setAside(); out.push(sessionStorage.getItem('match'));
+    sessionStorage.setItem('match', '{{"solo"'); Object.defineProperty(sessionStorage, 'setItem', {{ value() {{ throw new Error('full'); }} }}); S.saveMatch(solo); S.clearMatch(); S.setAside(); out.push(sessionStorage.getItem('match')); console.log(JSON.stringify(out));""")
+    assert got == [None, {"solo": True, "log": []}, None, [["match:damaged", '{"solo":true,"log":['], ["match:damaged:2", '{"solo":true,"log":[null]}'], ["match:damaged:3", '{"solo":true,"log":7}']], '{"solo":', {"solo": True, "log": []}, None, '{"solo"']
+
+
+def test_a_download_leaves_out_predictions_until_they_are_revealed():
+    secret = {"tips": {"2": {"g": {"sold": True, "price": 777}}}, "rate": {}}
+    tip = lambda n, t, m, **v: entry("b" * 20, n, t, {"k": "tip", "match": m, **v})
+    starts = AT + 864e5
+    got = node(f"""globalThis.localStorage = shop({{}}); const {{ savedCopy }} = await import({uri('shared/copy.js')}), P = await import({uri('community/predict.js')}), id = P.matchId(['csk', 'mi'], {starts});
+    const party = {json.dumps(json.dumps({**PARTY, "secret": secret}))}, club = {json.dumps(CLUB)}, tip = (n, match) => ({{ ...{json.dumps(tip(3, 6, ""))}, n, t: 3 + n, b: {{ k: 'tip', match, win: 'mi', toss: 'csk' }} }}); club.push(tip(3, id), tip(4, '2099-01-01-csk-mi'), tip(5, '2020-01-01-csk-mi'), tip(6, 'nonsense'), tip(7), tip(8, {{ toString: 1, valueOf: 1 }})); const said = n => ({{ a: (n ? 'a' : 'b').repeat(20), n: 9, t: 30 + n, at: {starts} + 2000, b: {{ k: 'outcome', match: id, toss: 'csk', win: 'mi', score: 150 }}, p: '', s: '' }});
+    const box = shop({{ 'adda:QWERTY': party, 'adda:BROKEN': party.slice(0, -4), 'club:QWERTY': JSON.stringify(club), 'club:BROKEN': JSON.stringify(club).slice(0, -9), 'match:damaged': '{{"solo":', 'match:damaged:2': '{{"token":"t","log":' }}), before = JSON.stringify(box);
+    const at = now => {{ const c = savedCopy(box, now); return [JSON.parse(c['club:QWERTY']).filter(e => e.b?.k === 'tip').map(e => e.n), JSON.parse(c['club:QWERTY']).length]; }}, c = savedCopy(box, {starts} - 1);
+    console.log(JSON.stringify({{ sealed: at({starts} + 1000), open: at({starts} + 864e5), agreed: [[said(0)], [said(0), said(1)]].map(s => JSON.parse(savedCopy(shop({{ 'club:QWERTY': JSON.stringify([...club, ...s]) }}), {starts} + 3000)['club:QWERTY']).filter(e => e.b?.k === 'tip').map(e => e.n)),
+      odd: Object.values(savedCopy(shop({{ 'adda:ODDONE': JSON.stringify(party), 'adda:ODDTWO': `[${{party}}]`, 'club:ODDONE': JSON.stringify([club]), 'club:ODDTWO': JSON.stringify({{ club }}) }}), 0)).every(x => x.startsWith('Left out')), log: JSON.parse(c['adda:QWERTY']).log.length, hosting: JSON.parse(c['adda:QWERTY']).hosting, leak: /777|"secret"/.test(JSON.stringify([c['adda:QWERTY'], c['adda:BROKEN']])), said: c['adda:BROKEN'].includes('Paisa waste'), broken: [/tip/.test(c['club:BROKEN']), c['club:BROKEN'].includes('Who has the ball')], matches: Object.keys(c).filter(k => k.startsWith('match')), same: before === JSON.stringify(box) }}));""")
+    assert got == {"sealed": [[5], 6], "open": [[3, 5], 7], "agreed": [[5], [3, 5]], "odd": True, "log": len(PARTY["log"]), "hosting": True, "leak": False, "said": True, "broken": [False, True], "matches": ["match:damaged"], "same": True}
 
 
 def test_the_copy_people_download_has_everything_but_the_key():

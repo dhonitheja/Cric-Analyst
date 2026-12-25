@@ -41,7 +41,7 @@ const Club = ({ p }) => (
 /** kind: 'party' or 'club'. saved: what savedParties() or savedClubs() found. */
 export function Archive({ kind, saved: { ok, broken } }) {
   const [note, setNote] = useState(''), One = kind === 'party' ? Party : Club, plural = kind === 'party' ? 'parties' : 'clubs';
-  const save = () => { try { download(); setNote('Saved to your downloads. It holds your chats, so keep it to yourself.'); } catch { setNote('This browser would not make the file.'); } };
+  const save = () => { try { download(); setNote('Saved to your downloads. It holds your chats, so keep it to yourself. Predictions that are still sealed are left out.'); } catch { setNote('This browser would not make the file.'); } };
   return (
     <section className="saved" aria-labelledby="saved">
       <h2 id="saved">Your old {plural}</h2>

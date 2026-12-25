@@ -5,7 +5,7 @@ import { download } from './copy.js';
 
 function Recovery({ aside }) {
   const [note, setNote] = useState('');
-  const save = () => { try { download(); setNote('Saved to your downloads. It holds your chats, so keep it to yourself.'); } catch { setNote('This browser would not make the file.'); } };
+  const save = () => { try { download(); setNote('Saved to your downloads. It holds your chats, so keep it to yourself. Predictions that are still sealed are left out.'); } catch { setNote('This browser would not make the file.'); } };
   return (
     <main id="main" className="recovery">
       <div className="nothing"><TipsyAlone /><div role="alert"><h1>Bad light stopped play</h1><p>Something on this page broke. Nothing you saved has been deleted.</p></div></div>
