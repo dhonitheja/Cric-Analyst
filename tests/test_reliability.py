@@ -160,7 +160,7 @@ def test_a_damaged_party_comes_back_from_the_last_good_copy():
         for (const k of Object.keys(box)) if (/damaged|other/.test(k)) delete box[k]; if (bad === null) delete box['adda:ABCDEF']; else box['adda:ABCDEF'] = bad; const spare = box['adda:ABCDEF:good'];
         const seen = V.savedParties(), B = open(me, true); await until(() => B.st === 'live'); const n = B.s.seq, why = await B.x.send({ k: 'say', text: 'after' }); B.x.close(); await nap(20);
         out.push([how, n >= good, B.back !== null, B.s.order.length, why, !bad || bad === '{"log":[]}' || box['adda:ABCDEF:damaged'] === bad, saved().log.length === n + 1, seen.ok.length + seen.broken.length]); box['adda:ABCDEF:good'] = spare; }
-      const parties = R.parties().length; R.forget('ABCDEF'); console.log(JSON.stringify({ out, near: all - good <= 25, parties, left: Object.keys(box).filter(k => k.startsWith("adda")) })); process.exit(0);""")
+      const parties = R.parties().length; R.forget('ABCDEF'); console.log(JSON.stringify({ out, near: all - good <= all / 10 + 1, parties, left: Object.keys(box).filter(k => k.startsWith("adda")) })); process.exit(0);""")
     assert r["near"] and r["parties"] == 1 and r["left"] == []
     for how, enough, told, people, why, put_by, saved, listed in r["out"]:
         assert enough and told and people == 1 and why == "" and put_by and saved and listed == 1, how
@@ -246,8 +246,10 @@ def test_newcomers_read_the_club_first_and_two_tabs_never_use_one_number_twice()
       const people = await Promise.all(Array.from({ length: 11 }, who)), first = club(people[0], { fresh: true }); await first.x.send({ k: 'me', name: 'p0', team: 'mi' }); const rest = people.slice(1, 10).map(p => club(p)); await Promise.all(rest.map((o, i) => o.x.send({ k: 'me', name: 'p' + (i + 1), team: 'mi' })));
       const eleven = club(people[10]); await eleven.x.send({ k: 'me', name: 'late', team: 'mi' }); await until(() => [first, ...rest, eleven].every(o => o.l.length === 11)); const c = K.fold(first.l); out.seats = [here(c).length, c.members[people[10].id] === undefined, first.l.at(-1).a === people[10].id, new Set([first, ...rest, eleven].map(o => JSON.stringify(K.fold(o.l)))).size];
       [first, ...rest, eleven].forEach(o => o.x.close()); nets.length = 0; await nap(50); const me = await who(), locks = browserLocks(), a = club(me, { keep: true, fresh: true, locks }), b = club(me, { keep: true, fresh: true, locks }); await Promise.all([a, b].flatMap((o, i) => Array.from({ length: 10 }, (_, j) => o.x.send({ k: 'say', text: `${i}/${j}` })))); await until(() => a.l.length === 20 && b.l.length === 20); const kept = JSON.parse(box['club:ABCDEF']); out.tabs = [kept.length, new Set(kept.map(e => e.n)).size, new Set(kept.map(e => e.b.text)).size];
-      out.why = [await a.x.send({ k: 'say', text: 'x'.repeat(7000) }), a.x.why.includes('too long')]; for (let i = 0; i < 60; i++) await a.x.send({ k: 'say', text: 'z' }); out.why.push(a.x.why.includes('one minute')); console.log(JSON.stringify(out)); process.exit(0);""")
-    assert r == {"seats": [10, True, True, 1], "tabs": [20, 20, 20], "why": [False, True, True]}
+      const solo = async more => { const o = club(await who(), { keep: true, ...more }); await nap(60); o.x.close(); await nap(20); }; a.x.close(); b.x.close(); await nap(20); for (const k of Object.keys(box)) if (k.startsWith('club:')) delete box[k];
+      nets.length = 0; await solo({ fresh: true }); const begun = club(me, { keep: true }); out.begun = await Promise.race([begun.x.send({ k: 'me', name: 'A', team: 'mi' }), nap(2000)]) === true; begun.x.close();
+      const c2 = club(me, { fresh: true }); out.why = [await c2.x.send({ k: 'say', text: 'x'.repeat(7000) }), c2.x.why.includes('too long')]; for (let i = 0; i < 61; i++) await c2.x.send({ k: 'say', text: 'z' }); out.why.push(c2.x.why.includes('one minute')); console.log(JSON.stringify(out)); process.exit(0);""")
+    assert r == {"seats": [10, True, True, 1], "tabs": [20, 20, 20], "begun": True, "why": [False, True, True]}
 
 
 # ---------- what the other pages read, and what is downloaded ----------

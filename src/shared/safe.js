@@ -26,7 +26,7 @@ export const wipe = key => attempt(() => { for (const k of Object.keys(localStor
 const wrote = new Map(), EVERY = 25;
 /** Treats the stored record as somebody else's from now on, so the next save asks judge() about it. */
 export const disown = key => wrote.delete(key);
-/** Saves a long record, with a spare copy (key:good) that is at most 25 entries behind it. make() gives [text, how many entries].
+/** Saves a long record, with a spare copy (key:good) that is at most a tenth, and never more than 25 entries, behind it. make() gives [text, how many entries].
     judge(old) is asked about a stored record that this page did not write: '' to write over it, 'skip' to leave it, or the word to keep it
     under first. False when it was not saved. What was stored before is then still there. */
 export function shelve(key, make, judge) {
@@ -34,14 +34,14 @@ export function shelve(key, make, judge) {
     const old = localStorage.getItem(key), was = wrote.get(key), how = old && old !== was?.raw ? judge(old) : '';
     if (how === 'skip') return true;
     if (how && !putBy(key, old, undefined, how)) return false;
-    const [raw, n] = make(); let spare = was?.spare ?? -EVERY;
+    const [raw, n] = make(); let spare = was?.spare ?? -Infinity;
     try { localStorage.setItem(key, raw); } catch (e) {
       if (how) throw e;                                                        // the stored record is damaged, so the spare copy matters more
       const good = `${key}:good`, last = localStorage.getItem(good); if (last === null) throw e;
       localStorage.removeItem(good);                                           // full: the newest record is worth more than a spare of an older one
-      try { localStorage.setItem(key, raw); spare = -EVERY; } catch (still) { localStorage.setItem(good, last); throw still; }
+      try { localStorage.setItem(key, raw); spare = -Infinity; } catch (still) { localStorage.setItem(good, last); throw still; }
     }
-    if (n - spare >= EVERY || n < spare) try { localStorage.setItem(`${key}:good`, raw); spare = n; } catch { /* no room for a spare */ }
+    if (n - spare >= Math.min(EVERY, 1 + n / 10) || n < spare) try { localStorage.setItem(`${key}:good`, raw); spare = n; } catch { /* no room for a spare */ }
     wrote.set(key, { raw, spare }); return true;
   }, false);
 }

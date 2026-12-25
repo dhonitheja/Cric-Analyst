@@ -14,10 +14,11 @@ export function useClub(players) {
   useEffect(() => {
     if (!code) return;
     setEntries([]); setOnline([]); setReady(false); setSaving(true); setBack(false);
-    const l = openClub(code, { change: setEntries, online: setOnline, state: setState, kept: setSaving, ready: () => setReady(true), back: () => setBack(true) }, { fresh: !!names.current.name });
+    const l = openClub(code, { change: setEntries, online: setOnline, state: setState, kept: setSaving, ready: () => setReady(true), back: () => setBack(true) }, { fresh: names.current.code === code });
     link.current = l;
     return () => { l.close(); if (link.current === l) link.current = null; };
   }, [code]);
+  const title = names.current.code === code ? names.current.name : '';           // of a club that was just started
   const club = useMemo(() => fold(entries, players), [entries, players]), mine = club.members[me], full = (!mine || mine.left) && seats(club) >= LIMITS.members;
   const send = useCallback(async b => {
     const ok = link.current ? await link.current.send(b) : false;
@@ -29,7 +30,7 @@ export function useClub(players) {
   const stale = code && me && want.name && ready && !full && (!mine || mine.left || Object.keys(want).some(k => JSON.stringify(want[k]) !== JSON.stringify(mine[k])));
   useEffect(() => {
     if (!stale) return;
-    const t = setTimeout(async () => { if (names.current.name && !mine) await send({ k: 'club', name: names.current.name }); await send({ k: 'me', ...want }); if (names.current.name) { await send({ k: 'club', name: names.current.name }); names.current = {}; } }, mine ? 1500 : 60);
+    const t = setTimeout(async () => { if (title && !mine) await send({ k: 'club', name: title }); await send({ k: 'me', ...want }); if (title) { await send({ k: 'club', name: title }); names.current = {}; } }, mine ? 1500 : 60);
     return () => clearTimeout(t);
   }, [stale, JSON.stringify(want), code]);
   // Finished matches played for this club are told to it once.
@@ -42,7 +43,7 @@ export function useClub(players) {
   const open = c => { keepClubs([...myClubs(), c]); try { localStorage.setItem(LAST, c); } catch { /* lasts for this visit */ } setAll(myClubs()); setCode(c); };
   return {
     code, all, club, me, mine, online: mine ? [me, ...online.filter(x => x !== me)] : online, state, note, saving, back, full, send, open,
-    create(name) { names.current = { name }; const c = newCode(); open(c); return c; },
+    create(name) { const c = newCode(); names.current = { name, code: c }; open(c); return c; },
     async leave() { await send({ k: 'leave' }); link.current?.close(); forgetClub(code); setAll(myClubs()); setCode(remembered()); },
   };
 }

@@ -68,9 +68,9 @@ export class Notebook {
 
 /* ---------- clubs kept in this browser: club:CODE is the newest, club:CODE:good a spare copy, club:CODE:mark a fingerprint of the newest ---------- */
 const shelf = code => `club:${code}`, list = raw => { const l = attempt(() => JSON.parse(raw), null); return Array.isArray(l) ? l : null; };
-/** Everything both copies hold. sure: the newest is exactly as it was written, so its signatures need not be checked again. */
+/** Everything both copies hold. begun: this browser started the club and nothing is written in it yet. sure: the newest is exactly as it was written, so its signatures need not be checked again. */
 export function savedClub(code) {
-  const raw = item(shelf(code)), main = list(raw), sure = !!main && item(`${shelf(code)}:mark`) === print(raw); if (sure) return { entries: main.filter(sound), sure, back: false };
+  const raw = item(shelf(code)), main = list(raw), sure = !!main && item(`${shelf(code)}:mark`) === print(raw); if (sure) return { entries: main.filter(sound), sure, back: false, begun: !main.length };
   const good = list(item(`${shelf(code)}:good`)) ?? [], fine = (main ?? []).filter(sound);
   return { entries: [...fine, ...good.filter(sound)], sure, back: main ? fine.length < main.length : !!raw || good.length > 0 };
 }
@@ -155,7 +155,7 @@ export function openClub(code, on, { relays = RELAYS, relay = mqtt, me = identit
     // Others are here but have nothing either, or what they announced is not coming: there is no more to wait for.
     if (!caught && ((lonely && Date.now() - lonely > beat * 2) || (Object.keys(goal).length && book.by.size && Date.now() - Math.max(moved, raised) > beat * 3))) settle();
   }, beat);
-  on.change(book.all); on.state('joining');
+  on.change(book.all); on.state('joining'); if (fresh) save();                     // so that a refresh does not wait for members who do not exist
   Promise.all([me, secrets(code)]).then(async ([m, s]) => {
     if (stopped) return;
     let { back } = saved;
@@ -165,7 +165,7 @@ export function openClub(code, on, { relays = RELAYS, relay = mqtt, me = identit
     }
     who = m; safe = s; if (back) on.back?.();
     // After damage our own last entries may be missing here while others have them. Writing before we know would use their numbers twice.
-    if (fresh || (book.by.size && !back)) settle();
+    if (fresh || saved.begun || (book.by.size && !back)) settle();
     nets = relays.map(url => relay(url, `${s.topic}/club`, { hear, up() { if (stopped) return; const first = !ups; if (first) { ups = Date.now(); on.state(caught ? 'live' : 'waiting'); } if (first || Date.now() - lastHi > beat * .15) hi(true); } }));
   }).catch(() => on.state('off'));
   const alone = f => (locks ? locks.request(shelf(code), f) : f());            // two tabs must not write the same number
