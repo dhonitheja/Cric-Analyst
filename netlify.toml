@@ -1,6 +1,12 @@
+# The tests run inside the build, so when one fails the build fails and Netlify keeps serving the last good version.
+# Netlify installs requirements.txt by itself before this command.
 [build]
-  command = "npm run build"
+  command = "npm run build && python -m pytest -q -rs"
   publish = "dist"
+
+[build.environment]
+  PYTHON_VERSION = "3.11"
+  NODE_VERSION = "22"
 
 # Vite puts a content hash in these names, so a changed file always gets a new address.
 [[headers]]

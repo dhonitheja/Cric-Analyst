@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SHORT } from '../analyst/helpers.js';
 import { findPlayer } from '../analyst/matchday.js';
 import { Swatch } from '../shared/Result.jsx';
+import { PAUSED } from '../shared/paused.js';
 import { Dialog } from './Dialog.jsx';
 import { PARTS, callOf, face, isOpen, matchId, matches, points, table } from './predict.js';
 
@@ -170,7 +171,7 @@ export function GroupTables({ groups }) {
   const rows = groups.map(g => { const all = matches(g.club, live), last = all.findLast(m => m.result); return { ...g, season: last && year(last), list: last ? all.filter(m => year(m) === year(last)) : [] }; }).filter(g => g.season);
   return (
     <section className="predict"><h2>Who reads the IPL best</h2>
-      {rows.length ? rows.map(g => <div className="board" key={g.code}><h3>{g.club.name || g.code}, IPL {g.season}</h3><TipTable club={g.club} list={g.list} /></div>) : <p>No finished predictions yet. Each group you are in gets its own table here.</p>}
-      <a className="btn" href="community.html#predict">Open predictions</a></section>
+      {rows.length ? rows.map(g => <div className="board" key={g.code}><h3>{g.club.name || g.code}, IPL {g.season}</h3><TipTable club={g.club} list={g.list} /></div>) : <p>No finished predictions{PAUSED ? ' in this browser, and new ones are paused.' : ' yet. Each group you are in gets its own table here.'}</p>}
+      <a className="btn" href="community.html#predict">{PAUSED ? 'Read your old clubs' : 'Open predictions'}</a></section>
   );
 }

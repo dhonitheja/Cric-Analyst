@@ -15,6 +15,9 @@ import { badges, cards, rivalId, rivalries } from '../shared/record.js';
 import { eventOf, line } from '../shared/lines.js';
 import { CoinToss, Levels, Lobby, Modes } from './Setup.jsx';
 import { Finish } from './Finish.jsx';
+import { PAUSED } from '../shared/paused.js';
+import { SAFER, TIMEOUT } from '../shared/Timeout.jsx';
+import { clearMatch, loadMatch, saveMatch, setAside } from './slot.js';
 
 const now = () => performance.now() / 1000;
 const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -26,12 +29,11 @@ const pressedAt = e => { const t = e.timeStamp / 1000, n = now(); return t <= n 
 const mark = b => (b.w ? 'W' : b.x === 'wide' ? (b.r ? `${b.r + 1}wd` : 'wd') : b.x ? (b.r ? `${b.r + 1}nb` : 'nb') : b.r || '0');
 const zone = t => part(t, 0.3, C.CUE + 0.2) * 100;
 
-const loadMatch = () => { try { return JSON.parse(sessionStorage.getItem('match') || 'null'); } catch { return null; } };
-const saveMatch = m => { try { sessionStorage.setItem('match', JSON.stringify(m)); } catch {} };
-const clearMatch = () => { try { sessionStorage.removeItem('match'); } catch {} };
 const query = new URLSearchParams(location.search), code = k => (/^[A-Za-z]{6}$/.test(query.get(k) ?? '') ? query.get(k).toUpperCase() : '');
+/** An invitation to a friend's match. While those are paused it opens nothing. */
+const CALLED = code('room') || code('host') || code('watch'), INVITED = !PAUSED && code('room');
 /** A match played for a club says so, so its result can be told there. */
-const tag = m => ({ ...m, ...(code('club') && { club: code('club') }), ...(/^[\w:-]{1,60}$/.test(query.get('fixture') ?? '') && { fixture: query.get('fixture') }) });
+const tag = m => (PAUSED ? m : { ...m, ...(code('club') && { club: code('club') }), ...(/^[\w:-]{1,60}$/.test(query.get('fixture') ?? '') && { fixture: query.get('fixture') }) });
 const startRules = C.tidyRules({ mode: query.get('mode') ?? 'quick', nets: query.get('nets') ?? '' });
 
 function svgPoint(svg, e) {
@@ -222,6 +224,7 @@ export function GameApp() {
   }, [bumpAct, placeField]);
 
   const enterMatch = useCallback(match => {
+    if (PAUSED && !match.solo) return;
     const r = refs.current;
     r.link?.close();
     r.link = null;
@@ -401,14 +404,21 @@ export function GameApp() {
         r.judge = createJudge(loaded);
         setData(loaded);
         let saved = loadMatch();
-        const invited = code('room'), hosting = code('host'), seeing = code('watch'), asked = invited || hosting || seeing;
+        const [invited, hosting, seeing] = PAUSED ? ['', '', ''] : ['room', 'host', 'watch'].map(code), asked = invited || hosting || seeing;
         // A new invitation wins over a match against the computer, or one that nobody joined.
         if (asked && saved && saved.room !== asked && (saved.solo || (saved.seat === 0 && !saved.guest))) { clearMatch(); saved = null; }
         // A challenge from the Dugout: the challenger opens the match under the code the club has already seen.
         if (!saved && hosting) saved = tag({ ...newMatch(), room: hosting, rules: { ...startRules, ...(startRules.mode === 'nets' && { mode: 'quick' }), lobby: true } });
         if (!saved && seeing) saved = watchMatch(seeing);
         if (!saved && invited && code('club') && getMe().name.trim()) saved = tag(joinMatch(invited));   // accepted in the club: no second question
-        if (saved && r.controller) enterMatch(saved);
+        try { if (saved && r.controller) enterMatch(saved); } catch {
+          setAside();
+          r.link?.close();
+          r.me = r.S = r.act = r.link = null;
+          setMe(null);
+          setS(null);
+          setError('The match you left could not be opened again. It has been put aside. Start a new one.');
+        }
       })
       .catch(() => { if (alive) setError('Could not load team data. Please refresh.'); });
 
@@ -670,26 +680,27 @@ export function GameApp() {
         <main id="card" className={`sheet ${step}`}>
           {step === 'start' && (
             <section id="start">
-              <h1>{code('room') ? 'You have been challenged' : 'What are we playing?'}</h1>
+              <h1>{PAUSED && CALLED ? TIMEOUT : INVITED ? 'You have been challenged' : 'What are we playing?'}</h1>
+              {PAUSED && CALLED && <p>{SAFER} Your invitation is fine, but matches against friends are paused. The computer has padded up instead.</p>}
               <label htmlFor="name">Your name</label>
               <input id="name" maxLength={18} autoComplete="nickname" value={name} onChange={e => setPlayer({ name: e.target.value })} />
-              {!code('room') && (
+              {!INVITED && (
                 <>
                   <Modes rules={rules} onChange={setRules} />
                   <p className="note">How good is the computer?</p>
                   <Levels level={level} onChange={setLevel} />
                   <button id="solo" className="main" type="button" disabled={!readyToStart} onClick={() => enterMatch(tag({ ...soloMatch(), rules, level }))}>{!data ? 'Loading' : rules.mode === 'nets' ? 'Go to the nets' : 'Play the computer'}</button>
-                  {rules.mode !== 'nets' && <button id="create" type="button" disabled={!readyToStart} onClick={() => enterMatch(tag({ ...newMatch(), rules: { ...rules, lobby: true } }))}>Challenge a friend</button>}
+                  {!PAUSED && rules.mode !== 'nets' && <button id="create" type="button" disabled={!readyToStart} onClick={() => enterMatch(tag({ ...newMatch(), rules: { ...rules, lobby: true } }))}>Challenge a friend</button>}
                 </>
               )}
-              <form
+              {!PAUSED && <form
                 id="join"
                 onSubmit={e => {
                   e.preventDefault();
                   enterMatch(tag(joinMatch(codeInput.toUpperCase())));
                 }}
               >
-                <label htmlFor="code">{code('room') ? 'The match code' : 'Or enter your friend\u2019s code'}</label>
+                <label htmlFor="code">{INVITED ? 'The match code' : 'Or enter your friend\u2019s code'}</label>
                 <div className="row">
                   <input
                     id="code"
@@ -703,12 +714,12 @@ export function GameApp() {
                     value={codeInput}
                     onChange={e => setCodeInput(e.target.value)}
                   />
-                  <button className={code('room') ? 'main' : undefined} disabled={!readyToStart} type="submit">Join</button>
+                  <button className={INVITED ? 'main' : undefined} disabled={!readyToStart} type="submit">Join</button>
                 </div>
                 <button type="button" disabled={!readyToStart || !/^[A-Za-z]{6}$/.test(codeInput)} onClick={() => enterMatch(watchMatch(codeInput.toUpperCase()))}>Just watch</button>
-              </form>
+              </form>}
               <p id="error" role="alert">{error}</p>
-              <p className="note">{cloudOn ? 'Against a friend, the match server scores every ball.' : 'Against a friend, moves travel, encrypted, through free public relay services: HiveMQ, EMQX and shiftr.io.'}</p>
+              <p className="note">{PAUSED ? <>{!CALLED && <><b>{TIMEOUT}</b> {SAFER} </>}Matches against friends are paused, and nothing you play here is sent to anyone.</> : cloudOn ? 'Against a friend, the match server scores every ball.' : 'Against a friend, moves travel, encrypted, through free public relay services: HiveMQ, EMQX and shiftr.io.'}</p>
               <details>
                 <summary>How to play</summary>
                 <p><b>Bowling.</b> Pick a ball, tap the pitch where it should land, then press Bowl. Press Release when the bar reaches the bright mark. The closer you are, the straighter it goes. Too late is a no-ball.</p>

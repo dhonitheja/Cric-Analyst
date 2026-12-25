@@ -1,13 +1,25 @@
 /* This browser's player: who they are, how they like the site, and every match they finished. Kept in this browser only,
    unless they join a club or Supabase is connected. */
 import { useSyncExternalStore } from 'react';
+import { GAMES } from '../engine/sim.js';
+import { time } from './safe.js';
 
 const KEY = 'player', KEEP = 400, TEAMS = ['csk', 'dc', 'gt', 'kkr', 'lsg', 'mi', 'pbks', 'rcb', 'rr', 'srh'];
 const START = { name: '', nick: '', team: '', number: 10, look: 0, shown: [], spoon: false, tone: 'funny', lang: 'english', roast: false, matches: [], agreed: 0, points: 0, daily: {}, seenBadges: [] };
+const same = (a, b) => a != null && typeof a === typeof b && Array.isArray(a) === Array.isArray(b);
+const count = n => Number.isInteger(n) && n >= 0;
+/** A finished match with everything the pages count. */
+const whole = m => !!m && typeof m.id === 'string' && Object.hasOwn(GAMES, m.mode ?? '') && time(m.at) > 0 && [0, 1, null].includes(m.winner) && [0, 1].includes(m.first) && [0, 1].includes(m.seat) && Array.isArray(m.sides) && m.sides.length === 2
+  && m.sides.every(s => s && typeof s.name === 'string' && TEAMS.includes(s.team) && ['runs', 'wickets', 'balls'].every(k => count(s[k])) && Array.isArray(s.balls_));
+/** Keeps the damaged record as it was, once, before anything is written over it. */
+const shelve = raw => { try { if (raw && !localStorage.getItem(`${KEY}:damaged`)) localStorage.setItem(`${KEY}:damaged`, raw); } catch { /* no room for it */ } };
 const read = () => {
   try {
-    const p = JSON.parse(localStorage.getItem(KEY)) ?? {}, name = localStorage.getItem('name') ?? '';
-    return { ...START, ...p, name: p.name || name, team: TEAMS.includes(p.team) ? p.team : '', matches: Array.isArray(p.matches) ? p.matches : [] };
+    const raw = localStorage.getItem(KEY), name = localStorage.getItem('name') ?? '';
+    let p = {}; try { p = JSON.parse(raw) ?? {}; } catch { shelve(raw); }
+    const good = Object.fromEntries(Object.keys(START).filter(k => same(p[k], START[k]) || (k === 'number' && p[k] === '')).map(k => [k, p[k]]));
+    const matches = (good.matches ?? []).filter(whole); if (typeof p !== 'object' || matches.length < (good.matches ?? []).length || Object.keys(START).some(k => p[k] != null && !Object.hasOwn(good, k))) shelve(raw);
+    return { ...START, ...good, name: good.name || name, team: TEAMS.includes(p.team) ? p.team : '', matches };
   } catch { return START; }
 };
 let now = read(); const hear = new Set();

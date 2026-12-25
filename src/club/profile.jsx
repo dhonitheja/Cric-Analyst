@@ -8,6 +8,7 @@ import { pickTeam, setMe, useMe } from '../shared/me.js';
 import { badges, mine, rivalries, totals, verdictLine } from '../shared/record.js';
 import { LANGS, TONES, headline } from '../shared/lines.js';
 import { SHORT } from '../analyst/helpers.js';
+import { PAUSED } from '../shared/paused.js';
 import { hashText } from './hash.js';
 
 const at = m => `result.html#${encodeURIComponent(m.id)}`;
@@ -21,7 +22,7 @@ function Rival({ r }) {
       <p className="rival-head">{headline(r)}</p>
       <div className="rival-score"><Jersey team={mine(r.games[0]).me.team} name={r.me} /><p className="mono"><b>{r.won}</b>&ndash;<b>{r.lost}</b></p><Jersey team={r.team} name={r.name} /></div>
       <p className="rival-streak">{r.streak.won === null ? 'The last one was tied.' : `${r.streak.won ? r.me : r.name} has won the last ${r.streak.n === 1 ? 'one' : r.streak.n}.`}</p>
-      <a className="btn red" href={last}>Challenge again</a>
+      {PAUSED && !r.computer ? <p className="fine">Matches against friends are paused for now, so {r.name} gets some rest.</p> : <a className="btn red" href={last}>Challenge again</a>}
       <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="mono">{v}</dd></div>)}</dl>
       <div className="spread">
         <section><h2>Glory and shame</h2>

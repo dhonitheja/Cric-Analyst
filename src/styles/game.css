@@ -35,7 +35,7 @@
 #call { position: absolute; left: 0; right: 0; top: 24%; text-align: center; pointer-events: none; color: #fff; font: 700 clamp(2.6rem, 8vw, 5.5rem)/1 Barlow, sans-serif; text-shadow: 0 2px 18px rgb(0 0 0 / .65); }
 #call small { display: block; margin-top: .5rem; font: 500 1.05rem Inter, sans-serif; }
 #pair span { white-space: nowrap; }
-:root:has(#nl-badge-frame) .game { --lift: 3.2rem; }   /* Netlify's badge sits in the bottom right corner */
+:root:has(#nl-badge-frame) .game { --lift: 3.9rem; } :root:has(#nl-hud-frame) .game { --lift: 5rem; }   /* Netlify's badge sits in the bottom right corner */
 #exits, .exits { display: flex; gap: .5rem; } #exits { position: absolute; left: max(.7rem, env(safe-area-inset-left)); top: max(.7rem, env(safe-area-inset-top)); z-index: 2; } .exits { margin-top: 1.2rem; }
 :is(#exits, .exits) > * { display: inline-flex; align-items: center; min-height: 44px; padding: .4rem .9rem; border-radius: 6px; background: var(--glass); color: var(--ink); font-size: .92rem; font-weight: 600; text-decoration: none; }
 #away { position: absolute; left: 50%; top: 9rem; width: max-content; max-width: calc(100% - 2rem); translate: -50% 0; z-index: 3; padding: .6rem 1rem; border-radius: 8px; background: #7a2417; color: #fff; }

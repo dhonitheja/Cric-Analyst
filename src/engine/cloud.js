@@ -1,10 +1,12 @@
 /* A match through Supabase, used only when the site is built with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY. The same shape as connect() in
    link.js, but the server scores every ball and keeps the match. The anon key is meant to be public; the database rules protect the data. */
+import { PAUSED } from '../shared/paused.js';
+
 const URL_ = import.meta.env?.VITE_SUPABASE_URL, KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY;
 export const cloudOn = Boolean(URL_ && KEY);
 const WHY = { none: 'No match found. Check the code with your friend.', full: 'That match is full.', taken: 'That code is in use. Start a new match.', slow: 'Too many tries. Wait a few minutes.' };
 let client;
-const open = () => (client ??= import('@supabase/supabase-js').then(async ({ createClient }) => {
+const open = () => (PAUSED ? Promise.reject(new Error('paused')) : client ??= import('@supabase/supabase-js').then(async ({ createClient }) => {
   const db = createClient(URL_, KEY), { data } = await db.auth.getSession();
   if (!data.session) { const { error } = await db.auth.signInAnonymously(); if (error) throw error; }
   return db;

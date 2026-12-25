@@ -5,6 +5,7 @@ import { Jersey, Spoon, TipsyAlone } from '../shared/Art.jsx';
 import { Swatch } from '../shared/Result.jsx';
 import { METRICS, SPANS, table } from '../shared/record.js';
 import { useMe } from '../shared/me.js';
+import { PAUSED } from '../shared/paused.js';
 import { GroupTables } from '../community/Predict.jsx';
 import { clubResults, clubs, spooners } from '../community/results.js';
 
@@ -31,7 +32,7 @@ function Leaderboard() {
             {spoon && <div className="spoon"><Spoon /><p><b>The wooden spoon</b> goes to {spoon.name}, who asked for this.</p></div>}
           </>
         ) : (
-          <div className="nothing"><TipsyAlone /><div><p>{results.some(m => !m.computer) ? 'Nothing in this table for these dates.' : 'No results between friends yet. The first one goes straight to the top, which is the easiest it will ever be.'}</p><a className="btn red" href="community.html#play">Challenge a friend</a></div></div>
+          <div className="nothing"><TipsyAlone /><div><p>{results.some(m => !m.computer) ? 'Nothing in this table for these dates.' : 'No results between friends yet. The first one goes straight to the top, which is the easiest it will ever be.'}</p>{PAUSED ? <a className="btn red" href="game.html">Play the computer</a> : <a className="btn red" href="community.html#play">Challenge a friend</a>}</div></div>
         )}
         <GroupTables groups={groups} />
       </main>

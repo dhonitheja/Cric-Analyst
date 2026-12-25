@@ -143,7 +143,7 @@ def test_many_browsers_stay_together_through_losses_and_a_host_refresh():
 
 
 def test_no_secret_reaches_the_page_and_the_feed_is_honest():
-    r = subprocess.run(["node", "--input-type=module", "-"], input=f"""import feed, {{ read }} from {json.dumps((ROOT / 'netlify/functions/auction-live.mjs').as_uri())}; const off = await (await feed(new Request('https://x/'))).json();
+    r = subprocess.run(["node", "--input-type=module", "-"], input=f"""import feed, {{ read }} from {json.dumps((ROOT / 'netlify/functions/auction-live.mjs').as_uri())}; delete process.env.AUCTION_FEED_URL; const off = await (await feed(new Request('https://x/'))).json();
       const good = read({{ at: '2027-12-01T10:00:00Z', lot: {{ player: 'A B', base: 200, bid: 300, team: 'mi', role: 'bat' }}, sold: [{{ player: 'C', base: 50, price: 90, team: 'csk' }}, {{ player: 'D', base: 50, price: 0, team: '' }}, {{ player: '', price: 5 }}, {{ player: 'E', price: -4, team: 'zzz' }}] }});
       console.log(JSON.stringify({{ off, good, bad: read({{}}) }}));""", capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert r.returncode == 0, r.stderr

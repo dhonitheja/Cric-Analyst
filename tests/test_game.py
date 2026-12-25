@@ -254,7 +254,7 @@ def test_a_relay_gets_its_sign_in_but_never_in_the_address():
     code = f"import {{ RELAYS, mqtt, frames }} from {json.dumps((ENGINE / 'link.js').as_uri())};" + """
     const got = []; globalThis.WebSocket = class { constructor(url) { this.url = url; this.readyState = 1; setTimeout(() => this.onopen()); }
       send(b) { const { body } = frames(b).list[0], at = 10, parts = []; for (let i = at; i < body.length;) { const n = body[i] * 256 + body[i + 1]; parts.push(new TextDecoder().decode(body.slice(i + 2, i + 2 + n))); i += 2 + n; } got.push([this.url, body[7], parts.slice(1)]); } close() {} };
-    RELAYS.forEach(u => mqtt(u, 't', { up() {}, hear() {} })); setTimeout(() => { console.log(JSON.stringify(got)); process.exit(); }, 50);"""
+    RELAYS.forEach(u => mqtt(u, 't', { up() {}, hear() {} }, false)); setTimeout(() => { console.log(JSON.stringify(got)); process.exit(); }, 50);"""
     r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
     plain, plain2, web = json.loads(r.stdout)
