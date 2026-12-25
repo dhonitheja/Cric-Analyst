@@ -56,8 +56,8 @@ def test_three_browsers_share_a_club_even_when_one_was_away():
         const people = await Promise.all([person(), person(), person()]), books = [[], [], []], here = [[], [], []];
         const join = i => N.openClub('ABCDEF', { change: l => { books[i] = l; }, online: l => { here[i] = l; }, state() {}, full() {} }, { relays: ['a', 'b'], relay, me: Promise.resolve(people[i]), keep: false, beat: 150 });
         const until = async ok => { for (let i = 0; i < 1500 && !ok(); i++) await pause(10); };
-        const a = join(0), b = join(1); await a.send({ k: 'me', name: 'secret' }); await b.send({ k: 'me', name: 'Bob' }); await a.send({ k: 'say', text: 'one' });
-        const c = join(2); await c.send({ k: 'me', name: 'Cat' }); await until(() => books.every(l => l.length === 4) && here.every(l => l.length === 2)); const same = books.map(l => l.map(x => x.a + x.n).join()), online = here.map(l => l.length);
+        const say = async (x, b) => { while (!await x.send(b)); }, a = join(0), b = join(1); await say(a, { k: 'me', name: 'secret' }); await say(b, { k: 'me', name: 'Bob' }); await say(a, { k: 'say', text: 'one' });
+        const c = join(2); await say(c, { k: 'me', name: 'Cat' }); await until(() => books.every(l => l.length === 4) && here.every(l => l.length === 2)); const same = books.map(l => l.map(x => x.a + x.n).join()), online = here.map(l => l.length);
         b.close(); await until(() => here[0].length === 1); const left = here[0].length; a.close(); c.close(); await pause(50);
         return [new Set(same).size, books[0].length, online, left, seen.some(s => /secret|ABCDEF/.test(s))];""")
     assert r == [1, 4, [2, 2, 2], 1, False]

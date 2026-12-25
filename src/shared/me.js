@@ -1,6 +1,6 @@
 /* This browser's player: who they are, how they like the site, and every match they finished. Kept in this browser only,
    unless they join a club or Supabase is connected. */
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { GAMES } from '../engine/sim.js';
 import { putBy, time } from './safe.js';
 
@@ -48,6 +48,8 @@ export function setDay(day) {
   try { localStorage.setItem(THEME, day ? 'day' : 'night'); } catch { /* the choice lasts for this page */ }
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go); else go();
 }
+/** Asks before the page is left, while something in it could not be saved. */
+export const useStay = unsaved => useEffect(() => { if (!unsaved) return; const ask = e => e.preventDefault(); addEventListener('beforeunload', ask); return () => removeEventListener('beforeunload', ask); }, [unsaved]);
 export const useDay = () => useSyncExternalStore(fn => { light.add(fn); return () => light.delete(fn); }, isDay);
 export const wearTeam = team => { root.dataset.team = team || now.team || 'mi'; };
 export const pickTeam = team => { if (TEAMS.includes(team)) { setMe({ team }); wearTeam(team); } };

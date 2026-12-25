@@ -20,6 +20,8 @@ export function print(s) {
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
+/** A clock for measuring how long ago something was. It never goes back, even when the computer's own clock is corrected. */
+export function steady(wall = () => Date.now()) { let last = -Infinity, off = 0; return () => { const t = wall() + off; if (t < last) { off += last - t; return last; } return (last = t); }; }
 export const item = key => attempt(() => localStorage.getItem(key), null);
 /** Removes a record with every copy of it, because somebody asked for that. */
 export const wipe = key => attempt(() => { for (const k of Object.keys(localStorage)) if (k === key || k.startsWith(`${key}:`)) { localStorage.removeItem(k); wrote.delete(k); } });
@@ -34,7 +36,7 @@ export function shelve(key, make, judge) {
     const old = localStorage.getItem(key), was = wrote.get(key), how = old && old !== was?.raw ? judge(old) : '';
     if (how === 'skip') return true;
     if (how && !putBy(key, old, undefined, how)) return false;
-    const [raw, n] = make(); let spare = was?.spare ?? -Infinity;
+    const [raw, n] = make(); let spare = old === null ? -Infinity : was?.spare ?? -Infinity;
     try { localStorage.setItem(key, raw); } catch (e) {
       if (how) throw e;                                                        // the stored record is damaged, so the spare copy matters more
       const good = `${key}:good`, last = localStorage.getItem(good); if (last === null) throw e;

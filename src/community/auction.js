@@ -41,9 +41,16 @@ export function reduce(a, by, b, players) {
   switch (b.k) {
     case 'enter': {
       const name = String(b.name ?? '').trim().slice(0, 24);
-      return a.phase === 'open' && name && Object.keys(a.sides).length < 10 ? { ...a, sides: { ...a.sides, [who]: { name, colour: COLOURS.includes(b.colour) ? b.colour : COLOURS[0], jersey: ['plain', 'hoops', 'sash'].includes(b.jersey) ? b.jersey : 'plain', computer: who !== by } } } : a;
+      if (a.phase !== 'open' || !name) return a;
+      const list = Object.keys(a.sides).length < 10 ? 'sides' : 'bench';          // bench: too many. The auctioneer may have seen them in another order, see open-sale
+      return { ...a, [list]: { ...a[list], [who]: { name, colour: COLOURS.includes(b.colour) ? b.colour : COLOURS[0], jersey: ['plain', 'hoops', 'sash'].includes(b.jersey) ? b.jersey : 'plain', computer: who !== by } } };
     }
-    case 'open-sale': return boss && a.phase === 'open' && Object.keys(a.sides).length >= 2 ? { ...a, phase: 'live' } : a;
+    case 'open-sale': {
+      if (!boss || a.phase !== 'open') return a;
+      // It names who takes part. Somebody who entered while offline can still arrive later, and must not push out a side that has bought players.
+      const all = { ...a.bench, ...a.sides }, sides = Array.isArray(b.sides) ? Object.fromEntries(b.sides.slice(0, 10).filter(w => typeof w === 'string' && Object.hasOwn(all, w)).map(w => [w, all[w]])) : a.sides;
+      return Object.keys(sides).length >= 2 ? { ...a, sides, phase: 'live' } : a;
+    }
     case 'lot': return boss && a.phase === 'live' && (!a.lot || a.lot.gone) && players.has(b.player) && !a.sold.some(s => s.player === b.player) ? { ...a, n: a.n + 1, lot: { n: a.n + 1, player: b.player, bid: null, bids: [], tried: [], gone: false } } : a;
     // tried: every bid for this player, the refused ones too. It is filled in place, because a refused bid changes nothing that is shown.
     case 'bid': if (b.lot === a.lot?.n && !a.lot.gone && a.sides[who]) a.lot.tried.push({ by: who, amount: b.amount }); return b.lot === a.lot?.n && !cannot(a, who, b.amount, players) ? { ...a, lot: { ...a.lot, bid: { by: who, amount: b.amount }, bids: [...a.lot.bids, { by: who, amount: b.amount }] } } : a;
@@ -59,6 +66,10 @@ export function reduce(a, by, b, players) {
     default: return a;
   }
 }
+/** What the auctioneer writes to start, and when the hammer falls on the bid that was on the screen (L). Both are worked out from everything
+    that has been read by then. Null if a newer bid has come in: then the count starts again. */
+export const start = a => (a?.phase === 'open' ? { auction: a.id, k: 'open-sale', sides: Object.keys(a.sides) } : null);
+export const hammer = (a, L) => (a?.lot?.n === L.n && !a.lot.gone && a.lot.bids.length === L.bids.length ? { auction: a.id, k: 'gone', lot: L.n, to: a.lot.bid?.by ?? '', amount: a.lot.bid?.amount ?? 0, bids: L.bids.length } : null);
 export const full = a => Object.keys(a.sides).every(w => squadOf(a, w).length >= a.cfg.size);
 
 /* ---------- how strong is it? ---------- */

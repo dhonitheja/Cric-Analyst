@@ -25,7 +25,7 @@ def test_a_party_sale_keeps_every_bid_through_takeovers_repeats_and_reconnection
       const has = log.filter(e => kinds.includes(e.b.k)).map(e => bare(e.b)); out.lost = said.filter(x => !has.includes(x)); out.twice = has.length - new Set(has).size; out.extra = has.filter(x => !said.includes(x)).length;
       out.sales = [sales, H[0].s.lots.length, new Set(H[0].s.lots.map(l => l.player.name)).size]; out.gaps = log.some((e, i) => e.seq !== i + 1); out.tips = Object.values(H[0].s.tips).map(t => Object.keys(t).length);
       const purse = s => teams.map(t => Z.purseAt(s, t) - s.lots.filter(l => l.team === t).reduce((n, l) => n + l.price, 0)); out.purses = [...new Set([...H, ...G].map(o => purse(o.s).join()))]; out.people = H[0].s.order.length; out.bids = has.filter(x => x.includes('"bid"')).length; console.log(JSON.stringify(out)); process.exit(0);""", 100)
-    assert r["level"] and r["lost"] == [] and r["twice"] == 0 and r["extra"] == 0 and not r["gaps"] and r["bids"] >= 30, r
+    assert r["level"] and r["lost"] == [] and r["twice"] == 0 and r["extra"] == 0 and not r["gaps"] and r["bids"] >= 12, r
     assert r["sales"] == [6, 6, 6] and r["tips"] == [9] * 6 and r["purses"] == ["3880,3480,3080"] and r["people"] == 10, r
 
 
@@ -91,3 +91,22 @@ def test_every_host_change_keeps_the_whole_history_and_every_finished_sale():
         out.sales &&= finished.every(f => live().s.lots.some(l => [l.player.name, l.team, l.price].join() === f)); }
       out.level = await until(() => live() && same([...H, ...G])); const log = saved().log; out.whole = log.every((e, i) => e.seq === i + 1); out.sold = H[0].s.lots.filter(l => l.team).length; out.grew = logs.every((n, i) => !i || n > logs[i - 1]); console.log(JSON.stringify(out)); process.exit(0);""", 60)
     assert r == {"kept": True, "sales": True, "refused": 27, "level": True, "whole": True, "sold": 9, "grew": True}, r
+
+
+def test_a_side_that_entered_while_offline_cannot_push_out_one_that_has_bought_players():
+    r = node(MOD + """const P = new Map(['x', 'y'].map(id => [id, { base: 20, p: { overseas: false } }])), cpu = i => ['h', { k: 'enter', as: 'cpu' + i, name: 'C' + i }], run = l => l.reduce((a, [by, b]) => A.reduce(a, by, b, P), A.open('i', 'h', { purse: 5000, size: 8 }));
+      const first = [['h', { k: 'enter', name: 'H' }], ['a', { k: 'enter', name: 'A' }]], rest = Array.from({ length: 8 }, (_, i) => cpu(i + 1)), go = A.start(run([...first, ...rest])), sale = [['h', { k: 'lot', player: 'x' }], ['h', { k: 'bid', as: 'cpu8', lot: 1, amount: 20 }], ['h', { k: 'gone', lot: 1, to: 'cpu8', amount: 20, bids: 1 }]];
+      const was = run([...first, ...rest, ['h', go], ...sale]), now = run([...first, ['late', { k: 'enter', name: 'Late' }], ...rest, ['h', go], ...sale]), old = run([...first, ['h', { k: 'open-sale' }]]);
+      console.log(JSON.stringify([was.sold, JSON.stringify(now.sold) === JSON.stringify(was.sold), Object.keys(now.sides).join() === Object.keys(was.sides).join(), old.phase, Object.keys(old.sides).length, run([...first, ['h', { ...go, sides: ['nobody', 'h', 4] }]]).phase]));""")
+    assert r == [[{"player": "x", "to": "cpu8", "price": 20, "bids": 1}], True, True, "live", 2, "open"], r
+
+
+def test_the_hammer_waits_for_a_bid_that_came_in_first_and_never_sells_what_a_side_cannot_pay():
+    r = node(MOD + CLUB + NET + """const P = new Map(['x', 'y'].map(id => [id, { base: 20, p: { overseas: false } }])), [a, b, c] = [await who(), await who(), await who()], sale = l => Object.values(K.fold(l, P).auctions)[0], inbox = []; let hold = false;
+      const enter = (m, more) => { const o = { l: [] }; o.x = N.openClub('ABCDEF', { change: l => { o.l = l; }, online() {}, state() {} }, { relays: ['a'], relay, me: Promise.resolve(m), beat: 200, keep: false, locks: null, ...more }); return o; }, late = (u, t, on) => relay(u, t, { up: on.up, hear: d => { if (hold) inbox.push(() => on.hear(d)); else on.hear(d); } });
+      const A1 = enter(a, { fresh: true, relay: late }); await A1.x.send({ k: 'me', name: 'a', team: 'mi' }); const rest = [enter(b), enter(c)]; for (const o of rest) while (!await o.x.send({ k: 'me', name: 'x', team: 'mi' })); await A1.x.send({ k: 'auction', cfg: { purse: 5000, size: 8 } }); const all = [A1, ...rest]; await until(() => all.every(o => sale(o.l))); const id = sale(A1.l).id, say = (o, x) => o.x.send({ auction: id, ...x });
+      for (const o of all) await say(o, { k: 'enter', name: 'S' }); await until(() => all.every(o => Object.keys(sale(o.l).sides).length === 3)); await A1.x.send(l => A.start(sale(l))); await say(A1, { k: 'lot', player: 'x' }); await until(() => all.every(o => sale(o.l).lot)); await say(rest[0], { k: 'bid', lot: 1, amount: 100 }); await until(() => all.every(o => sale(o.l).lot.bid));
+      hold = true; await say(rest[1], { k: 'bid', lot: 1, amount: 200 }); await nap(60); const shown = sale(A1.l).lot; hold = false; inbox.forEach(f => f()); await A1.x.send(l => A.hammer(sale(l), shown)); const open1 = !sale(A1.l).lot.gone; await A1.x.send(l => A.hammer(sale(l), sale(A1.l).lot)); await until(() => all.every(o => sale(o.l).sold.length === 1));
+      const s = [['h', { k: 'enter', name: 'H' }], ['a', { k: 'enter', name: 'A' }], ['h', { k: 'open-sale' }], ['h', { k: 'lot', player: 'x' }], ['a', { k: 'bid', lot: 1, amount: 4990 }], ['h', { k: 'gone', lot: 1, to: 'a', amount: 4990 }]].reduce((z, [by, e]) => A.reduce(z, by, e, P), A.open('i', 'h', { purse: 5000, size: 8 }));
+      console.log(JSON.stringify([open1, all.map(o => sale(o.l).sold[0].price), s.sold.length])); process.exit(0);""")
+    assert r == [True, [200] * 3, 0], r

@@ -302,7 +302,7 @@ def test_a_claim_to_an_older_place_takes_no_seat_whenever_it_is_made():
 
 
 def test_after_a_save_failed_nothing_is_written_until_the_others_were_heard():
-    r = node(BOOKS + """const [ann, bob] = [await who(), await who()], A = link(ann, { fresh: true }); await A.x.send(name(0)); const B = link(bob, { keep: false }); await B.x.send(name(1)); await until(() => A.l.length === 2); await nap(400); room = size() + 20; await A.x.send(chat('one')); await until(() => B.l.length === 3); A.x.close(); await nap(40); room = Infinity;
+    r = node(BOOKS + """const [ann, bob] = [await who(), await who()], A = link(ann, { fresh: true }); await A.x.send(name(0)); const B = link(bob, { keep: false }); await B.x.send(name(1)); await until(() => A.l.length === 2); await nap(400); delete box['club:ABCDEF:good']; room = size() + 20; await A.x.send(chat('one')); await until(() => B.l.length === 3); A.x.close(); await nap(40); room = Infinity;
       const A2 = link(ann); const sent = await A2.x.send(chat('two')); await until(() => B.l.length === 4); await nap(100); const texts = l => l.map(e => e.b.text).filter(Boolean).join(); console.log(JSON.stringify([sent, texts(A2.l), texts(B.l), !!A2.back])); process.exit(0);""")
     assert r == [True, "tone,ttwo", "tone,ttwo", False]
 
@@ -351,3 +351,37 @@ def test_nothing_is_written_after_a_page_closed_the_party_or_the_club():
       const ann = await who(), c = N.openClub('ABCDEF', { change() {}, online() {}, state() {} }, { relays: ['a', 'b'], relay, me: Promise.resolve(ann), beat: 100, locks: null, fresh: true }); await c.send({ k: 'me', name: 'Ann', team: 'mi' }); const late = [1, 2, 3].map(i => c.send({ k: 'say', room: 'pavilion', text: 'l' + i })); c.close(); N.forgetClub('ABCDEF'); const got = await Promise.all(late); await nap(500);
       console.log(JSON.stringify([...out, got.some(Boolean), Object.keys(box).filter(k => k.startsWith('club:ABCDEF'))])); process.exit(0);""")
     assert r == [True, True, False, []]
+
+
+# ---------- found by QA ----------
+
+def test_a_host_whose_storage_is_cleared_goes_on_but_one_that_was_replaced_stops():
+    r = node(NET + """const me = await who(), H = await hall(me, { locks: null }), G = open(await who(), false); await until(() => G.s.name); await sell(H, 'One'); for (const k of Object.keys(box)) delete box[k]; await nap(200); const back = saved()?.log.length; await sell(H, 'Two'); await until(() => sold(G) === 'One,Two'); const kept = saved().log.length === H.s.seq;
+      box['adda:ABCDEF:host'] = String(Date.now() + 9e9); const n = saved().log.length, why = await H.x.send({ k: 'say', text: 'x' }); console.log(JSON.stringify([back > 0, sold(H), sold(G), kept, why !== '', saved().log.length === n])); process.exit(0);""")
+    assert r == [True, "One,Two", "One,Two", True, True, True], r
+
+
+def test_the_only_member_can_write_again_after_a_save_failed_but_not_if_others_may_have_more():
+    r = node(BOOKS + """const out = []; for (const two of [false, true]) { for (const k of Object.keys(box)) delete box[k]; nets.length = 0; room = Infinity; const ann = await who(), A = link(ann, { fresh: true }); await A.x.send(name(0)); let B; if (two) { B = link(await who(), { keep: false }); while (!await B.x.send(name(1))); await until(() => A.l.length === 2); await nap(350); }
+        delete box['club:ABCDEF:good']; room = size() + 20; await A.x.send(chat('one')); await nap(50); A.x.close(); B?.x.close(); await nap(60); room = Infinity; nets.length = 0; const A2 = link(ann); out.push(await A2.x.send(chat('two'))); A2.x.close(); await nap(30); } console.log(JSON.stringify(out)); process.exit(0);""")
+    assert r == [True, False], r
+
+
+def test_messages_typed_just_before_the_host_was_missed_all_arrive():
+    r = node(NET + """const me = await who(); let H = await hall(me), clock = 0; const G = open(await who(), false, { now: () => Date.now() + clock }); await until(() => G.s.name); await G.x.send({ k: 'me', name: 'G' }); H.x.close(); await nap(30); const said = Array.from({ length: 12 }, (_, i) => G.x.send({ k: 'say', text: 'm' + i })); await nap(150); H = open(me, true, { now: () => Date.now() + clock }); const tick = setInterval(() => { clock += 3000; }, 100);
+      const why = await Promise.all(said); clearInterval(tick); console.log(JSON.stringify([why.filter(Boolean), H.s.chat.length, new Set(H.s.chat.map(m => m.text)).size])); process.exit(0);""")
+    assert r == [[], 12, 12], r
+
+
+def test_a_clock_that_is_put_back_stops_no_answer_and_an_unsent_message_is_not_forgotten_silently():
+    r = node(BOOKS + """let off = 0; const real = Date.now; Date.now = () => real() + off; const me = await who(), H = await hall(me); for (let i = 0; i < 4; i++) await H.x.send({ k: 'say', text: 'a' + i }); const G0 = open(await who(), false); await until(() => G0.s.seq === H.s.seq); await nap(100);
+      const ann = await who(), A = link(ann, { fresh: true }); await A.x.send(name(0)); const B = link(await who(), { keep: false }); while (!await B.x.send(name(1))); await nap(150); off = -36e5; await nap(150);
+      const begin = real(), G = open(await who(), false), J = link(await who(), { keep: false }), ok = await until(() => G.s.seq === H.s.seq && J.l.length === 2, 3000), took = real() - begin, chat2 = await H.x.send({ k: 'say', text: 'after' });
+      box['adda:ABCDEF:wait:old'] = JSON.stringify([{ x: 'old', n: 1, b: { k: 'say', text: 'lost' }, at: Date.now() - 2e6 }]); const G2 = open(await who(), false, { store: { kept: () => null, keep: () => true, hold: R.hold, held: R.held } }); await until(() => G2.note); console.log(JSON.stringify([ok, took < 2500, chat2, G2.note.includes('never reached the host')])); process.exit(0);""")
+    assert r == [True, True, "", True], r
+
+
+def test_what_arrives_while_a_club_is_being_removed_does_not_bring_it_back():
+    r = node(BOOKS + """const out = []; for (let i = 0; i < 6; i++) { for (const k of Object.keys(box)) delete box[k]; nets.length = 0; const ann = await who(), A = link(ann, { fresh: true }); await A.x.send(name(0)); const B = link(await who(), { keep: false }); while (!await B.x.send(name(1))); await until(() => A.l.length === 2); await nap(320);
+        const talk = Array.from({ length: 8 }, (_, k) => B.x.send(chat(k))); await nap(2 * i); A.x.close(); N.forgetClub('ABCDEF'); await Promise.all(talk); await nap(400); out.push(Object.keys(box).filter(k => k.startsWith('club:ABCDEF')).length); B.x.close(); await nap(20); } console.log(JSON.stringify(out)); process.exit(0);""")
+    assert r == [0] * 6, r

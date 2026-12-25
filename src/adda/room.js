@@ -5,7 +5,7 @@ import { BLOCKED, RELAYS, mqtt, secrets } from '../engine/link.js';
 import { identity } from '../engine/clubLink.js';
 import { PIC, album, genuine, hash } from './pics.js';
 import { CHEERS, SLOW, START, authority, fold, readable, step, tipsFit } from './engine.js';
-import { attempt, disown, item, print, shelve, time, wipe } from '../shared/safe.js';
+import { attempt, disown, item, print, shelve, steady, time, wipe } from '../shared/safe.js';
 
 const utf = new TextEncoder(), HASH = { name: 'ECDSA', hash: 'SHA-256' }, SIGN = { name: 'ECDSA', namedCurve: 'P-256' }, ECDH = { name: 'ECDH', namedCurve: 'P-256' };
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))), raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -100,16 +100,16 @@ function watch(code, on, { store, pics = album }) {
   return { show, send: async () => MOVED, cheer() {}, pic: async id => await pics.get(id) ?? null, put() { throw new Error(MOVED); }, close() {} };
 }
 
-function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, store, pics = album, beat = BEAT, now = Date.now, handed = null, lost }) {
-  const at = store.kept(code), old = handed?.log?.length >= (at?.log.length ?? 0) ? handed : at;
+function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, store, pics = album, beat = BEAT, now: wall = Date.now, handed = null, lost }) {
+  const now = steady(wall), at = store.kept(code), old = handed?.log?.length >= (at?.log.length ?? 0) ? handed : at;
   let book = { log: old?.log ?? [], marks: old?.marks ?? follow(old?.log ?? []) }, state = fold(book.log), pair = null, box = null, who, safe, nets = [], stopped = false, closing = false, told = '', heard = 0, ups = 0, link = 'joining', busy = Promise.resolve(), out = Promise.resolve(), n = 0, saver, saved = true;
   // Which opening of the party this is: later ones win. The part behind the point keeps two tabs opened in the same moment apart.
-  let epoch = hosting ? Math.max((at?.epoch ?? 0) + 1, now() + Math.random()) : old?.epoch ?? 0;
-  const claimed = hosting && !!store.claim?.(code, epoch), mine = () => !claimed || store.owner(code) === String(epoch);
+  let epoch = hosting ? Math.max((at?.epoch ?? 0) + 1, wall() + Math.random()) : old?.epoch ?? 0;
+  const claimed = hosting && !!store.claim?.(code, epoch), mine = () => { if (!claimed) return true; const no = store.owner(code); if (no === null && store.claim(code, epoch)) saver ??= setTimeout(save); return no === null || no === String(epoch); };   // null: somebody cleared this browser's storage. That is no other tab
   const secret = hosting ? { tips: old?.secret?.tips && Object.values(old.secret.tips).every(tipsFit) ? old.secret.tips : {}, rate: {} } : null;
   const opened = now(), wait = new Map(), done = new Map(), seen = new Map(), strikes = [], here = Math.random().toString(36).slice(2, 10);           // here: this opening of the page
   const say = s => { if (s !== link) { link = s; on.status(s); } };
-  const record = () => ({ log: book.log, hosting, at: now(), epoch, mark: book.marks.at(-1), ...(hosting && { secret }) });   // secret goes last: see shared/copy.js
+  const record = () => ({ log: book.log, hosting, at: wall(), epoch, mark: book.marks.at(-1), ...(hosting && { secret }) });   // secret goes last: see shared/copy.js
   function save() { clearTimeout(saver); saver = null; if (closing) return; if (!mine()) { lost?.(); return; } const listed = store.keep(code, record()) !== false, ok = (hosting || store.hold?.(code, here, [...wait.values()].map(({ x, n, b, at }) => ({ x, n, b, at }))) !== false) && listed; if (ok !== saved) { saved = ok; on.saving?.(ok); } if (ok) on.wrote?.(); }
   const change = () => { if (hosting) save(); else saver ??= setTimeout(save, 300); on.state(state); };       // the host's list is saved before anybody hears of it
   // ponytail: the whole list is written again for each event. Enough for 6,000; store single events if parties ever get longer.
@@ -126,7 +126,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
   async function decide(by, b, slot) {
     if (closing) return MOVED;                                                         // still in line when this page gave the party up. Another tab may have it by now
     if (!mine()) { lost?.(); return MOVED; }
-    const r = authority(state, secret, { by, at: now(), b });
+    const r = authority(state, secret, { by, at: wall(), b });
     if (r.no) return r.no;
     const first = book.log.length; put(book, r.events.map((e, i) => ({ seq: first + i + 1, ...e, ...(slot && { x: slot }) }))); change(); await page(first);
     for (const e of r.events) if (e.b.media?.kind === 'pic') pic(e.b.media.id);                // keep a copy, so it can be handed out after its maker leaves
@@ -140,14 +140,14 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
     owed.set(id, have); serving ||= setTimeout(() => { serving = 0; if (stopped || !owed.size) return; const from = Math.min(...owed.values()); owed.clear(); served = now(); page(from); }, Math.max(beat * .04, served + beat * .3 - now()));
   }
   let beaten = 0, beats = 0;
-  const hb = () => { beaten = now(); return signed({ q: ++beats, hb: book.log.length, mark: book.marks.at(-1), at: now(), box: box.pub, on: roll() }); };
+  const hb = () => { beaten = now(); return signed({ q: ++beats, hb: book.log.length, mark: book.marks.at(-1), at: wall(), box: box.pub, on: roll() }); };
   async function asHost(d) {
     if (d.h === who.id && d.ep > epoch) { const { h, p, s, ...body } = d; if (await checks(p, h, [code, body], s)) lost?.(); return; }       // another tab has taken over
     if (d.x && typeof d.i === 'string') {                                              // an action from a guest
       if (!/^\w{1,12}$/.test(d.x) || !Number.isInteger(d.n) || !await checks(d.p, d.i, [code, d.x, d.n, d.b], d.s)) return;
       seen.set(d.i, now());
       let b = d.b; const slot = `${d.i}/${d.x}/${d.n}`;
-      if (!done.has(slot)) {
+      if (!done.has(slot) || (d.late && done.get(slot) === SLOW)) {
         try { if (b?.sealed) b = await unseal(await shared(pair.privateKey, d.e), raw(b.sealed)); } catch { return; }
         const no = await decide(d.i, b, slot); if (stopped) return;                    // whoever runs the party now will answer
         roll(); if (no === SLOW && d.late) { await signed({ ack: slot, no }); return; }    // it waited for us, so it is sent again until there is room for it
@@ -187,7 +187,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
     if (typeof d.h !== 'string') return;
     const { h, p, s, ...body } = d;
     if ((state.host && h !== state.host) || !await checks(p, h, [code, body], s)) return;   // only the host this party began with
-    if (state.host && Number.isFinite(d.ep)) { if (d.ep < epoch) return; if (d.ep > epoch) pulse = 0; epoch = d.ep; }          // a tab that no longer runs the party
+    if (state.host && Number.isFinite(d.ep)) { if (d.ep < epoch) return; if (d.ep > epoch) { pulse = 0; for (const w of wait.values()) w.late = true; } epoch = d.ep; }          // a tab that no longer runs the party
     else if (state.host && epoch) return;                                              // the same, from an older version of this page
     if (Number.isInteger(d.q)) { if (d.q <= pulse) return; pulse = d.q; }              // an old heartbeat, sent again by somebody
     heard = now(); if (link !== 'sync') say('live');
@@ -201,7 +201,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
     }
     if (Number.isInteger(d.hb) && d.hb >= 0) {
       const { log, marks } = redo ?? book; total = d.hb;
-      if (state.host && typeof d.box === 'string') hostBox = d.box; if (time(d.at)) on.clock(d.at - now());
+      if (state.host && typeof d.box === 'string') hostBox = d.box; if (time(d.at)) on.clock(d.at - wall());
       if (d.hb && d.hb <= log.length && typeof d.mark === 'string' && marks[d.hb - 1] !== d.mark) split();
       else if (d.hb < log.length) { if (++short > 2) split(); }                         // once may be an old message that came late
       else { short = 0; if (d.hb > log.length) { if (d.hb - log.length > PAGE / 3) say('sync'); more(false); } else if (!redo) say('live'); }
@@ -245,8 +245,8 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
     hi(false); if (heard && away) { say('away'); told = who.id; on.online([who.id]); } else if (!heard && ups && now() - ups > 20000) say('none');
     // While the host is away nothing is given up for ten minutes. Once they are back they have 45 seconds to answer.
     for (const w of wait.values()) {
-      w.live = away ? 0 : w.live || now();
-      if (now() - w.at > LATER || (w.live && now() - w.live > 45000)) { wait.delete(w.slot); w.end(away ? 'The host did not come back in ten minutes, so we do not know whether this arrived.' : 'The host did not answer. Check that their page is open.'); saver ??= setTimeout(save, 300); }
+      w.live = away ? 0 : w.live || now(); if (away) w.late = true;
+      if (wall() - w.at > LATER || (w.live && now() - w.live > 45000)) { wait.delete(w.slot); w.end(away ? 'The host did not come back in ten minutes, so we do not know whether this arrived.' : 'The host did not answer. Check that their page is open.'); saver ??= setTimeout(save, 300); }
       else if (now() - (w.sent ?? 0) > beat * .8) { w.sent = now(); fire(w); }
     }
   }, beat);
@@ -254,7 +254,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
   const begun = Promise.all([me, secrets(code), crypto.subtle.generateKey(ECDH, false, ['deriveKey'])]).then(async ([m, s, keys]) => {
     who = m; safe = s; pair = keys; box = { pub: b64(await crypto.subtle.exportKey('raw', keys.publicKey)) }; if (stopped) return;
     if (hosting) { roll(); if (book.log.length) save(); }
-    else for (const w of store.held?.(code, here) ?? []) if (now() - w.at < LATER) queue(w, why => { if (why) on.note(why); });   // typed before a refresh, not yet answered
+    else for (const w of store.held?.(code, here) ?? []) { const tell = why => { if (why) on.note(why); }; if (wall() - w.at < LATER) queue(w, tell); else tell('Something you sent more than ten minutes ago never reached the host. Send it again if it still matters.'); }   // typed before a refresh, not yet answered
     nets = relays.map(url => relay(url, `${s.topic}/adda`, { hear, up() { if (stopped) return; ups ||= now(); if (hosting) { say('live'); hb(); page(Math.max(0, book.log.length - 1)); } else { if (link === 'off') say('joining'); if (now() - asked > beat * .3) { asked = now(); hi(true); } } } }));
   }).catch(() => say('off'));
   function queue({ x, n, b, at }, end) { const w = { x, n, b, at, slot: `${who.id}/${x}/${n}`, end, sent: 0, live: 0, late: x !== here || link !== 'live' }; wait.set(w.slot, w); if (heard) { w.sent = now(); fire(w); } }
@@ -266,7 +266,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
       await begun; if (stopped || !who) return 'This browser cannot open a secure connection.';
       if (hosting) { let why = ''; busy = busy.then(async () => { why = await decide(who.id, b); }); await busy; return why; }
       if (wait.size >= 20) return 'Twenty things are still waiting for the host. Wait until they are back.';
-      return new Promise(end => { queue({ x: here, n: ++n, b, at: now() }, end); saver ??= setTimeout(save, 300); });
+      return new Promise(end => { queue({ x: here, n: ++n, b, at: wall() }, end); saver ??= setTimeout(save, 300); });
     },
     pic, async put(bytes) { const id = await hash(bytes); await pics.put(id, bytes); return id; },
     async cheer(e) { const t = now(); if (strikes.filter(x => t - x < 3000).length >= 6 || !who) return; strikes.push(t); if (hosting) cheerOn(e, who.id); else post({ cheer: e, i: who.id, p: who.pub, t, s: await sign(who, [code, 'cheer', e, t]) }); },

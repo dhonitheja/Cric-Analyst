@@ -110,7 +110,7 @@ export function authority(s, secret, { by, at, b }) {
   if (s.seq >= LIMIT.events) return no('This party is full of history. Start a new one.');
   if (s.banned.includes(by)) return no('The host removed you from this party.');
   if (!boss || !HOST.includes(k)) {                                    // the host's desk is never slowed down
-    const kind = has(RATE, k) ? k : 'other', [most, span] = RATE[kind], slot = `${by}/${kind}`, recent = (secret.rate[slot] ?? []).filter(t => at - t < span);
+    const kind = has(RATE, k) ? k : 'other', [most, span] = RATE[kind], slot = `${by}/${kind}`, recent = (secret.rate[slot] ?? []).filter(t => Math.abs(at - t) < span);
     if (recent.length >= most) return no(SLOW);
     secret.rate[slot] = [...recent, at];
   }

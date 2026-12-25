@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { identity } from '../engine/clubLink.js';
 import { pool } from '../community/auction.js';
 import { roleOf } from '../analyst/helpers.js';
+import { useStay } from '../shared/me.js';
 import { START } from './engine.js';
 import { openParty } from './room.js';
 import { cloudOn, openCloudParty } from './cloud.js';
@@ -10,6 +11,7 @@ import { cloudOn, openCloudParty } from './cloud.js';
 export function useParty(code, hosting) {
   const [s, setS] = useState(START), [online, setOnline] = useState([]), [status, setStatus] = useState('joining'), [me, setMe] = useState(''), [note, setNote] = useState(''), [ahead, setAhead] = useState(0), [floats, setFloats] = useState([]), [saving, setSaving] = useState(true), [back, setBack] = useState(null);
   const link = useRef(null), timer = useRef(0);
+  useStay(hosting && !saving);
   const tell = useCallback(t => { setNote(t); clearTimeout(timer.current); if (t) timer.current = setTimeout(() => setNote(''), 6000); }, []);
   const float = useCallback((e, by) => { const id = Math.random(); setFloats(f => [...f.slice(-14), { id, e, by, x: 6 + Math.random() * 84 }]); setTimeout(() => setFloats(f => f.filter(x => x.id !== id)), 2800); }, []);
   useEffect(() => {

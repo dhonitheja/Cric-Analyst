@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LIMITS, UNREAD, forgetClub, identity, keepClubs, myClubs, openClub } from '../engine/clubLink.js';
 import { newCode } from '../engine/link.js';
-import { useMe } from '../shared/me.js';
+import { useMe, useStay } from '../shared/me.js';
 import { fold, seats, untold } from './club.js';
 
 const LAST = 'club';
@@ -10,6 +10,7 @@ const remembered = () => { const all = myClubs(); let last = ''; try { last = lo
 export function useClub(players) {
   const player = useMe(), [code, setCode] = useState(remembered), [all, setAll] = useState(myClubs), [entries, setEntries] = useState([]), [online, setOnline] = useState([]), [state, setState] = useState('joining'), [me, setId] = useState(''), [note, setNote] = useState(''), [ready, setReady] = useState(false), [saving, setSaving] = useState(true), [back, setBack] = useState(false), [outside, setOutside] = useState(false);
   const link = useRef(null), names = useRef({}), busy = useRef(false);
+  useStay(!!code && !saving);
   useEffect(() => { identity().then(i => setId(i.id), () => setNote('This browser cannot make a player key, so clubs will not work here. Try Chrome, Edge, Firefox or Safari.')); }, []);
   useEffect(() => {
     if (!code) return;
