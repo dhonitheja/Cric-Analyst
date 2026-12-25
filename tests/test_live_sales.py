@@ -52,3 +52,42 @@ def test_the_hammer_needs_a_real_bid_and_old_sales_read_as_before():
       const end = (...l) => [...start, ...l].reduce((a, [by, b]) => A.reduce(a, by, b, P), A.open('i', 'h', { purse: 5000, size: 8 })).sold.map(s => [s.to, s.price].join()), bid = (by, amount) => [by, { k: 'bid', lot: 1, amount }], gone = more => ['h', { k: 'gone', lot: 1, ...more }];
       console.log(JSON.stringify([end(bid('a', 100), gone()), end(bid('a', 100), bid('b', 300), gone({ to: 'a', amount: 100 })), end(bid('b', 110), bid('a', 110), gone({ to: 'a', amount: 110 })), end(bid('a', 100), gone({ to: 'b', amount: 100 })), end(bid('a', 10), gone({ to: 'a', amount: 10 })), end(gone({ to: '', amount: 0 }))]));""")
     assert r == [["a,100"], ["a,100"], ["a,110"], [], [], []]
+
+
+def test_late_repeated_and_reordered_bids_never_change_a_finished_club_sale():
+    """400 random auctions. Extra bids are slipped in anywhere before and after each hammer, by anybody, for any amount, some of them twice, and hammers repeat."""
+    r = node(MOD + """let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; }, bad = []; let slipped = 0, sales = 0;
+      for (let run = 0; run < 400; run++) {
+        const P = new Map(Array.from({ length: 12 }, (_, i) => ['p' + i, { base: 20 + 20 * rnd(3), p: { overseas: rnd(2) === 1 } }])), who = ['h', 'a', 'b', 'c', 'd'], fold = l => l.reduce((a, [by, b]) => A.reduce(a, by, b, P), A.open('i', 'h', { purse: 5000, size: 8 }));
+        const log = who.map(w => [w, { k: 'enter', name: w }]).concat([['h', { k: 'open-sale' }]]), start = log.length;
+        for (let n = 1; n <= 12; n++) { log.push(['h', { k: 'lot', player: 'p' + (n - 1) }]); for (let i = rnd(9); i > 0; i--) { const s = fold(log), w = who[rnd(5)], amount = (s.lot.bid?.amount ?? 60) + 100 * (1 + rnd(4)); if (!A.cannot(s, w, amount, P)) log.push([w, { k: 'bid', lot: n, amount }]); }
+          const L = fold(log).lot; log.push(['h', { k: 'gone', lot: n, to: L.bid?.by ?? '', amount: L.bid?.amount ?? 0, bids: L.bids.length }]); }
+        const sum = l => { const s = fold(l); return JSON.stringify([s.sold.map(x => [x.player, x.to, x.price, x.bids]), s.unsold, who.map(w => A.purseOf(s, w))]); }, was = sum(log), more = [...log]; sales += fold(log).sold.length;
+        for (let i = 0; i < 40; i++) { const at = start + rnd(more.length - start + 1), again = rnd(3) === 0; const old = more[start + rnd(more.length - start)]; more.splice(at, 0, again && old[1].k !== 'lot' && old[1].k !== 'gone' ? old : [who[rnd(5)], { k: 'bid', lot: 1 + rnd(12), amount: 20 + 10 * rnd(480) }]); slipped++; }
+        for (let n = 12; n > 0; n--) { const g = more.findLastIndex(([, b]) => b.k === 'gone' && b.lot === n); more.splice(g + 1, 0, ['h', { k: 'gone', lot: n, to: who[rnd(5)], amount: 500 }], more[g]); }
+        if (sum(more) !== was) bad.push(run);
+      } console.log(JSON.stringify([bad, slipped, sales > 2000]));""")
+    assert r == [[], 16000, True], r
+
+
+def test_signed_club_entries_give_one_result_in_whatever_order_and_however_often_they_arrive():
+    r = node(MOD + CLUB + """const P = new Map(Array.from({ length: 6 }, (_, i) => ['p' + i, { base: 20, p: { overseas: false } }])), team = await Promise.all(Array.from({ length: 5 }, who)), book = new N.Notebook('ABCDEF'), away = new N.Notebook('ABCDEF'), sale = b => Object.values(K.fold(b.all, P).auctions)[0];
+      for (let i = 0; i < 5; i++) await book.make(team[i], { k: 'me', name: 'p' + i, team: 'mi' }); await book.make(team[0], { k: 'auction', cfg: { purse: 5000, size: 8 } }); const auction = sale(book).id; for (const m of team) await book.make(m, { auction, k: 'enter', name: 'XI' }); await book.make(team[0], { auction, k: 'open-sale' }); const hammer = [];
+      for (let n = 1; n <= 6; n++) { await book.make(team[0], { auction, k: 'lot', player: 'p' + (n - 1) }); if (n === 3) away.take(book.all); for (let i = 1; i < 4; i++) await book.make(team[i], { auction, k: 'bid', lot: n, amount: 100 * i }); const L = sale(book).lot; await book.make(team[0], { auction, k: 'gone', lot: n, to: L.bid.by, amount: L.bid.amount }); hammer.push([team.findIndex(m => m.id === L.bid.by), L.bid.amount].join()); }
+      for (const amount of [400, 900]) { await away.make(team[4], { auction, k: 'bid', lot: 3, amount }); await book.accept(away.all.find(e => e.b.k === 'bid' && e.b.amount === amount)); }          // offered while cut off, and older than the hammer by its own clock
+      const all = book.all, out = []; for (let run = 0; run < 12; run++) { const b = new N.Notebook('ABCDEF'); for (let pass = 0; pass < 60 && b.all.length < all.length; pass++) for (const e of [...all, ...all].sort(() => Math.random() - .5)) await b.accept(e); out.push(JSON.stringify([b.all.length === all.length, sale(b).sold.map(s => [team.findIndex(m => m.id === s.to), s.price].join()).join(' ') === hammer.join(' ')])); }
+      console.log(JSON.stringify([[...new Set(out)], hammer.length, all.filter(e => e.b.k === 'bid').length]));""")
+    assert r == [["[true,true]"], 6, 20], r
+
+
+def test_every_host_change_keeps_the_whole_history_and_every_finished_sale():
+    """The party moves nine times: taken over, by closing the tab, and by a refresh, each time with bids on their way. What was on the list stays, word for word."""
+    r = node(MOD + NET + """const me = await who(), locks = browserLocks(), logs = [], out = { kept: true, sales: true, refused: 0 }; let H = [open(me, true, { locks })]; await H[0].x.send({ k: 'room', name: 'Hall', purse: 12000 }); await H[0].x.send({ k: 'me', name: 'Host' }); H.push(open(me, true, { locks })); await until(() => H[1].st === 'other');
+      const G = await Promise.all(Array.from({ length: 5 }, async (_, i) => open(await who(), false))); await Promise.all(G.map((g, i) => g.x.send({ k: 'me', name: 'G' + i }))); const text = () => saved().log.map(e => JSON.stringify(e)), live = () => H.find(o => o.st === 'live'), finished = [];
+      for (let n = 1; n <= 9; n++) { await until(live); let L = live(); await L.x.send({ k: 'lot', player: { name: 'P' + n }, base: 100 }); for (let i = 1; i <= 4; i++) await L.x.send({ k: 'bid', team: ['mi', 'csk'][i % 2], amount: 100 * i }); await L.x.send({ k: 'sold', team: 'mi', amount: 400 }); finished.push(['P' + n, 'mi', 400].join());
+        for (const b of [{ k: 'bid', team: 'csk', amount: 500 }, { k: 'bid', team: 'mi', amount: 400 }, { k: 'sold', team: 'csk', amount: 900 }]) if (await L.x.send(b)) out.refused++;                            // after the hammer
+        await L.x.send({ k: 'lot', player: { name: 'Q' + n }, base: 100 }); const before = text(), going = [1, 2, 3].map(i => L.x.send({ k: 'bid', team: ['mi', 'csk'][i % 2], amount: 100 * i })), other = H.find(o => o !== L);
+        if (n % 3 === 0) await other.x.takeOver(); else { L.x.close(); await until(() => other.st === 'live', 3000); H = [other, open(me, true, { locks })]; } await Promise.race([Promise.all(going), nap(1500)]); await until(live); const now = text(); out.kept &&= before.every((e, i) => now[i] === e); logs.push(now.length); await live().x.send({ k: 'unsold' });
+        out.sales &&= finished.every(f => live().s.lots.some(l => [l.player.name, l.team, l.price].join() === f)); }
+      out.level = await until(() => live() && same([...H, ...G])); const log = saved().log; out.whole = log.every((e, i) => e.seq === i + 1); out.sold = H[0].s.lots.filter(l => l.team).length; out.grew = logs.every((n, i) => !i || n > logs[i - 1]); console.log(JSON.stringify(out)); process.exit(0);""", 60)
+    assert r == {"kept": True, "sales": True, "refused": 27, "level": True, "whole": True, "sold": 9, "grew": True}, r

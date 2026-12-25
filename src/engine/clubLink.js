@@ -104,10 +104,10 @@ export const UNREAD = 'Not sent: this browser has to read the club first, and no
     damaged and a spare or the other members made it good. Returns {send, close, ready, why}: why the last send() gave false. */
 export function openClub(code, on, { relays = RELAYS, relay = mqtt, me = identity(), keep = true, beat = 8000, fresh = false, locks = globalThis.navigator?.locks } = {}) {
   const saved = keep ? savedClub(code) : { entries: [], sure: true, back: false };
-  let book = new Notebook(code), safe, nets = [], stopped = false, ups = 0, lastHi = 0, who, work = Promise.resolve(), out = Promise.resolve(), told = '', saver = 0;
+  let book = new Notebook(code), safe, nets = [], stopped = false, closing = false, ups = 0, lastHi = 0, who, work = Promise.resolve(), out = Promise.resolve(), told = '', saver = 0;
   book.take(saved.entries);
   const seen = new Map(), sent = [], api = { why: '', ready: false };
-  const save = () => { clearTimeout(saver); saver = 0; if (!keep) return; const ok = store(code, book); on.kept?.(ok); }, changed = soon => { if (soon) saver ||= setTimeout(save, 300); else save(); on.change(book.all); };
+  const save = () => { clearTimeout(saver); saver = 0; if (closing || !keep) return; const ok = store(code, book); on.kept?.(ok); }, changed = soon => { if (soon) saver ||= setTimeout(save, 300); else save(); on.change(book.all); };
   const roll = () => { const now = Date.now(), ids = [...seen].filter(([, at]) => now - at < beat * 2.6).map(([id]) => id).sort(); for (const [id, at] of seen) if (now - at > beat * 10) seen.delete(id); if (ids.join() !== told) { told = ids.join(); on.online(ids); } };
   const felt = new Set(), once = bytes => { const key = String(bytes.slice(0, 12)); if (felt.has(key)) return false; felt.add(key); if (felt.size > 1000) felt.delete(felt.values().next().value); return true; };
   const post = d => { out = out.then(async () => {
@@ -145,7 +145,7 @@ export function openClub(code, on, { relays = RELAYS, relay = mqtt, me = identit
   }
   const hear = bytes => { if (!once(bytes)) return; work = work.then(async () => {   // the other relay's copy
     let d; try { d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, safe.key, bytes.slice(12)))); } catch { return; }
-    if (stopped || !d) return;
+    if (stopped || closing || !d) return;
     if (typeof d.bye === 'string') { seen.delete(d.bye); owed.delete(d.bye); roll(); return; }
     if (typeof d.hi === 'string' && d.hi !== who.id) {
       if (seen.size < 200 || seen.has(d.hi)) seen.set(d.hi, Date.now()); roll();
@@ -188,12 +188,13 @@ export function openClub(code, on, { relays = RELAYS, relay = mqtt, me = identit
       sent.push(now); if (!caught) await Promise.race([ready, new Promise(r => setTimeout(r, beat * 4))]); if (stopped) return no('Not sent: the club was closed.');
       if (!caught) return no(UNREAD);
       let made, why = 'Not sent: something went wrong in this browser. Try again.'; work = work.then(() => alone(async () => {
+        if (closing) { why = 'Not sent: the club was closed.'; return; }                 // or it would be saved again after somebody left and removed it
         const m = await me; if (keep) { const other = savedClub(code); if (other.sure) book.take(other.entries); }         // another tab may have written
         if ((book.by.get(m.id)?.length ?? 0) >= LIMITS.author) { why = `Not sent: you have written ${LIMITS.author} times in this club, and that is all it can hold from one person. Start a new club to go on.`; return; }
         made = await book.make(m, b); changed(); if (safe && who) pages([made]);
       })).catch(() => {});
       await work; return made ? true : no(why);
     },
-    close() { if (stopped) return; if (saver) save(); clearTimeout(serving); if (who) post({ bye: who.id }); out = out.then(() => { stopped = true; nets.forEach(n => n.close()); }); level(); clearInterval(timer); if (typeof removeEventListener === 'function') { removeEventListener('storage', onStore); removeEventListener('pagehide', onHide); } },
+    close() { if (stopped || closing) return; if (saver) save(); closing = true; clearTimeout(serving); if (who) post({ bye: who.id }); out = out.then(() => { stopped = true; nets.forEach(n => n.close()); }); level(); clearInterval(timer); if (typeof removeEventListener === 'function') { removeEventListener('storage', onStore); removeEventListener('pagehide', onHide); } },
   });
 }

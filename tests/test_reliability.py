@@ -342,3 +342,12 @@ def test_old_heartbeats_and_old_pages_do_not_make_a_guest_start_again():
       const S2 = await import(FILE), key = await S2.secrets('ABCDEF'); for (let round = 0; round < 4; round++) for (const [to, b] of early) { const d = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key.key, b.slice(12)), iv = crypto.getRandomValues(new Uint8Array(12)), body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key.key, d)), out = new Uint8Array(12 + body.length); out.set(iv); out.set(body, 12); nets.filter(x => x.on && x.topic === to).forEach(x => x.hear(out)); }
       await nap(200); console.log(JSON.stringify([G.note, G.st, sold(G) === sold(H)])); process.exit(0);""".replace("FILE", json.dumps((ROOT / "src/engine/link.js").as_uri())))
     assert r == ["", "live", True]
+
+
+def test_nothing_is_written_after_a_page_closed_the_party_or_the_club():
+    """Another tab may run the party by then, or the person may have removed the club from this browser."""
+    r = node(CLUB + NET + """const me = await who(), H = await hall(me, { locks: null }), waiting = Array.from({ length: 5 }, (_, i) => H.x.send({ k: 'say', text: 't' + i })); H.x.close(); const was = box['adda:ABCDEF'], answers = await Promise.all(waiting); await nap(500);
+      const said = saved().log.filter(e => e.b.k === 'say').length, out = [box['adda:ABCDEF'] === was, said === answers.filter(w => !w).length];
+      const ann = await who(), c = N.openClub('ABCDEF', { change() {}, online() {}, state() {} }, { relays: ['a', 'b'], relay, me: Promise.resolve(ann), beat: 100, locks: null, fresh: true }); await c.send({ k: 'me', name: 'Ann', team: 'mi' }); const late = [1, 2, 3].map(i => c.send({ k: 'say', room: 'pavilion', text: 'l' + i })); c.close(); N.forgetClub('ABCDEF'); const got = await Promise.all(late); await nap(500);
+      console.log(JSON.stringify([...out, got.some(Boolean), Object.keys(box).filter(k => k.startsWith('club:ABCDEF'))])); process.exit(0);""")
+    assert r == [True, True, False, []]

@@ -102,7 +102,7 @@ function watch(code, on, { store, pics = album }) {
 
 function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, store, pics = album, beat = BEAT, now = Date.now, handed = null, lost }) {
   const at = store.kept(code), old = handed?.log?.length >= (at?.log.length ?? 0) ? handed : at;
-  let book = { log: old?.log ?? [], marks: old?.marks ?? follow(old?.log ?? []) }, state = fold(book.log), pair = null, box = null, who, safe, nets = [], stopped = false, told = '', heard = 0, ups = 0, link = 'joining', busy = Promise.resolve(), out = Promise.resolve(), n = 0, saver, saved = true;
+  let book = { log: old?.log ?? [], marks: old?.marks ?? follow(old?.log ?? []) }, state = fold(book.log), pair = null, box = null, who, safe, nets = [], stopped = false, closing = false, told = '', heard = 0, ups = 0, link = 'joining', busy = Promise.resolve(), out = Promise.resolve(), n = 0, saver, saved = true;
   // Which opening of the party this is: later ones win. The part behind the point keeps two tabs opened in the same moment apart.
   let epoch = hosting ? Math.max((at?.epoch ?? 0) + 1, now() + Math.random()) : old?.epoch ?? 0;
   const claimed = hosting && !!store.claim?.(code, epoch), mine = () => !claimed || store.owner(code) === String(epoch);
@@ -110,7 +110,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
   const opened = now(), wait = new Map(), done = new Map(), seen = new Map(), strikes = [], here = Math.random().toString(36).slice(2, 10);           // here: this opening of the page
   const say = s => { if (s !== link) { link = s; on.status(s); } };
   const record = () => ({ log: book.log, hosting, at: now(), epoch, mark: book.marks.at(-1), ...(hosting && { secret }) });   // secret goes last: see shared/copy.js
-  function save() { clearTimeout(saver); saver = null; if (!mine()) { lost?.(); return; } const listed = store.keep(code, record()) !== false, ok = (hosting || store.hold?.(code, here, [...wait.values()].map(({ x, n, b, at }) => ({ x, n, b, at }))) !== false) && listed; if (ok !== saved) { saved = ok; on.saving?.(ok); } if (ok) on.wrote?.(); }
+  function save() { clearTimeout(saver); saver = null; if (closing) return; if (!mine()) { lost?.(); return; } const listed = store.keep(code, record()) !== false, ok = (hosting || store.hold?.(code, here, [...wait.values()].map(({ x, n, b, at }) => ({ x, n, b, at }))) !== false) && listed; if (ok !== saved) { saved = ok; on.saving?.(ok); } if (ok) on.wrote?.(); }
   const change = () => { if (hosting) save(); else saver ??= setTimeout(save, 300); on.state(state); };       // the host's list is saved before anybody hears of it
   // ponytail: the whole list is written again for each event. Enough for 6,000; store single events if parties ever get longer.
   const felt = new Set(), once = bytes => { const key = String(bytes.slice(0, 12)); if (felt.has(key)) return false; felt.add(key); if (felt.size > 1000) felt.delete(felt.values().next().value); return true; };
@@ -124,6 +124,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
   const page = async from => { const { log } = book; for (let i = from; i < log.length || i === from; i += PAGE) { await signed({ from: i, ev: log.slice(i, i + PAGE), of: log.length }); if (i + PAGE >= log.length) break; } };
   book.log.forEach(e => { if (e.x) done.set(e.x, ''); });                                    // an action sent again after this page was refreshed still counts once
   async function decide(by, b, slot) {
+    if (closing) return MOVED;                                                         // still in line when this page gave the party up. Another tab may have it by now
     if (!mine()) { lost?.(); return MOVED; }
     const r = authority(state, secret, { by, at: now(), b });
     if (r.no) return r.no;
@@ -234,7 +235,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
     if (await genuine(id, b)) { await pics.put(id, b); wanted.delete(id); w.end(b); }
   }
   const hear = bytes => { if (!once(bytes)) return;   // the other relay's copy
-    busy = busy.then(async () => { if (stopped) return; let d; try { d = await unseal(safe.key, bytes); } catch { return; } if (!d || stopped) return; if (typeof d.want === 'string') { give(d.want); return; } if (typeof d.pic === 'string') { await take_(d); return; } await (hosting ? asHost(d) : asGuest(d)); }).catch(() => {}); };
+    busy = busy.then(async () => { if (stopped || closing) return; let d; try { d = await unseal(safe.key, bytes); } catch { return; } if (!d || stopped) return; if (typeof d.want === 'string') { give(d.want); return; } if (typeof d.pic === 'string') { await take_(d); return; } await (hosting ? asHost(d) : asGuest(d)); }).catch(() => {}); };
   const timer = setInterval(() => {
     if (!box || stopped) return;
     if (!ups && now() - opened > BLOCKED) say('off');                                  // it keeps trying, and up() below takes this back
@@ -269,7 +270,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
     },
     pic, async put(bytes) { const id = await hash(bytes); await pics.put(id, bytes); return id; },
     async cheer(e) { const t = now(); if (strikes.filter(x => t - x < 3000).length >= 6 || !who) return; strikes.push(t); if (hosting) cheerOn(e, who.id); else post({ cheer: e, i: who.id, p: who.pub, t, s: await sign(who, [code, 'cheer', e, t]) }); },
-    close() { if (stopped) return; if (mine()) save(); clearTimeout(saver); clearTimeout(serving); clearTimeout(lag); if (!hosting && who) hi(false, true); out = out.then(() => { stopped = true; nets.forEach(x => x.close()); }); clearInterval(timer); if (typeof removeEventListener === 'function') removeEventListener('pagehide', save); },
+    close() { if (stopped || closing) return; if (mine()) save(); closing = true; clearTimeout(saver); clearTimeout(serving); clearTimeout(lag); if (!hosting && who) hi(false, true); out = out.then(() => { stopped = true; nets.forEach(x => x.close()); }); clearInterval(timer); if (typeof removeEventListener === 'function') removeEventListener('pagehide', save); },
   };
 }
 export { START };

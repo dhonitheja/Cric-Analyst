@@ -25,7 +25,7 @@ function useHammer(a, boss, players, send) {
         if (full(a) || !rest.length) return act({ k: 'close-sale' });
         return act({ k: 'lot', player: rest[Math.floor(Math.random() * rest.length)].id });
       }
-      if (gap >= wait) return act({ k: 'gone', lot: L.n, to: L.bid?.by ?? '', amount: L.bid?.amount ?? 0 });
+      if (gap >= wait) return act({ k: 'gone', lot: L.n, to: L.bid?.by ?? '', amount: L.bid?.amount ?? 0, bids: L.bids.length });
       if (Date.now() < me.next) return;
       me.next = Date.now() + 1300 + Math.random() * 1700;
       const price = L.bid ? L.bid.amount + step(L.bid.amount) : players.get(L.player).base;

@@ -53,7 +53,7 @@ export function reduce(a, by, b, players) {
       // Sales from before this was written down go to the top bid. A named bid that is not here yet is on its way: until then nobody has the player.
       const named = b.to !== undefined, real = named && b.amount >= players.get(a.lot.player).base && a.lot.tried.some(x => x.by === b.to && x.amount === b.amount) && !over(a, b.to, b.amount, players);
       const top = !named ? a.lot.bid : real ? { by: b.to, amount: b.amount } : null, lot = { ...a.lot, bid: top, gone: true };
-      return top ? { ...a, lot, sold: [...a.sold, { player: lot.player, to: top.by, price: top.amount, bids: Math.max(1, lot.bids.length) }] } : { ...a, lot, unsold: [...a.unsold, lot.player] };
+      return top ? { ...a, lot, sold: [...a.sold, { player: lot.player, to: top.by, price: top.amount, bids: named && Number.isInteger(b.bids) && b.bids > 0 ? b.bids : Math.max(1, lot.bids.length) }] } : { ...a, lot, unsold: [...a.unsold, lot.player] };
     }
     case 'close-sale': return boss && a.phase === 'live' && (!a.lot || a.lot.gone) ? { ...a, phase: 'done' } : a;
     default: return a;
