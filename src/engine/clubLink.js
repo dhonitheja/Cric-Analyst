@@ -2,9 +2,11 @@
    and swaps what the others are missing, encrypted, through the same free relays as a match. So the club works whenever any two
    members are online, and nobody can write as somebody else: an entry carries its author's signature. */
 import { BLOCKED, RELAYS, mqtt, secrets } from './link.js';
+import { time } from '../shared/safe.js';
 
 const utf = new TextEncoder(), SIGN = { name: 'ECDSA', namedCurve: 'P-256' }, HASH = { name: 'ECDSA', hash: 'SHA-256' };
-export const LIMITS = { entry: 6000, author: 1500, members: 10, perMinute: 60 };
+export const LIMITS = { entry: 6000, author: 1500, members: 10, authors: 40, perMinute: 60 };
+const DAY = 864e5, SETTLED = 6e4;
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))), raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const idOf = async pub => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', utf.encode(pub))).slice(0, 10), x => x.toString(16).padStart(2, '0')).join('');
 
@@ -21,10 +23,17 @@ export const identity = () => (self ??= (async () => {
 })());
 
 const words = (code, e) => utf.encode(JSON.stringify([code, e.a, e.n, e.t, e.at, e.b]));
+/** An entry that can be read, whether it was sent here or kept here. What it says is checked again when the club is worked out (club.js). */
+export const sound = e => !!e && typeof e.a === 'string' && Number.isInteger(e.n) && e.n > 0 && Number.isSafeInteger(e.t) && e.t > 0 && time(e.at) > 0 && typeof e.b?.k === 'string';
 /** The notebook. An entry: a author, n its number among that author's, t its place in the order, at the time, b what it says, p public key, s signature. */
 export class Notebook {
-  constructor(code, entries = []) { this.code = code; this.by = new Map(); entries.forEach(e => this.put(e)); }
-  put(e) { this.by.set(e.a, [...(this.by.get(e.a) ?? []), e]); }
+  constructor(code, entries = []) { this.code = code; this.by = new Map(); this.since = new Map(); this.keys = new Map(); this.refused = new Map(); entries.filter(sound).forEach(e => this.put(e)); }
+  put(e) { const l = this.by.get(e.a); if (l) l.push(e); else this.by.set(e.a, [e]); }
+  /** Everyone with a seat: whoever last said who they are, and has not left since. */
+  get seated() { return [...this.by].filter(([, l]) => l.findLast(e => e.b.k === 'me' || e.b.k === 'leave')?.b.k === 'me').map(([a]) => a); }
+  /** Whether a first entry claims an older place than most of a full club whose members have been here a while. Nobody who read the club
+      before joining writes one. Members who all arrive together are left to club.js, so that every browser decides alike. */
+  pushes(e) { const s = this.seated; return s.length >= LIMITS.members && s.filter(a => e.t <= this.by.get(a)[0].t && Date.now() - (this.since.get(a) ?? 0) > SETTLED).length > LIMITS.members / 2; }
   get have() { return Object.fromEntries([...this.by].map(([a, l]) => [a, l.length])); }
   get all() { return [...this.by.values()].flat().sort((x, y) => x.t - y.t || (x.a < y.a ? -1 : 1)); }
   get last() { return Math.max(0, ...[...this.by.values()].map(l => l.at(-1)?.t ?? 0)); }
@@ -38,15 +47,18 @@ export class Notebook {
   /** Keeps an entry only if it is the author's next one and the signature is right. */
   async accept(e) {
     const list = this.by.get(e?.a) ?? [], prev = list.at(-1);
-    if (!e || typeof e.p !== 'string' || typeof e.s !== 'string' || typeof e.b?.k !== 'string' || !Number.isSafeInteger(e.t) || !Number.isFinite(e.at)) return false;
-    if (e.n !== list.length + 1 || e.n > LIMITS.author || e.t <= (prev?.t ?? 0) || e.t > this.last + 5000 || (!prev && this.by.size >= LIMITS.members * 2) || JSON.stringify(e.b).length > LIMITS.entry) return false;
+    if (!sound(e) || typeof e.p !== 'string' || typeof e.s !== 'string' || e.at > Date.now() + DAY) return false;
+    if (e.n !== list.length + 1 || e.n > LIMITS.author || e.t <= (prev?.t ?? 0) || e.t > this.last + 5000 || (!prev && this.by.size >= LIMITS.authors) || JSON.stringify(e.b).length > LIMITS.entry) return false;
+    if (!prev && (this.refused.has(e.a) || this.pushes(e))) { if (this.refused.size < 100) this.refused.set(e.a, 1); return false; }
+    let key = this.keys.get(e.p);
     try {
-      if (e.a !== await idOf(e.p)) return false;
-      const key = await crypto.subtle.importKey('raw', raw(e.p), SIGN, false, ['verify']);
-      if (!await crypto.subtle.verify(HASH, key, raw(e.s), words(this.code, e))) return false;
+      if (e.a !== (key?.id ?? await idOf(e.p))) return false;
+      key ??= { id: e.a, use: await crypto.subtle.importKey('raw', raw(e.p), SIGN, false, ['verify']) };
+      if (!await crypto.subtle.verify(HASH, key.use, raw(e.s), words(this.code, e))) return false;
     } catch { return false; }
     if ((this.by.get(e.a)?.length ?? 0) !== e.n - 1) return false;                                                   // the other relay's copy got in first
-    this.put({ a: e.a, n: e.n, t: e.t, at: Math.min(e.at, Date.now() + 6e4), b: e.b, p: e.p, s: e.s });
+    if (!prev) this.since.set(e.a, Date.now()); this.keys.set(e.p, key);
+    this.put({ a: e.a, n: e.n, t: e.t, at: e.at, b: e.b, p: e.p, s: e.s });      // exactly as signed, or nobody else could check it
     return true;
   }
 }

@@ -1,6 +1,6 @@
 /* Old parties and clubs, read only. Everything here comes out as plain words and numbers that can be shown, whatever state the record is
    in: what cannot be read is counted and passed over. Nothing is written, removed or sent. No page code, so tests run it in Node. */
-import { START, TEAMS, step } from '../adda/engine.js';
+import { START, TEAMS, act } from '../adda/engine.js';
 import { claimText, crore } from '../adda/lines.js';
 import { KINDS, original, safe } from '../adda/links.js';
 import { table as addaTable } from '../adda/score.js';
@@ -30,7 +30,7 @@ export function party(code, p) {
   if (!Array.isArray(p?.log)) return null;
   if (!p.log.length) return undefined;
   let s = START, lost = 0;
-  for (const e of p.log) { if (!readable(s, e)) { lost++; continue; } const next = attempt(() => step(s, e), null); if (next) s = next; else lost++; }
+  for (const e of p.log) { if (!readable(s, e)) { lost++; continue; } const next = attempt(() => act(s, e), null); if (next) s = next; else lost++; }
   if (s === START) return null;
   const hidden = attempt(() => list(JSON.parse(localStorage.getItem(`adda-hide:${code}`))), []), name = id => str(s.people[id]?.name, 40) || 'Someone', seen = x => !hidden.includes(x?.by);
   const said = (l, f) => list(l).filter(seen).map(m => attempt(() => ({ id: m.id, who: name(m.by), at: time(m.at), ...f(m) }), null)).filter(Boolean);
