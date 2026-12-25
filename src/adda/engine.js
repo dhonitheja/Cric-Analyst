@@ -99,6 +99,7 @@ export const locked = (lot, at) => !lot || lot.locked || (lot.locks > 0 && at >=
 const HOST = ['room', 'kick', 'mute', 'pause', 'end', 'purse', 'lot', 'cancel', 'bid', 'lock', 'sold', 'unsold', 'fix', 'drop', 'battle'];
 /** How often one person may do things: [how many, in how many milliseconds]. */
 const RATE = { say: [6, 1e4], claim: [4, 3e4], meme: [5, 3e4], mtalk: [6, 1e4], mshare: [3, 1e4], mood: [4, 1e4], other: [25, 1e4] };
+export const SLOW = 'Slow down a little.';
 export const newSecret = () => ({ tips: {}, rate: {} });
 
 /** Decides on one action. Gives {events} to add to the list, or {no: why}. secret is the authority's own memory (sealed predictions
@@ -110,7 +111,7 @@ export function authority(s, secret, { by, at, b }) {
   if (s.banned.includes(by)) return no('The host removed you from this party.');
   if (!boss || !HOST.includes(k)) {                                    // the host's desk is never slowed down
     const kind = has(RATE, k) ? k : 'other', [most, span] = RATE[kind], slot = `${by}/${kind}`, recent = (secret.rate[slot] ?? []).filter(t => at - t < span);
-    if (recent.length >= most) return no('Slow down a little.');
+    if (recent.length >= most) return no(SLOW);
     secret.rate[slot] = [...recent, at];
   }
   if (k === 'room') {
@@ -168,6 +169,7 @@ export function authority(s, secret, { by, at, b }) {
   if (!L) return no('No player is on the stage.');
   if (k === 'cancel') { delete secret.tips[L.n]; return ok({ k }); }
   if (k === 'tip') {
+    if (b.n !== undefined && b.n !== L.n) return no('That prediction was for an earlier player, whose sale is over.');     // it waited while the sender was cut off
     if (s.paused) return no('The party is paused.'); if (locked(L, at)) return no('Predictions are locked for this player.');
     const t = b.tip ?? {}, sold = t.sold === true ? true : t.sold === false ? false : null, put = { ...(secret.tips[L.n] ?? {}) };
     const tip = { sold, team: sold === false ? '' : has(TEAMS, t.team) ? t.team : '', price: sold === false ? 0 : price(t.price) ?? 0, over: L.line && typeof t.over === 'boolean' ? t.over : null, buy: typeof t.buy === 'boolean' ? t.buy : null, max: price(t.max) ?? 0 };

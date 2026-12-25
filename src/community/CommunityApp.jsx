@@ -150,7 +150,7 @@ export function CommunityApp() {
   const nav = <nav className="dug-tabs" aria-label="The Dugout">{TABS.map(([k, l]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>;
   const needClub = what => <div className={tab ? 'nothing need' : 'need-one'}>{tab && <TipsyAlone />}<div><h2>{what} needs a club</h2><p>A club is just you and your friends. It takes a name and nothing else. You can start one alone and invite people later.</p><NewClub onMake={n => named(() => C.create(n))} /><button type="button" className="quiet" onClick={() => setDialog({ k: 'join' })}>I have a club code</button></div></div>;
   const waiting = code && !mine, full = waiting && C.full;
-  const joining = <p className="slip" role="status">{full ? 'This club already has ten people.' : player.name ? (C.state === 'off' ? 'Could not connect. You may be offline, or this network may be blocking it. Try mobile data or another Wi-Fi. This page keeps trying.' : C.state === 'waiting' ? (C.online.length ? 'Reading the club before you go in\u2026' : 'Nobody from this club is here yet. You go in as soon as one of them opens it, so ask a friend to open the page.') : 'Joining the club\u2026') : 'Tell the club who you are first.'} {!player.name && <button type="button" className="btn" onClick={() => setDialog({ k: 'who', run() {} })}>Set your name</button>} {full && <button type="button" className="btn" onClick={C.leave}>Close it</button>}</p>;
+  const joining = <p className="slip" role="status">{full ? 'This club already has ten people.' : player.name ? (C.state === 'off' ? 'Could not connect. You may be offline, or this network may be blocking it. Try mobile data or another Wi-Fi. This page keeps trying.' : C.state === 'waiting' ? (C.online.length ? 'Reading the club before you go in\u2026' : 'Nobody from this club is here yet. You go in as soon as one of them opens it, so ask a friend to open the page.') : 'Joining the club\u2026') : 'Tell the club who you are first.'} {!player.name && <button type="button" className="btn" onClick={() => setDialog({ k: 'who', run() {} })}>Set your name</button>} {(full || C.state !== 'live') && <button type="button" className="btn" onClick={C.leave}>Close it</button>}</p>;
 
   if (!data) return <><Chrome page="community" /><main id="main" className="page"><p role="status">{error || 'Putting the kettle on\u2026'}</p></main></>;
   return (
@@ -171,6 +171,7 @@ export function CommunityApp() {
           )}
           {nav}
           {C.note && <p className="slip" role="alert">{C.note}</p>}
+          {code && C.outside && <p className="slip" role="alert">The others&rsquo; browsers have no place for you in this club: it already has ten people. What you write here does not reach them.</p>}
           {code && !C.saving && <p className="slip" role="alert">This browser has no room left to save the club. Keep this page open: what is new here is gone when you close it, unless a friend has it too.</p>}
           {code && C.back && <p className="slip" role="status">Part of this club&rsquo;s saved copy was damaged. What was still good is here, and the rest comes back from your friends when they are online. The damaged copy has not been deleted.</p>}
           {tab === 'analyst' ? <BeatTheAnalyst data={data} />
