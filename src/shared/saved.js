@@ -16,10 +16,12 @@ import { attempt, str, time } from './safe.js';
 
 const list = v => (Array.isArray(v) ? v : []);
 /** Every record of one sort, the newest first: {ok: [what read() made], broken: [codes that could not be opened at all]}.
+    When the newest copy cannot be opened, or is empty, its spare (code:good) is read instead, with back: true.
     read() gives null for a damaged record and undefined for one with nothing in it yet, such as a party nobody answered. */
 function shelf(kind, read) {
-  const ok = [], broken = [], codes = attempt(() => Object.keys(localStorage), []).map(k => new RegExp(`^${kind}:([A-Z]{6})$`).exec(k)?.[1]).filter(Boolean);
-  for (const code of codes) { const got = attempt(() => read(code, JSON.parse(localStorage.getItem(`${kind}:${code}`))), null); if (got) ok.push(got); else if (got === null) broken.push(code); }
+  const ok = [], broken = [], codes = attempt(() => Object.keys(localStorage), []).map(k => new RegExp(`^${kind}:([A-Z]{6})(:good)?$`).exec(k)?.[1]).filter(Boolean);
+  const at = (code, key) => attempt(() => read(code, JSON.parse(localStorage.getItem(key))), null);
+  for (const code of new Set(codes)) { const main = at(code, `${kind}:${code}`), spare = main == null && at(code, `${kind}:${code}:good`), got = spare ? { ...spare, back: true } : main; if (got) ok.push(got); else if (got === null) broken.push(code); }
   return { ok: ok.sort((a, b) => b.at - a.at), broken };
 }
 

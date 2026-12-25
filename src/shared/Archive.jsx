@@ -41,7 +41,7 @@ const Club = ({ p }) => (
 /** kind: 'party' or 'club'. saved: what savedParties() or savedClubs() found. */
 export function Archive({ kind, saved: { ok, broken } }) {
   const [note, setNote] = useState(''), One = kind === 'party' ? Party : Club, plural = kind === 'party' ? 'parties' : 'clubs';
-  const save = () => { try { download(); setNote('Saved to your downloads. It holds your chats, so keep it to yourself. Predictions that are still sealed are left out.'); } catch { setNote('This browser would not make the file.'); } };
+  const save = () => { try { download(); setNote('Saved to your downloads. It holds your chats, so keep it to yourself. Your player key, predictions that are still sealed and damaged records that may hold some are left out, so it is not a complete backup. They stay in this browser.'); } catch { setNote('This browser would not make the file.'); } };
   return (
     <section className="saved" aria-labelledby="saved">
       <h2 id="saved">Your old {plural}</h2>
@@ -49,10 +49,10 @@ export function Archive({ kind, saved: { ok, broken } }) {
       {ok.map(p => (
         <details key={p.code} className="one">
           <summary><b>{p.name}</b><small>{when(p.at)}, {many(p.people.length, 'person', 'people')}{p.hosted ? ', you hosted' : ''}</small></summary>
-          <div><Guard small><One p={p} />{p.lost > 0 && <p className="fine">{many(p.lost, 'damaged entry', 'damaged entries')} could not be read. {p.lost === 1 ? 'It has' : 'They have'} not been deleted.</p>}</Guard></div>
+          <div>{p.back && <p className="fine">The newest saved copy is damaged, so this is the last good one. Anything after {when(p.at)} may be missing. The damaged copy has not been deleted.</p>}<Guard small><One p={p} />{p.lost > 0 && <p className="fine">{many(p.lost, 'damaged entry', 'damaged entries')} could not be read. {p.lost === 1 ? 'It has' : 'They have'} not been deleted.</p>}</Guard></div>
         </details>
       ))}
-      {broken.length > 0 && <p role="status">{many(broken.length, kind, plural)} could not be opened because the saved record is damaged. Nothing was deleted: the download below includes {broken.length === 1 ? 'it' : 'them'}.</p>}
+      {broken.length > 0 && <p role="status">{many(broken.length, kind, plural)} could not be opened because the saved record is damaged. Nothing was deleted. The download below includes {broken.length === 1 ? 'it' : 'them'}, except any part that may hold sealed predictions.</p>}
       {ok.length + broken.length > 0 && <><p><button type="button" className="btn line" onClick={save}>Download a copy</button></p><p role="status">{note}</p></>}
     </section>
   );

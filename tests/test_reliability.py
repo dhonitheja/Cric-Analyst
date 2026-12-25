@@ -1,6 +1,7 @@
 """Parties and clubs stay whole: one rule check for every record, one host at a time, recovery, seats and joining traffic.
 Everything here talks through a relay inside the test. No outside connection is opened."""
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -8,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = {"E": "adda/engine.js", "R": "adda/room.js", "N": "engine/clubLink.js", "K": "community/club.js", "V": "shared/saved.js", "S": "shared/safe.js", "C": "shared/copy.js"}
 HEAD = """
 const box = {}; let room = Infinity; const size = () => Object.entries(box).reduce((n, [k, v]) => n + k.length + v.length, 0);
-globalThis.localStorage = { getItem: k => (Object.hasOwn(box, k) ? box[k] : null), setItem(k, v) { const had = box[k]; box[k] = String(v); if (size() > room) { if (had === undefined) delete box[k]; else box[k] = had; throw new Error('QuotaExceededError'); } }, removeItem: k => { delete box[k]; }, key: i => Object.keys(box)[i] ?? null, get length() { return Object.keys(box).length; } };
+globalThis.localStorage = new Proxy({ getItem: k => (Object.hasOwn(box, k) ? box[k] : null), setItem(k, v) { const had = box[k]; box[k] = String(v); if (size() > room) { if (had === undefined) delete box[k]; else box[k] = had; throw new Error('QuotaExceededError'); } }, removeItem: k => { delete box[k]; }, key: i => Object.keys(box)[i] ?? null, get length() { return Object.keys(box).length; } }, { ownKeys: () => Object.keys(box), getOwnPropertyDescriptor: (_, k) => ({ value: box[k], enumerable: true, configurable: true }) });
 const nap = ms => new Promise(r => setTimeout(r, ms)), until = async (f, most = 8000) => { for (const t = Date.now(); Date.now() - t < most && !f();) await nap(10); return !!f(); };
 const who = async () => { const p = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']), pub = Buffer.from(await crypto.subtle.exportKey('raw', p.publicKey)).toString('base64'); return { id: Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pub))).subarray(0, 10).toString('hex'), pub, key: p.privateKey }; };
 const copy = x => JSON.parse(JSON.stringify(x)), T = 1.7e12;
@@ -95,3 +96,182 @@ def test_a_match_card_that_pages_cannot_draw_is_refused():
       const ok = (more, s) => !!K.fold([hi(ten[0]), hi(ten[1]), e(ten[0], { k: 'result', m: card(more, s) })]).results['X-1-0'];
       console.log(JSON.stringify([ok(), [ok({ at: 1e300 }), ok({ first: 7 }), ok({ overs: 'x' }), ok({ series: { wins: 3 } }), ok({}, { balls_: 'W' }), ok({}, { balls_: [{}] }), ok({}, { best: { name: {} } }), ok({}, { shots: { cut: {} } })]]));""")
     assert r == [True, [False] * 8]
+
+
+# ---------- one host at a time ----------
+
+# A relay in this process. Two copies of everything, small delays, and as much loss as a test asks for. Tabs of one browser share its locks and its storage.
+NET = """const nets = []; let drop = 0, carried = 0; const relay = (url, topic, { up, hear }) => { const me = { url, topic, hear, on: true }; nets.push(me); setTimeout(() => me.on && up(), 5);
+  return { send: (to, b) => { if (!me.on) return; if (url === 'a') carried += b.length; for (const x of nets) if (x.on && x.url === url && x.topic === to && Math.random() >= drop) setTimeout(() => x.on && x.hear(b), Math.random() * 12); }, close: () => { me.on = false; } }; };
+function browserLocks() { const held = new Map(), line = new Map(), api = { asleep: false, request(name, how, f) { if (!f) { f = how; how = {}; } return new Promise((ok, no) => {
+    const run = () => { const mine = {}; mine.lose = () => { if (!api.asleep) no(new Error('AbortError')); }; held.set(name, mine); Promise.resolve(f({ name })).then(ok, no).finally(() => { if (held.get(name) === mine) { held.delete(name); line.get(name)?.shift()?.(); } }); };
+    if (how.steal) { held.get(name)?.lose(); run(); } else if (!held.has(name)) run(); else if (how.ifAvailable) Promise.resolve(f(null)).then(ok, no);
+    else { const l = line.get(name) ?? []; line.set(name, l); l.push(run); how.signal?.addEventListener('abort', () => { const i = l.indexOf(run); if (i >= 0) l.splice(i, 1); no(new Error('AbortError')); }); } }); } }; return api; }
+const mem = first => { const m = { p: first, kept: () => m.p, keep: (_, p) => { m.p = copy(p); } }; return m; };
+const open = (me, hosting, more = {}) => { const o = { me, s: null, on: [], st: '', note: '', saving: true, back: null }; o.x = R.openParty('ABCDEF', { state: s => { o.s = s; }, online: l => { o.on = l; }, status: s => { o.st = s; }, cheer() {}, note: t => { o.note = t; }, clock() {}, saving: v => { o.saving = v; }, back: v => { o.back = v; } }, { hosting, relays: ['a', 'b'], relay, me: Promise.resolve(me), beat: 60, locks: null, ...(hosting ? {} : { store: mem() }), ...more }); return o; };
+const same = l => new Set(l.map(o => JSON.stringify(o.s))).size === 1, saved = k => JSON.parse(box[k ?? 'adda:ABCDEF']);
+const hall = async (me, more) => { const H = open(me, true, more); await H.x.send({ k: 'room', name: 'Hall' }); await H.x.send({ k: 'me', name: 'Host' }); return H; };
+const sell = async (H, name, amount = 300) => [await H.x.send({ k: 'lot', player: { name }, base: 200 }), await H.x.send({ k: 'sold', team: 'mi', amount })].join('');
+const sold = o => (o.s ?? E.START).lots.map(l => l.player.name).join();
+"""
+
+
+def test_a_second_tab_watches_and_can_take_over_in_the_middle_of_a_sale():
+    r = node(NET + """
+      const me = await who(), locks = browserLocks(), one = await hall(me, { locks }), G = open(await who(), false); await until(() => G.s.name); await G.x.send({ k: 'me', name: 'G' }); await sell(one, 'One'); const lines = nets.length;
+      const two = open(me, true, { locks }); await until(() => two.st === 'other'); const out = { watching: two.st, sees: sold(two), refused: !!await two.x.send({ k: 'pause', on: true }), lines: nets.length - lines };
+      await one.x.send({ k: 'lot', player: { name: 'Two' }, base: 200 }); out.follows = await until(() => two.s.lot?.player.name === 'Two'); await G.x.send({ k: 'tip', tip: { sold: true, team: 'mi', price: 400 } });
+      await two.x.takeOver(); await until(() => two.st === 'live'); out.after = [two.st, one.st, two.s.lot.player.name]; out.old = !!await one.x.send({ k: 'sold', team: 'rcb', amount: 999 });
+      out.sale = await two.x.send({ k: 'sold', team: 'mi', amount: 400 }); await until(() => sold(G) === 'One,Two' && sold(one) === 'One,Two'); out.all = [sold(G), sold(one), sold(two)]; out.tip = G.s.tips[2]?.[G.me.id]?.price; out.guest = [G.st, await G.x.send({ k: 'say', text: 'hi' })];
+      one.x.close(); await nap(50); out.saved = saved().log.filter(e => e.b.k === 'sold').length; const three = open(me, true, { locks }); await until(() => three.st === 'other'); two.x.close(); out.next = await until(() => three.st === 'live'); out.goes = [await sell(three, 'Three'), sold(three)];
+      console.log(JSON.stringify(out)); process.exit(0);""")
+    assert r["watching"] == "other" and r["sees"] == "One" and r["refused"] and r["lines"] == 0 and r["follows"]
+    assert r["after"] == ["live", "other", "Two"] and r["old"] and r["sale"] == "" and r["all"] == ["One,Two"] * 3 and r["tip"] == 400 and r["guest"] == ["live", ""]
+    assert r["saved"] == 2 and r["next"] and r["goes"] == ["", "One,Two,Three"]
+
+
+def test_a_tab_that_slept_through_the_change_stops_when_it_wakes():
+    """Neither the lock nor the other tab can tell it: it finds out by itself, before it adds anything."""
+    r = node(NET + """
+      const channel = globalThis.BroadcastChannel; globalThis.BroadcastChannel = undefined;
+      const me = await who(), locks = browserLocks(), one = await hall(me, { locks }), G = open(await who(), false); await until(() => G.s.name); await sell(one, 'One'); locks.asleep = true;
+      const two = open(me, true, { locks }); await until(() => two.st === 'other'); two.x.takeOver(); await until(() => two.st === 'live'); const old = await one.x.send({ k: 'lot', player: { name: 'Ghost' }, base: 200 }); await sell(two, 'Two'); await until(() => sold(G) === 'One,Two');
+      const plain = open(me, true); await until(() => plain.st === 'live'); await sell(plain, 'Three'); await until(() => sold(G) === 'One,Two,Three' && two.st === 'other');      // a browser without locks
+      console.log(JSON.stringify([!!old, one.st, sold(G), saved().log.some(e => e.b.player?.name === 'Ghost'), two.st, G.st])); process.exit(0);""")
+    assert r == [True, "other", "One,Two,Three", False, "other", "live"]
+
+
+def test_guests_leave_a_history_that_is_not_the_hosts_and_keep_their_own_copy():
+    r = node(NET + """
+      const me = await who(), H = await hall(me), g = await who(); let G = open(g, false, { store: { kept: () => null, keep: (c, p) => R.keep('GGGGGG', p), disown: () => S.disown('adda:GGGGGG') } }); await until(() => G.s.name); await sell(H, 'One'); const early = copy(saved()); await sell(H, 'Two'); await until(() => sold(G) === 'One,Two'); await nap(350); H.x.close(); await nap(50);
+      const store = { kept: () => copy(early), keep: () => true }, H2 = open(me, true, { store }); await until(() => H2.st === 'live'); await sell(H2, 'Other'); const over = await until(() => sold(G) === 'One,Other'); await nap(350);
+      const beside = JSON.parse(box['adda:GGGGGG:other']).log.filter(e => e.b.k === 'lot').map(e => e.b.player.name).join(), H3 = (H2.x.close(), await nap(50), open(me, true, { store })); const shorter = await until(() => sold(G) === 'One');
+      console.log(JSON.stringify([over, beside, shorter, !!G.note, G.st, same([G, H3])])); process.exit(0);""")
+    assert r == [True, "One,Two", True, True, "live", True]
+
+
+# ---------- recovery ----------
+
+def test_a_damaged_party_comes_back_from_the_last_good_copy():
+    r = node(NET + """
+      const me = await who(), H = await hall(me); for (let i = 0; i < 30; i++) await H.x.send({ k: 'purse', team: 'mi', amount: 1000 + i }); H.x.close(); await nap(30); const raw = box['adda:ABCDEF'], good = JSON.parse(box['adda:ABCDEF:good']).log.length, all = saved().log.length, out = [];
+      const p = JSON.parse(raw), ways = { cut: raw.slice(0, raw.length / 2), gone: '', none: null, empty: '[]', bare: '{"log":[]}', word: 'null', middle: raw.replace('1009', '1008'), hole: JSON.stringify({ ...p, log: p.log.toSpliced(20, 1) }), odd: JSON.stringify({ ...p, log: p.log.with(20, { ...p.log[20], at: -1e300 }) }) };
+      for (const [how, bad] of Object.entries(ways)) {
+        for (const k of Object.keys(box)) if (/damaged|other/.test(k)) delete box[k]; if (bad === null) delete box['adda:ABCDEF']; else box['adda:ABCDEF'] = bad; const spare = box['adda:ABCDEF:good'];
+        const seen = V.savedParties(), B = open(me, true); await until(() => B.st === 'live'); const n = B.s.seq, why = await B.x.send({ k: 'say', text: 'after' }); B.x.close(); await nap(20);
+        out.push([how, n >= good, B.back !== null, B.s.order.length, why, !bad || bad === '{"log":[]}' || box['adda:ABCDEF:damaged'] === bad, saved().log.length === n + 1, seen.ok.length + seen.broken.length]); box['adda:ABCDEF:good'] = spare; }
+      const parties = R.parties().length; R.forget('ABCDEF'); console.log(JSON.stringify({ out, near: all - good <= 25, parties, left: Object.keys(box).filter(k => k.startsWith("adda")) })); process.exit(0);""")
+    assert r["near"] and r["parties"] == 1 and r["left"] == []
+    for how, enough, told, people, why, put_by, saved, listed in r["out"]:
+        assert enough and told and people == 1 and why == "" and put_by and saved and listed == 1, how
+
+
+def test_a_damaged_club_comes_back_from_its_copy_and_its_members():
+    r = node(CLUB + NET + """
+      const [ann, bob] = [await who(), await who()], book = new N.Notebook('ABCDEF'); await book.make(bob, { k: 'me', name: 'Bob', team: 'mi' }); await book.make(ann, { k: 'me', name: 'Ann', team: 'mi' }); for (let i = 0; i < 30; i++) await book.make(i % 2 ? ann : bob, { k: 'say', room: 'pavilion', text: 'line ' + i });
+      const all = book.all, raw = JSON.stringify(all), spare = JSON.stringify(all.slice(0, 20)), out = [], club = (me, more) => { const o = { l: [], st: '', back: false }; o.x = N.openClub('ABCDEF', { change: l => { o.l = l; }, online() {}, state: s => { o.st = s; }, back: () => { o.back = true; } }, { relays: ['a', 'b'], relay, me: Promise.resolve(me), beat: 60, locks: null, ...more }); return o; };
+      for (const [how, bad] of Object.entries({ cut: raw.slice(0, 900), gone: null, middle: raw.replace('line 27', 'LINE 27'), odd: JSON.stringify(all.with(9, { ...all[9], at: -1e300 })) })) {
+        for (const k of Object.keys(box)) delete box[k]; if (bad !== null) box['club:ABCDEF'] = bad; box['club:ABCDEF:good'] = spare; box['club:ABCDEF:mark'] = 'x';
+        const A = club(ann); await until(() => A.st === 'waiting'); const alone = [A.back, A.l.length >= 20, A.l.length < 32]; let wrote = false; const late = A.x.send({ k: 'say', room: 'pavilion', text: 'new' }).then(v => { wrote = v; }); await nap(200); alone.push(wrote);
+        const friend = new N.Notebook('ABCDEF', all), S = await import(FILE), key = await S.secrets('ABCDEF'), say = async d => { const iv = crypto.getRandomValues(new Uint8Array(12)), body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key.key, new TextEncoder().encode(JSON.stringify(d)))), b = new Uint8Array(12 + body.length); b.set(iv); b.set(body, 12); nets.filter(x => x.on && x.topic.endsWith('/club')).forEach(x => x.hear(b)); };
+        await say({ hi: bob.id, have: friend.have }); for (let i = 0; i < 32; i += 12) await say({ from: bob.id, add: friend.all.slice(i, i + 12) }); await until(() => wrote); const last = JSON.parse(box['club:ABCDEF']).filter(e => e.a === ann.id).map(e => e.n); A.x.close(); await nap(20);
+        out.push([how, ...alone, wrote, last.join() === last.map((_, i) => i + 1).join(), last.length, bad === null || box['club:ABCDEF:damaged'] === bad]); }
+      console.log(JSON.stringify(out)); process.exit(0);""".replace("FILE", json.dumps((ROOT / "src/engine/link.js").as_uri())))
+    for how, told, some, not_all, early, late, in_order, mine, put_by in r:
+        # 'odd' is whole again from this browser's own two copies, without any help
+        assert told and some and not_all == (how != "odd") and not early and late and in_order and mine == 17 and put_by, (how, r)
+
+
+def test_what_was_typed_while_the_host_was_away_arrives_once_even_after_a_refresh():
+    r = node(NET + """
+      const me = await who(), H = await hall(me), g = await who(), store = mem(); let G = open(g, false, { store }); await until(() => G.s.name); await G.x.send({ k: 'me', name: 'G' }); H.x.close(); await nap(50);
+      G.x.send({ k: 'say', text: 'first' }); await nap(20); G.x.close(); await nap(50); G = open(g, false, { store }); G.x.send({ k: 'say', text: 'second' }); await nap(150); const quiet = G.s.chat.length;
+      const H2 = open(me, true); await until(() => H2.s.chat.length === 2); await nap(300); const chat = H2.s.chat.map(m => m.text).sort(), left = 'secret' in store.p, copied = 'secret' in JSON.parse(C.savedCopy({ length: 1, key: () => 'adda:ABCDEF', getItem: () => JSON.stringify({ log: [], secret: { wait: [] } }) })['adda:ABCDEF']);
+      console.log(JSON.stringify([quiet, chat, same([G, H2]), left, copied])); process.exit(0);""")
+    assert r == [0, ["first", "second"], True, False, False]
+
+
+# ---------- full storage ----------
+
+def test_a_full_browser_keeps_the_newest_party_and_says_when_it_cannot():
+    r = node(NET + """
+      const me = await who(), locks = browserLocks(), H = await hall(me, { locks }); for (let i = 0; i < 30; i++) await H.x.send({ k: 'purse', team: 'mi', amount: 1000 + i }); const out = { spare: 'adda:ABCDEF:good' in box }; room = size() + 60; await H.x.send({ k: 'purse', team: 'mi', amount: 9 });
+      out.newest = [saved().log.length === H.s.seq, 'adda:ABCDEF:good' in box, H.saving]; room = size() + 60; const had = saved().log.length; await sell(H, 'One'); await sell(H, 'Two'); out.full = [saved().log.length === had, H.saving, sold(H)];
+      const two = open(me, true, { locks }); await until(() => two.st === 'other'); await two.x.takeOver(); await until(() => two.st === 'live'); out.handed = sold(two); room = Infinity; await sell(two, 'Three'); out.again = [two.saving, saved().log.filter(e => e.b.k === 'sold').length]; console.log(JSON.stringify(out)); process.exit(0);""")
+    assert r == {"spare": True, "newest": [True, False, True], "full": [True, False, "One,Two"], "handed": "One,Two", "again": [True, 3]}
+
+
+def test_a_damaged_record_is_not_written_over_when_there_is_no_room_for_its_copy():
+    r = node(NET + """box['adda:ABCDEF'] = '{"log":[' + 'x'.repeat(500); room = size() + 100; const H = open(await who(), true); const why = await H.x.send({ k: 'room', name: 'New' }); console.log(JSON.stringify([why, H.saving, box['adda:ABCDEF'].length, Object.keys(box).filter(k => k !== 'adda:ABCDEF:host').length])); process.exit(0);""")
+    assert r == ["", False, 508, 1]
+
+
+# ---------- many people, bad networks ----------
+
+def crowd(people, runs, drop):
+    return node(NET.replace("beat: 60,", f"beat: {people * 15},") + f"""const N_ = {people}, out = []; for (let run = 0; run < {runs}; run++) {{ for (const k of Object.keys(box)) delete box[k]; nets.length = 0; drop = {drop}; const me = await who(); let H = await hall(me); const G = await Promise.all(Array.from({{ length: N_ - 1 }}, async () => open(await who(), false)));
+      const bad = []; const all = async f => {{ const l = await Promise.all(G.map(f)); if (l.some(Boolean)) bad.push(l.find(Boolean)); }}; await all((g, i) => g.x.send({{ k: 'me', name: 'G' + i, team: 'rcb' }})); await H.x.send({{ k: 'lot', player: {{ name: 'One' }}, base: 200 }}); await until(() => G.every(g => g.s.lot));
+      await all((g, i) => g.x.send({{ k: 'tip', tip: {{ sold: true, team: 'mi', price: 300 + i }} }})); const talk = all((g, i) => g.x.send({{ k: 'say', text: 'm' + i }})); await nap(Math.random() * 60); H.x.close(); await nap(40); const gone = G[0]; H = open(me, true); await talk; await until(() => H.st === 'live'); bad.push(...[await H.x.send({{ k: 'sold', team: 'mi', amount: 300 }})].filter(Boolean));
+      await Promise.all(G.flatMap(g => [g.x.send({{ k: 'react', n: 1, key: 'steal' }}), g.x.send({{ k: 'mood', mood: 'panic' }}), H.x.send({{ k: 'say', text: 'host' }})])); drop = 0; const level = await until(() => same([H, ...G]) && G.every(g => g.s.seq === H.s.seq)); const texts = H.s.chat.filter(m => m.by !== me.id).map(m => m.text);
+      out.push([level, bad, texts.length === N_ - 1 && new Set(texts).size === N_ - 1, Object.keys(H.s.tips[1]).length === N_ - 1, Object.keys(H.s.lots[0].reacts).length === N_ - 1, saved().log.length === H.s.seq]); [H, ...G].forEach(o => o.x.close()); await nap(30); }} console.log(JSON.stringify(out)); process.exit(0);""", 110)
+
+
+def test_five_ten_and_twenty_people_end_with_the_same_party():
+    for people in (5, 10, 20):
+        assert crowd(people, 1, .2) == [[True, [], True, True, True, True]], people
+
+
+def test_parties_on_a_bad_network_all_end_alike():
+    runs = int(os.environ.get("PARTY_RUNS", 8))
+    assert crowd(4, runs, .3) == [[True, [], True, True, True, True]] * runs
+
+
+def test_joining_costs_at_most_two_copies_of_the_history():
+    r = node(NET + """
+      const say = i => `A message of an ordinary length about the auction, number ${i}`, out = {}, all = [];
+      for (const n of [5, 10, 20]) { nets.length = 0; const h = await who(), log = [], add = b => log.push({ seq: log.length + 1, by: h.id, at: T + log.length, b }); add({ k: 'room', name: 'Hall', source: 'manual', purse: 0, squads: false, lock: 0 }); add({ k: 'me', name: 'H', team: '' }); while (log.length < 480) add({ k: 'say', text: say(log.length) });
+        const p = () => mem({ log: copy(log) }), H = open(h, true, { store: { ...p(), keep: () => true }, beat: 4000 }), G = await Promise.all(Array.from({ length: n - 2 }, async () => open(await who(), false, { store: p(), beat: 4000 }))); await until(() => [H, ...G].every(o => o.st === 'live')); await nap(500); carried = 0; const J = open(await who(), false, { beat: 4000 }), ok = await until(() => J.s.seq === 480); await nap(800); out['party' + n] = [ok, +(carried / JSON.stringify(log).length).toFixed(2)]; [H, J, ...G].forEach(o => o.x.close()); await nap(30); }
+      for (const n of [2, 5, 10]) { nets.length = 0; const people = await Promise.all(Array.from({ length: n }, who)), old = people.slice(1), book = new N.Notebook('ABCDEF'); for (const m of old) await book.make(m, { k: 'me', name: m.id.slice(0, 6), team: 'mi' }); while (book.all.length < 480) await book.make(old[book.all.length % old.length], { k: 'say', room: 'pavilion', text: say(book.all.length) });
+        const raw = JSON.stringify(book.all), club = (me, has) => { for (const k of Object.keys(box)) delete box[k]; if (has) { box['club:ABCDEF'] = raw; box['club:ABCDEF:mark'] = S.print(raw); } const o = { l: [] }; o.x = N.openClub('ABCDEF', { change: l => { o.l = l; }, online() {}, state() {} }, { relays: ['a', 'b'], relay, me: Promise.resolve(me), beat: 2000, locks: null }); return o; };
+        const G = old.map(m => club(m, true)); await nap(500); carried = 0; const J = club(people[0], false), ok = await until(() => J.l.length === 480); await nap(600); out['club' + n] = [ok, +(carried / raw.length).toFixed(2)]; [J, ...G].forEach(o => o.x.close()); await nap(30); }
+      console.log(JSON.stringify(out)); process.exit(0);""")
+    assert len(r) == 6 and all(ok and cost <= 2 for ok, cost in r.values()), r
+
+
+# ---------- clubs: joining and writing ----------
+
+def test_newcomers_read_the_club_first_and_two_tabs_never_use_one_number_twice():
+    r = node(CLUB + NET + """
+      const club = (me, more) => { const o = { l: [], st: '' }; o.x = N.openClub('ABCDEF', { change: l => { o.l = l; }, online() {}, state: s => { o.st = s; } }, { relays: ['a', 'b'], relay, me: Promise.resolve(me), beat: 100, keep: false, locks: null, ...more }); return o; }, out = {};
+      const people = await Promise.all(Array.from({ length: 11 }, who)), first = club(people[0], { fresh: true }); await first.x.send({ k: 'me', name: 'p0', team: 'mi' }); const rest = people.slice(1, 10).map(p => club(p)); await Promise.all(rest.map((o, i) => o.x.send({ k: 'me', name: 'p' + (i + 1), team: 'mi' })));
+      const eleven = club(people[10]); await eleven.x.send({ k: 'me', name: 'late', team: 'mi' }); await until(() => [first, ...rest, eleven].every(o => o.l.length === 11)); const c = K.fold(first.l); out.seats = [here(c).length, c.members[people[10].id] === undefined, first.l.at(-1).a === people[10].id, new Set([first, ...rest, eleven].map(o => JSON.stringify(K.fold(o.l)))).size];
+      [first, ...rest, eleven].forEach(o => o.x.close()); nets.length = 0; await nap(50); const me = await who(), locks = browserLocks(), a = club(me, { keep: true, fresh: true, locks }), b = club(me, { keep: true, fresh: true, locks }); await Promise.all([a, b].flatMap((o, i) => Array.from({ length: 10 }, (_, j) => o.x.send({ k: 'say', text: `${i}/${j}` })))); await until(() => a.l.length === 20 && b.l.length === 20); const kept = JSON.parse(box['club:ABCDEF']); out.tabs = [kept.length, new Set(kept.map(e => e.n)).size, new Set(kept.map(e => e.b.text)).size];
+      out.why = [await a.x.send({ k: 'say', text: 'x'.repeat(7000) }), a.x.why.includes('too long')]; for (let i = 0; i < 60; i++) await a.x.send({ k: 'say', text: 'z' }); out.why.push(a.x.why.includes('one minute')); console.log(JSON.stringify(out)); process.exit(0);""")
+    assert r == {"seats": [10, True, True, 1], "tabs": [20, 20, 20], "why": [False, True, True]}
+
+
+# ---------- what the other pages read, and what is downloaded ----------
+
+def test_the_archive_the_results_and_the_download_use_every_copy():
+    """:mark and :host are only this browser's own bookkeeping. Sealed predictions stay out of the download, whichever copy they are in."""
+    r = node(CLUB + "import * as Q from " + json.dumps((ROOT / "src/community/results.js").as_uri()) + ";" + """
+      const me = await who(), book = new N.Notebook('ABCDEF'); await book.make(me, { k: 'club', name: 'Lane' }); await book.make(me, { k: 'me', name: 'Ann', team: 'mi' }); const good = JSON.stringify(book.all);
+      box.clubs = '["ABCDEF"]'; box['club:ABCDEF'] = good.slice(0, 90); box['club:ABCDEF:good'] = good; box['club:ABCDEF:mark'] = 'm';
+      const p = JSON.stringify({ log: [{ seq: 1, by: 'h', at: T, b: { k: 'room', name: 'Hall' } }], hosting: true, at: T, secret: { tips: { h: 'SEALED' } } }); box['adda:ABCDEF'] = p.slice(0, 40); for (const k of ['good', 'other', 'damaged', 'damaged:2']) box[`adda:ABCDEF:${k}`] = p; box['adda:ABCDEF:host'] = '5'; box.identity = 'KEY';
+      const all = C.savedCopy({ length: Object.keys(box).length, key: i => Object.keys(box)[i], getItem: k => box[k] }), clubs = V.savedClubs(), parties = V.savedParties();
+      console.log(JSON.stringify([Object.keys(all).sort(), JSON.stringify(all).includes('SEALED'), Q.clubs().map(c => Object.values(c.club.members).length), clubs.ok.map(c => [c.code, c.back]), parties.ok.map(c => [c.name, c.back]), clubs.broken.length + parties.broken.length]));""")
+    assert r == [["adda:ABCDEF", "adda:ABCDEF:damaged", "adda:ABCDEF:damaged:2", "adda:ABCDEF:good", "adda:ABCDEF:other", "club:ABCDEF", "club:ABCDEF:good", "clubs"], False, [1], [["ABCDEF", True]], [["Hall", True]], 0]
+
+
+def test_the_player_record_keeps_matches_it_could_not_save_and_fields_it_does_not_know():
+    r = node("""const side = { name: 'A', team: 'mi', runs: 1, wickets: 0, balls: 1, balls_: [] }, match = (id, at) => ({ id, mode: 'quick', at, winner: 0, first: 0, seat: 0, sides: [side, side] });
+      box.player = JSON.stringify({ name: 'Ann', later: { a: 1 }, matches: [{ ...match('odd', T), mode: 7 }, 'x', match('one', T)] }); const raw = box.player, M = await import(FILE), out = [M.getMe().matches.map(m => m.id), box['player:damaged'] === raw];
+      M.addMatch(match('two', T + 1)); out.push(JSON.parse(box.player).later); delete box['player:damaged'];
+      box.player = '{"name":' + 'x'.repeat(200); const bad = box.player; room = size() + 50; M.addMatch(match('three', T + 2)); M.addMatch(match('four', T + 3)); out.push(M.getMe().matches.map(m => m.id), box.player === bad);
+      room = Infinity; M.addMatch(match('five', T + 4)); out.push(JSON.parse(box.player).matches.map(m => m.id), box['player:damaged'] === bad); console.log(JSON.stringify(out));""".replace("FILE", json.dumps((ROOT / "src/shared/me.js").as_uri())))
+    assert r == [["one"], True, {"a": 1}, ["one", "two", "three", "four"], True, ["one", "two", "three", "four", "five"], True]
+
+
+def test_a_picture_without_room_lasts_for_the_visit():
+    r = node("const P = await import(" + json.dumps((ROOT / "src/adda/pics.js").as_uri()) + "); await P.album.put('x', new Uint8Array([1, 2])); console.log(JSON.stringify([[...await P.album.get('x')], await P.album.get('y') ?? null]));")
+    assert r == [[1, 2], None]
