@@ -1,6 +1,8 @@
 /* Joins two browsers with no server of ours. Every move travels, encrypted, through three free public message relays (MQTT). Any one
    is enough. Office, school and hotel networks often block unusual ports, so one of the three uses 443, the port of every website.
    The player who started the match keeps the list of messages and sends it out, so both screens see the same order. */
+import { PAUSED } from '../shared/paused.js';
+
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', PING = 2000, QUIET = 7000, MAX = 4000;   // no I, L or O: easy to misread
 const random = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => LETTERS[x % LETTERS.length]).join('');
 export const newCode = () => random(6);
@@ -82,8 +84,10 @@ export function frames(bytes) {
   }
   return { list, rest: bytes.slice(at) };
 }
-/** One relay. Reconnects by itself, also after a phone has slept. */
-export function mqtt(url, topic, { up, hear }) {
+/** One relay. Reconnects by itself, also after a phone has slept. The only place that opens a connection to one, so while playing with
+    friends is paused nothing on the site can reach a relay. paused: for tests of the connection itself. */
+export function mqtt(url, topic, { up, hear }, paused = PAUSED) {
+  if (paused) return { send() {}, close() {} };
   const { username, password, protocol, host, pathname } = new URL(url), address = `${protocol}//${host}${pathname}`;
   let ws, live = false, closed = false, last = 0, rest = new Uint8Array(0), retry;
   const put = (type, body) => { if (ws?.readyState === 1) ws.send(frame(type, body)); };

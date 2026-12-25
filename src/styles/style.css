@@ -807,7 +807,7 @@ body:not(.flat) :is(.intro h1, .scene h2) {
   #team-pick { display: block; min-width: 0; }
   #side, #mp-side { margin-left: 0; }
 }
-@media (max-width: 75rem) { :root:has(#nl-badge-frame) { --lift: 3.2rem; } }
+@media (max-width: 75rem) { :root:has(#nl-badge-frame, #nl-hud-frame) { --lift: 3.9rem; } :root:has(#nl-hud-frame) { --lift: 5rem; } }   /* the second is the site owner's own, taller toolbar */
 @media (min-width: 46rem) and (max-height: 30rem) { :root:has(#nl-badge-frame) { --lift: 0rem; } }   /* sideways phone: they fit side by side */
 @media (max-width: 46rem) {
   .wrap { width: min(78rem, 100% - 1.5rem); } .scene { min-height: 62svh; } .slab { border-radius: 4px; padding: .9rem; }

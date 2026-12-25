@@ -22,7 +22,7 @@ const shelf = code => `adda:${code}`;
 export const kept = code => { try { const p = JSON.parse(localStorage.getItem(shelf(code))); return Array.isArray(p?.log) ? p : null; } catch { return null; } };
 export const keep = (code, p) => { try { localStorage.setItem(shelf(code), JSON.stringify(p)); return true; } catch { return false; } };
 export const forget = code => { try { localStorage.removeItem(shelf(code)); } catch { /* nothing kept */ } };
-export const parties = () => { try { return Object.keys(localStorage).filter(k => /^adda:[A-Z]{6}$/.test(k)).map(k => ({ code: k.slice(5), ...kept(k.slice(5)) })).filter(p => p.log?.length).sort((a, b) => b.log.at(-1).at - a.log.at(-1).at); } catch { return []; } };
+export const parties = () => { try { return Object.keys(localStorage).filter(k => /^adda:[A-Z]{6}$/.test(k)).map(k => ({ code: k.slice(5), ...kept(k.slice(5)) })).filter(p => p.log?.length).sort((a, b) => (b.log.at(-1)?.at || 0) - (a.log.at(-1)?.at || 0)); } catch { return []; } };
 
 const BEAT = 4000, AWAY = 11000, PAGE = 60, PART = 12000;
 /** on: {state(party), online(ids), status('joining' | 'live' | 'away' | 'off'), cheer(emoji, by), note(text), clock(ms ahead of here)}.

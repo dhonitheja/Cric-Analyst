@@ -34,6 +34,7 @@ html:not(:has(.game, .community)) { scrollbar-gutter: stable; }
   .tabbar .big .icon { width: 2.1rem; height: 2.1rem; padding: .35rem; margin: -.35rem 0; background: var(--red); color: #fff; border-radius: 50%; } [data-theme=night] .tabbar .big .icon { color: #1a0a00; }
   .sheet-up { display: block; position: fixed; z-index: 21; inset: auto 0 calc(var(--bar) + env(safe-area-inset-bottom) + var(--lift)); padding: .8rem; border-width: 2px 0 0; animation: rise .2s; }
   body.playing :is(.tabbar, .sheet-up) { display: none; }
+  @media (min-width: 46rem) and (max-height: 30rem) { :root:has(#nl-badge-frame) body:not(.game) :is(.tabbar, .tabs-side) { padding-right: 12.6rem; } }   /* sideways phone: the menu ends where the host's badge starts */
 }
 @keyframes rise { from { transform: translateY(1.5rem); opacity: 0; } }
 @media (min-width: 62.01rem) and (max-width: 74rem) { .menu > li > :is(a, button) { padding-inline: .55rem; } .top { gap: .8rem; } }
@@ -110,3 +111,11 @@ html:not(:has(.game, .community)) { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) { .roll, .confetti { display: none; } @view-transition { navigation: none; } }
 .chrome > .top { overflow-x: clip; } .washing { overflow-x: clip; } .nothing .btn { margin-top: 1rem; }
 main { overflow-x: clip; }   /* panels swing in from the side while the page opens */
+
+/* ---------- paused: the timeout and the old parties and clubs ---------- */
+.saved { display: grid; gap: 1rem; min-width: 0; } .saved > * { margin: 0; } .saved p { overflow-wrap: anywhere; } .saved summary { min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; cursor: pointer; font-weight: 600; }
+.saved .one { border-top: 2px solid; } .saved .one > summary { min-height: 64px; } .saved .one > summary b { font: 700 1.5rem/1.1 var(--sport); overflow-wrap: anywhere; } .saved .one > div { padding: 0 0 1.4rem 1rem; } .saved details details { border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+.saved :is(ol, ul) { list-style: none; margin: 0 0 1rem; padding: 0; } .said { max-height: 26rem; overflow-y: auto; } .said li { padding: .5rem 0; } .said p { margin: 0; } .said time { font-size: .84rem; opacity: .75; } .said img { display: block; width: 100%; max-width: 20rem; }
+.saved .sales li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: .3rem 0; } .places li { display: grid; grid-template-columns: 2rem 1fr auto; gap: .6rem; padding: .3rem 0; }
+.recovery { position: fixed; inset: 0; z-index: 30; overflow-y: auto; display: grid; align-content: center; gap: 1.5rem; padding: 2rem max(1.1rem, (100vw - 46rem) / 2) calc(2rem + var(--lift)); background: var(--s0); color: var(--ink); font-size: 1rem; line-height: 1.5; user-select: text; }
+.recovery h1 { margin: 0 0 .5rem; font-size: clamp(2.2rem, 7vw, 3.6rem); }

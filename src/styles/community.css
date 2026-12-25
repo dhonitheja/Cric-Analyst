@@ -146,3 +146,5 @@ dialog .tick { display: flex; align-items: center; gap: .5rem; min-height: 44px;
 :is(.dugout, dialog) :is(select, input:not([type=checkbox])) { border-radius: 0; border: 0; border-bottom: 2px solid var(--ink); }
 .dares + .btn, .dugout section > p + .btn { margin-top: .9rem; }
 .champ > .jersey { width: 5rem; flex: none; } .champ p { min-width: 0; overflow-wrap: anywhere; } @media (max-width: 30rem) { .champ { flex-wrap: wrap; } .champ > svg:first-child { width: 4rem; } }
+
+.dug-hero p.why { font: 400 1.05rem/1.5 Inter, system-ui, sans-serif; max-width: 48ch; }

@@ -106,7 +106,7 @@ function DressingRoom({ C, dares, onChallenge, onLeave, ask }) {
   );
 }
 
-function BeatTheAnalyst({ data }) {
+export function BeatTheAnalyst({ data }) {
   const me = useMe(), [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9)), [kind, setKind] = useState(''), c = useMemo(() => call(data, seed, kind || undefined), [data, seed, kind]);
   const next = k => { setKind(k); setSeed(Math.floor(Math.random() * 1e9)); };
   return (

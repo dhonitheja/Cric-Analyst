@@ -10,11 +10,17 @@ import { SHORT } from '../analyst/helpers.js';
 import { call, today } from '../community/calls.js';
 import { CallCard } from '../community/CallCard.jsx';
 import { clubResults } from '../community/results.js';
+import { PAUSED } from '../shared/paused.js';
 import { Street } from './Street.jsx';
 
 const greeting = h => (h < 5 ? 'Still awake' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
 const MENU = [
   ['quick', 'Two overs, three wickets. The house special.'], ['super', 'One over, two wickets, no time for tea.'], ['gully', 'Brick wickets, angry uncle, your own rules.'], ['series', 'First to two wins. Bring a grudge.'], ['nets', 'Just you and the bowling machine.'],
+];
+
+const FRIENDS = [
+  ['community.html#league', 'Friends Premier League', '2 to 10 friends', 'Fixtures, net run rate, play-offs, arguments.'], ['community.html#predict', 'IPL predictions', 'whole season', 'Call the toss, the eleven and the score. Be wrong in front of friends.'],
+  ['community.html#auction', 'Mock auction', 'play money', 'Spend \u20b9100 crore you do not have.'], ['auction-adda.html', 'Auction Adda', 'watch party', 'Watch the real auction with friends. Bring memes.'],
 ];
 
 function Joker() {
@@ -54,8 +60,8 @@ export function Home() {
             <h1>Big Talk.<br />Two Overs.</h1>
             <p className="sub">12 balls. Three wickets. Zero excuses.</p>
             <div className="btns">
-              <a className="btn red" href="community.html#play">Challenge a friend</a>
-              <a className="btn" href="game.html?mode=quick">Play against the computer</a>
+              {!PAUSED && <a className="btn red" href="community.html#play">Challenge a friend</a>}
+              <a className={PAUSED ? 'btn red' : 'btn'} href="game.html?mode=quick">Play against the computer</a>
               <a className="btn line" href={analyseLink(me.team)}>Explore the analytics</a>
             </div>
           </div>
@@ -87,10 +93,7 @@ export function Home() {
             <h2 id="chalk">On the menu</h2>
             <ul>
               {MENU.map(([k, about]) => <li key={k}><a href={`game.html?mode=${k}`}><b>{GAMES[k].name}</b><i aria-hidden="true" /><span className="mono">{GAMES[k].overs} ov, {GAMES[k].wickets} wkt</span><small>{about}</small></a></li>)}
-              <li><a href="community.html#league"><b>Friends Premier League</b><i aria-hidden="true" /><span className="mono">2 to 10 friends</span><small>Fixtures, net run rate, play-offs, arguments.</small></a></li>
-              <li><a href="community.html#predict"><b>IPL predictions</b><i aria-hidden="true" /><span className="mono">whole season</span><small>Call the toss, the eleven and the score. Be wrong in front of friends.</small></a></li>
-              <li><a href="community.html#auction"><b>Mock auction</b><i aria-hidden="true" /><span className="mono">play money</span><small>Spend {'\u20b9'}100 crore you do not have.</small></a></li>
-              <li><a href="auction-adda.html"><b>Auction Adda</b><i aria-hidden="true" /><span className="mono">watch party</span><small>Watch the real auction with friends. Bring memes.</small></a></li>
+              {FRIENDS.map(([to, name, what, about]) => <li key={to}><a href={to}><b>{name}</b><i aria-hidden="true" /><span className="mono">{PAUSED ? 'timeout' : what}</span><small>{PAUSED ? 'Paused while we make it safer. Your old ones are still there to read.' : about}</small></a></li>)}
               <li><a href="community.html#analyst"><b>Beat the Analyst</b><i aria-hidden="true" /><span className="mono">real decisions</span><small>You against the model that picks the team sheets.</small></a></li>
             </ul>
           </div>

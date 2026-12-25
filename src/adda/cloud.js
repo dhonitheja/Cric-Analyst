@@ -3,11 +3,12 @@
 import { PIC, album, genuine, hash } from './pics.js';
 import { fold, step } from './engine.js';
 import { keep, kept } from './room.js';
+import { PAUSED } from '../shared/paused.js';
 
 const URL_ = import.meta.env?.VITE_SUPABASE_URL, KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY;
 export const cloudOn = Boolean(URL_ && KEY);
 let client;
-const open = () => (client ??= import('@supabase/supabase-js').then(async ({ createClient }) => {
+const open = () => (PAUSED ? Promise.reject(new Error('paused')) : client ??= import('@supabase/supabase-js').then(async ({ createClient }) => {
   const db = createClient(URL_, KEY), { data } = await db.auth.getSession();
   if (!data.session) { const { error } = await db.auth.signInAnonymously(); if (error) throw error; }
   return db;
