@@ -367,6 +367,18 @@ def test_the_only_member_can_write_again_after_a_save_failed_but_not_if_others_m
     assert r == [True, False], r
 
 
+def test_an_entry_number_is_not_used_again_when_a_friend_has_only_read_the_club():
+    r = node(BOOKS + """const out = []; for (const again of [false, true]) { for (const k of Object.keys(box)) delete box[k]; nets.length = 0; room = Infinity; const ann = await who(); let A = link(ann, { fresh: true }); await A.x.send(name(0)); const B = link(await who(), { keep: false }); await until(() => B.l.length === 1); await nap(150);
+        if (again) { A.x.close(); await nap(30); nets.forEach(n => { n.on = null; }); A = link(ann); await nap(60); }                                                            // read on an earlier visit
+        delete box['club:ABCDEF:good']; room = size() + 20; await A.x.send(chat('one')); A.x.close(); await nap(60); room = Infinity; nets.forEach(n => { n.on = null; }); const A2 = link(ann); out.push(await A2.x.send(chat('two'))); A2.x.close(); await nap(30); } console.log(JSON.stringify(out)); process.exit(0);""")
+    assert r == [False, False], r
+
+
+def test_a_host_keeps_its_key_when_storage_is_cleared():
+    r = node(NET + """const me = await N.identity(), was = box.identity, H = await hall(me, { locks: null }); for (const k of Object.keys(box)) delete box[k]; await H.x.send({ k: 'say', text: 'x' }); await nap(50); console.log(JSON.stringify([!!was, box.identity === was, saved().log.length === H.s.seq])); process.exit(0);""")
+    assert r == [True, True, True], r
+
+
 def test_messages_typed_just_before_the_host_was_missed_all_arrive():
     r = node(NET + """const me = await who(); let H = await hall(me), clock = 0; const G = open(await who(), false, { now: () => Date.now() + clock }); await until(() => G.s.name); await G.x.send({ k: 'me', name: 'G' }); H.x.close(); await nap(30); const said = Array.from({ length: 12 }, (_, i) => G.x.send({ k: 'say', text: 'm' + i })); await nap(150); H = open(me, true, { now: () => Date.now() + clock }); const tick = setInterval(() => { clock += 3000; }, 100);
       const why = await Promise.all(said); clearInterval(tick); console.log(JSON.stringify([why.filter(Boolean), H.s.chat.length, new Set(H.s.chat.map(m => m.text)).size])); process.exit(0);""")

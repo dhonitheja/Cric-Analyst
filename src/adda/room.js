@@ -2,7 +2,7 @@
    to everyone, encrypted, through the same free relays as a friends' match (see engine/link.js). Every action is signed by the browser
    that sent it, and predictions are sealed so that only the host's browser can open them. */
 import { BLOCKED, RELAYS, mqtt, secrets } from '../engine/link.js';
-import { identity } from '../engine/clubLink.js';
+import { identity, keepIdentity } from '../engine/clubLink.js';
 import { PIC, album, genuine, hash } from './pics.js';
 import { CHEERS, SLOW, START, authority, fold, readable, step, tipsFit } from './engine.js';
 import { attempt, disown, item, print, shelve, steady, time, wipe } from '../shared/safe.js';
@@ -105,7 +105,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
   let book = { log: old?.log ?? [], marks: old?.marks ?? follow(old?.log ?? []) }, state = fold(book.log), pair = null, box = null, who, safe, nets = [], stopped = false, closing = false, told = '', heard = 0, ups = 0, link = 'joining', busy = Promise.resolve(), out = Promise.resolve(), n = 0, saver, saved = true;
   // Which opening of the party this is: later ones win. The part behind the point keeps two tabs opened in the same moment apart.
   let epoch = hosting ? Math.max((at?.epoch ?? 0) + 1, wall() + Math.random()) : old?.epoch ?? 0;
-  const claimed = hosting && !!store.claim?.(code, epoch), mine = () => { if (!claimed) return true; const no = store.owner(code); if (no === null && store.claim(code, epoch)) saver ??= setTimeout(save); return no === null || no === String(epoch); };   // null: somebody cleared this browser's storage. That is no other tab
+  const claimed = hosting && !!store.claim?.(code, epoch), mine = () => { if (!claimed) return true; const no = store.owner(code); if (no === null && store.claim(code, epoch)) { keepIdentity(); saver ??= setTimeout(save); } return no === null || no === String(epoch); };   // null: somebody cleared this browser's storage. That is no other tab
   const secret = hosting ? { tips: old?.secret?.tips && Object.values(old.secret.tips).every(tipsFit) ? old.secret.tips : {}, rate: {} } : null;
   const opened = now(), wait = new Map(), done = new Map(), seen = new Map(), strikes = [], here = Math.random().toString(36).slice(2, 10);           // here: this opening of the page
   const say = s => { if (s !== link) { link = s; on.status(s); } };

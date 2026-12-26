@@ -10,18 +10,21 @@ const DAY = 864e5, SETTLED = 6e4, clock = steady();
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))), raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const idOf = async pub => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', utf.encode(pub))).slice(0, 10), x => x.toString(16).padStart(2, '0')).join('');
 
-let self;
+let self, ownKey = '';
 /** This browser's guest identity: a key pair made on the first visit. The private half never leaves the browser. */
 export const identity = () => (self ??= (async () => {
-  const old = item('identity'), use = async k => ({ id: await idOf(k.pub), pub: k.pub, key: await crypto.subtle.importKey('jwk', k.key, SIGN, false, ['sign']) });
+  const old = ownKey = item('identity'), use = async k => ({ id: await idOf(k.pub), pub: k.pub, key: await crypto.subtle.importKey('jwk', k.key, SIGN, false, ['sign']) });
   let kept = attempt(() => JSON.parse(old), null); if (kept?.key) try { return await use(kept); } catch { /* damaged: made again below */ }
   {
     const pair = await crypto.subtle.generateKey(SIGN, true, ['sign', 'verify']);
     kept = { key: await crypto.subtle.exportKey('jwk', pair.privateKey), pub: b64(await crypto.subtle.exportKey('raw', pair.publicKey)) };
-    if (putBy('identity', old)) try { localStorage.setItem('identity', JSON.stringify(kept)); } catch { /* lasts for this visit */ }
+    ownKey = JSON.stringify(kept); if (putBy('identity', old)) try { localStorage.setItem('identity', JSON.stringify(kept)); } catch { /* lasts for this visit */ }
   }
   return use(kept);
 })());
+
+/** Writes the identity again if it is gone, because somebody cleared this browser's storage while a page was open. */
+export const keepIdentity = () => { if (ownKey && item('identity') === null) attempt(() => localStorage.setItem('identity', ownKey)); };
 
 const words = (code, e) => utf.encode(JSON.stringify([code, e.a, e.n, e.t, e.at, e.b]));
 /** An entry that can be read, whether it was sent here or kept here. What it says is checked again when the club is worked out (club.js). */
@@ -72,7 +75,7 @@ export class Notebook {
   }
 }
 
-/* ---------- clubs kept in this browser: club:CODE is the newest, club:CODE:good a spare copy, club:CODE:mark a fingerprint of the newest ---------- */
+/* ---------- clubs kept in this browser: club:CODE is the newest, club:CODE:good a spare copy, club:CODE:mark a fingerprint of the newest, club:CODE:met that others were here ---------- */
 const shelf = code => `club:${code}`, list = raw => { const l = attempt(() => JSON.parse(raw), null); return Array.isArray(l) ? l : null; };
 /** Everything both copies hold. short: something written here could not be saved, so others may have more of our own entries than we do. begun: this browser started the club and nothing is written in it yet. sure: the newest is exactly as it was written, so its signatures need not be checked again. */
 export function savedClub(code) {
@@ -89,7 +92,7 @@ const store = (code, book) => {
     if (ours) book.take(old);
     return whole && old.every(has) ? '' : ours ? 'other' : 'damaged';
   });
-  attempt(() => localStorage.setItem(`${shelf(code)}:mark`, ok ? print(text) : book.by.size > 1 ? '?' : '!'));   // !: nobody else has written here, so nobody has more of ours. Shorter than the one before, so there is room for it
+  attempt(() => localStorage.setItem(`${shelf(code)}:mark`, ok ? print(text) : book.by.size > 1 || book.met || item(`${shelf(code)}:met`) ? '?' : '!'));   // !: nobody else was ever here, so nobody has more of ours. Shorter than the one before, so there is room for it
   return ok;
 };
 export const myClubs = () => { try { const l = JSON.parse(localStorage.getItem('clubs')); return Array.isArray(l) ? l.filter(c => /^[A-Z]{6}$/.test(c)) : []; } catch { return []; } };
@@ -146,6 +149,7 @@ export function openClub(code, on, { relays = RELAYS, relay = mqtt, me = identit
   const hear = bytes => { if (!once(bytes)) return; work = work.then(async () => {   // the other relay's copy
     let d; try { d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, safe.key, bytes.slice(12)))); } catch { return; }
     if (stopped || closing || !d) return;
+    if (!book.met) { book.met = true; if (keep) attempt(() => localStorage.setItem(`${shelf(code)}:met`, 1)); }              // somebody else has read this club, even if they never write
     if (typeof d.bye === 'string') { seen.delete(d.bye); owed.delete(d.bye); roll(); return; }
     if (typeof d.hi === 'string' && d.hi !== who.id) {
       if (seen.size < 200 || seen.has(d.hi)) seen.set(d.hi, clock()); roll();
