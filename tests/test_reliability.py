@@ -333,7 +333,7 @@ def test_what_waited_for_the_host_lands_on_the_right_player_and_none_of_it_is_dr
     assert r == [True, 0]
     r = node(NET + """const me = await who(), g = await who(), key = 'adda:ABCDEF:wait:'; let clock = 0; const now = () => Date.now() + clock; let H = await hall(me), G = open(g, false, { store: { kept: R.kept, keep: R.keep, hold: R.hold, held: R.held } }); await until(() => G.s.name); await G.x.send({ k: 'me', name: 'G' }); H.x.close(); await nap(30);
       const G2 = open(g, false, { store: { kept: R.kept, keep: R.keep, hold: R.hold, held: R.held } }); await until(() => G2.s.name); for (let i = 0; i < 10; i++) G.x.send({ k: 'say', text: 'm' + i }); await nap(30); G.x.close(); await nap(30); G2.x.close(); await nap(30); const kept = Object.keys(box).filter(k => k.startsWith(key)).length; const G3 = open(g, false, { store: { kept: R.kept, keep: R.keep, hold: R.hold, held: R.held } });
-      H = open(me, true, { now }); const tick = setInterval(() => { clock += 4000; }, 100), ok = await until(() => H.s.chat.length === 10); await nap(300); clearInterval(tick); console.log(JSON.stringify([kept, ok, new Set(H.s.chat.map(m => m.text)).size, H.s.chat.length, Object.keys(box).filter(k => k.startsWith(key)).length])); process.exit(0);""")
+      H = open(me, true, { now }); const tick = setInterval(() => { clock += 4000; }, 100), ok = await until(() => H.s.chat.length === 10); await until(() => !Object.keys(box).some(k => k.startsWith(key)), 3000); clearInterval(tick); console.log(JSON.stringify([kept, ok, new Set(H.s.chat.map(m => m.text)).size, H.s.chat.length, Object.keys(box).filter(k => k.startsWith(key)).length])); process.exit(0);""")
     assert r == [1, True, 10, 10, 0]
 
 
@@ -377,6 +377,13 @@ def test_an_entry_number_is_not_used_again_when_a_friend_has_only_read_the_club(
 def test_a_host_keeps_its_key_when_storage_is_cleared():
     r = node(NET + """const me = await N.identity(), was = box.identity, H = await hall(me, { locks: null }); for (const k of Object.keys(box)) delete box[k]; await H.x.send({ k: 'say', text: 'x' }); await nap(50); console.log(JSON.stringify([!!was, box.identity === was, saved().log.length === H.s.seq])); process.exit(0);""")
     assert r == [True, True, True], r
+
+
+def test_signals_that_come_late_do_not_make_a_guest_read_the_list_again():
+    r = node(NET + """const L = await import(FILE), key = await L.secrets('ABCDEF'), was = []; let hold = false; const seenBy = [], late = (u, t, on) => relay(u, t, { up: on.up, hear: async b => { const d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key.key, b.slice(12)))); if (hold && d.hb !== undefined) was.push(() => on.hear(b)); else on.hear(b); } });
+      const H = await hall(await who()), g = await who(), G = { s: null }; G.x = R.openParty('ABCDEF', { state: s => { G.s = s; }, online() {}, status: s => { seenBy.push(s); }, cheer() {}, note() {}, clock() {}, saving() {}, back() {} }, { hosting: false, relays: ['a'], relay: late, me: Promise.resolve(g), beat: 60, locks: null, store: mem() });
+      await until(() => G.s.name && seenBy.at(-1) === 'live'); await nap(200); const from = seenBy.length; hold = true; await until(() => was.length >= 5); await H.x.send({ k: 'say', text: 'new' }); await until(() => G.s.chat.length === 1); hold = false; was.forEach(f => f()); await nap(400); console.log(JSON.stringify([seenBy.slice(from), G.s.seq === H.s.seq])); process.exit(0);""".replace("FILE", json.dumps((ROOT / "src/engine/link.js").as_uri())))
+    assert r == [[], True], r
 
 
 def test_messages_typed_just_before_the_host_was_missed_all_arrive():

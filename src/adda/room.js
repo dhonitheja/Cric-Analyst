@@ -168,7 +168,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
   function cheerOn(e, by) { const l = (lively.get(by) ?? []).filter(t => now() - t < 3000); if (l.length >= 6) return; lively.set(by, [...l, now()]); signed({ yay: e, by }); on.cheer(e, by); }
 
   /* ----- a guest's side ----- */
-  let pulse = 0, hostBox = '', asked = -Infinity, total = 0, short = 0, lag = 0, redo = null, early = [];       // redo: the host's list, being read again because ours is another one. early: pages that came before the one they follow
+  let pulse = 0, hostBox = '', asked = -Infinity, total = 0, short = 0, shortAt = 0, lag = 0, redo = null, early = [];       // redo: the host's list, being read again because ours is another one. early: pages that came before the one they follow
   const hi = async (ask, bye) => { const t = now(), { log, marks } = redo ?? book; post({ hi: who.id, p: who.pub, t, have: log.length, mark: marks.at(-1), ask, ...(bye && { bye }), s: await sign(who, [code, 'hi', t]) }); };
   const more = ask => { if (now() - asked > beat * .1) { asked = now(); hi(ask); } };
   async function fire(w) { if (!hostBox && w.b.k === 'tip') { hi(true); return; } const b = w.b.k === 'tip' ? { sealed: b64(await seal(await shared(pair.privateKey, hostBox), w.b)) } : w.b; post({ x: w.x, ...(w.late && { late: 1 }), i: who.id, p: who.pub, n: w.n, b, e: box.pub, s: await sign(who, [code, w.x, w.n, b]) }); }
@@ -203,7 +203,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
       const { log, marks } = redo ?? book; total = d.hb;
       if (state.host && typeof d.box === 'string') hostBox = d.box; if (time(d.at)) on.clock(d.at - wall());
       if (d.hb && d.hb <= log.length && typeof d.mark === 'string' && marks[d.hb - 1] !== d.mark) split();
-      else if (d.hb < log.length) { if (++short > 2) split(); }                         // once may be an old message that came late
+      else if (d.hb < log.length) { if (!short++) shortAt = now(); if (short > 2 && now() - shortAt > beat) split(); }      // a few at once are old messages that came late
       else { short = 0; if (d.hb > log.length) { if (d.hb - log.length > PAGE / 3) say('sync'); more(false); } else if (!redo) say('live'); }
       if (Array.isArray(d.on)) { const ids = d.on.filter(x => typeof x === 'string').slice(0, 40), key = ids.join(); if (key !== told) { told = key; on.online(ids); } } for (const w of wait.values()) if (!w.sent) { w.sent = now(); fire(w); }
     }
