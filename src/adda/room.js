@@ -246,7 +246,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
     // While the host is away nothing is given up for ten minutes. Once they are back they have 45 seconds to answer.
     for (const w of wait.values()) {
       w.live = away ? 0 : w.live || now(); if (away) w.late = true;
-      if (wall() - w.at > LATER || (w.live && now() - w.live > 45000)) { wait.delete(w.slot); w.end(away ? 'The host did not come back in ten minutes, so we do not know whether this arrived.' : 'The host did not answer. Check that their page is open.'); saver ??= setTimeout(save, 300); }
+      if (wall() - w.at > LATER || (w.live && now() - w.live > 45000)) { wait.delete(w.slot); w.end(away ? 'The host did not come back in ten minutes, so we do not know whether this arrived.' : 'The host did not answer in time, so we do not know whether this arrived. Look for it before you send it again.'); saver ??= setTimeout(save, 300); }
       else if (now() - (w.sent ?? 0) > beat * .8) { w.sent = now(); fire(w); }
     }
   }, beat);

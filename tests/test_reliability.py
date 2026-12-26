@@ -380,6 +380,12 @@ def test_an_entry_number_is_not_used_again_when_a_friend_came_after_the_save_fai
     assert r == ["!", "?", True, "1,2tone,3ttwo,4tthree"], r
 
 
+def test_a_host_that_is_too_slow_is_not_said_to_have_missed_the_message():
+    r = node(NET + """let deaf = false, clock = 0; const slow = (u, t, on) => relay(u, t, { up: on.up, hear: b => { if (deaf) setTimeout(() => on.hear(b), 4000); else on.hear(b); } }), H = await hall(await who(), { relay: slow }), G = open(await who(), false, { now: () => Date.now() + clock }); await until(() => G.s.name); await G.x.send({ k: 'me', name: 'G' }); deaf = true; await nap(50);
+      const said = G.x.send({ k: 'say', text: 'late' }), tick = setInterval(() => { clock += 3000; }, 100), why = await said; clearInterval(tick); const arrived = await until(() => G.s.chat.length === 1); console.log(JSON.stringify([why.includes('do not know whether this arrived'), arrived])); process.exit(0);""")
+    assert r == [True, True], r
+
+
 def test_a_host_keeps_its_key_when_storage_is_cleared():
     r = node(NET + """const me = await N.identity(), was = box.identity, H = await hall(me, { locks: null }); for (const k of Object.keys(box)) delete box[k]; await H.x.send({ k: 'say', text: 'x' }); await nap(50); console.log(JSON.stringify([!!was, box.identity === was, saved().log.length === H.s.seq])); process.exit(0);""")
     assert r == [True, True, True], r
