@@ -6,7 +6,7 @@ import { sound } from '../community/results.js';
 import { Notebook } from '../engine/clubLink.js';
 import { attempt } from './safe.js';
 
-const OURS = /^(adda:[A-Z]{6}|club:[A-Z]{6}|clubs|club|name|(player|match)(:damaged(:\d+)?)?)$/;
+const OURS = /^((adda|club):[A-Z]{6}(:(good|damaged|other)(:\d+)?)?|clubs|club|name|(player|match)(:damaged(:\d+)?)?)$/;
 const ODD = 'Left out: this record is damaged and may hold sealed predictions. It is still in the browser.';
 /** A party's host holds the sealed predictions apart from the list; revealing them copies them into the list. */
 const party = raw => {

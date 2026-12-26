@@ -1,7 +1,8 @@
 /* Auction Adda's rules. A party is one ordered list of events, and every screen folds the same list, so all see the same room.
    One place decides what goes on the list: the host's browser, or the server function when Supabase is connected (see authority below).
    Predictions stay with that authority until they are locked, then are published together. No page code, so tests run it in Node. */
-import { memeRules, memeStart, memeStep } from './meme.js';
+import { memeFits, memeRules, memeStart, memeStep } from './meme.js';
+import { time } from '../shared/safe.js';
 
 export const TEAMS = { csk: 'Chennai Super Kings', dc: 'Delhi Capitals', gt: 'Gujarat Titans', kkr: 'Kolkata Knight Riders', lsg: 'Lucknow Super Giants', mi: 'Mumbai Indians', pbks: 'Punjab Kings', rcb: 'Royal Challengers Bengaluru', rr: 'Rajasthan Royals', srh: 'Sunrisers Hyderabad' };
 export const ROLES = { bat: 'Batter', bowl: 'Bowler', all: 'All-rounder', keep: 'Wicketkeeper' };
@@ -33,8 +34,36 @@ function player(p) {
 }
 
 export const START = { name: '', source: 'manual', purse: 0, squads: false, lock: 0, host: '', people: {}, order: [], banned: [], purses: {}, paused: false, ended: false, lot: null, n: 0, lots: [], tips: {}, edits: {}, tops: {}, chat: [], claims: [], flags: [], votes: {}, ...memeStart, last: 0, seq: 0 };
-/** What one event does. Only events the authority let in ever get here, so this does not check again. */
-export function step(s, e) {
+
+/* ---------- one check for every event, wherever it came from: this browser's own copy, the host or a server ---------- */
+const words = (v, max) => typeof v === 'string' && v.length <= max, named = (v, max) => words(v, max) && v !== '', yes = v => typeof v === 'boolean', num = (v, max = 1e6) => Number.isInteger(v) && v >= 0 && v <= max, maybe = (v, max) => v === undefined || num(v, max), side = v => v === '' || has(TEAMS, v);
+const known = p => !!p && named(p.name, 40) && has(ROLES, p.role) && (p.id === undefined || words(p.id, 60)), choice = v => v === null || yes(v);
+export const tipsFit = t => !!t && typeof t === 'object' && !Array.isArray(t) && Object.values(t).every(x => !!x && choice(x.sold) && side(x.team) && num(x.price) && choice(x.over) && choice(x.buy) && num(x.max));
+/** Its outside: a place in the list, a sender, a real date and a kind. */
+export const readable = e => Number.isInteger(e?.seq) && e.seq > 0 && named(e.by, 60) && time(e.at) > 0 && typeof e.b?.k === 'string';
+const FITS = {
+  room: (s, b, boss) => (!s.host || boss) && named(b.name, LIMIT.room) && words(b.source, 10) && purseOk(b.purse) && yes(b.squads) && LOCKS.includes(b.lock),
+  me: (s, b) => named(b.name, LIMIT.name) && side(b.team) && maybe(b.look, 3) && maybe(b.number, 999) && maybe(b.face, 7),
+  leave: () => true, kick: (s, b, boss) => boss && has(s.people, b.who), mute: (s, b, boss) => boss && has(s.people, b.who) && yes(b.on),
+  say: (s, b) => words(b.text, LIMIT.text) && maybe(b.receipt), del: (s, b) => num(b.id), flag: (s, b) => num(b.id),
+  pause: (s, b, boss) => boss && yes(b.on), end: (s, b, boss) => boss && yes(b.on), purse: (s, b, boss) => boss && has(TEAMS, b.team) && purseOk(b.amount),
+  lot: (s, b, boss) => boss && !s.lot && known(b.player) && !!price(b.base) && num(b.line), cancel: (s, b, boss) => boss && !!s.lot,
+  bid: (s, b, boss) => boss && !!s.lot && !!price(b.amount) && has(TEAMS, b.team), in: s => !!s.lot, open: (s, b, boss) => boss && s.lot?.n === b.n && tipsFit(b.tips),
+  sold: (s, b, boss) => boss && !!s.lot && !!price(b.amount) && has(TEAMS, b.team), unsold: (s, b, boss) => boss && !!s.lot,
+  fix: (s, b, boss) => boss && num(b.n) && (b.team === '' || (has(TEAMS, b.team) && !!price(b.amount))), drop: (s, b, boss) => boss && num(b.n),
+  react: (s, b) => num(b.n) && (b.key === '' || has(REACTIONS, b.key)), mood: (s, b) => has(MOODS, b.mood), top: (s, b) => known(b.player), vote: (s, b) => has(VOTED, b.award) && has(s.people, b.who),
+  claim: (s, b) => has(CLAIMS, b.kind) && known(b.player) && side(b.team) && num(b.max) && words(b.words, LIMIT.words),
+};
+/** Whether an event belongs in this room as it stands now. The same answer in every browser. */
+export function fits(s, e) {
+  if (!readable(e)) return false;
+  const { by, b } = e; if (b.k !== 'room' && b.k !== 'me' && !has(s.people, by)) return false;
+  return has(FITS, b.k) ? FITS[b.k](s, b, by === s.host) : memeFits(s, b, by === s.host);
+}
+/** The room after one event. One that does not fit takes its number in the list and changes nothing else, so every browser stays in step. */
+export const step = (s, e) => (fits(s, e) ? act(s, e) : { ...s, seq: Number.isInteger(e?.seq) ? e.seq : s.seq + 1 });
+/** The change itself, unchecked. Used on its own only to show what is left of an old, damaged party (shared/saved.js). */
+export function act(s, e) {
   const { by, at, b } = e, id = e.seq, n = { ...s, last: at, seq: id }, me = s.people[by], edit = (who, part) => ({ ...s.people, [who]: { ...s.people[who], ...part } });
   switch (b.k) {
     case 'room': return { ...n, name: b.name, source: b.source, purse: b.purse, squads: b.squads, lock: b.lock, host: s.host || by };
@@ -70,6 +99,7 @@ export const locked = (lot, at) => !lot || lot.locked || (lot.locks > 0 && at >=
 const HOST = ['room', 'kick', 'mute', 'pause', 'end', 'purse', 'lot', 'cancel', 'bid', 'lock', 'sold', 'unsold', 'fix', 'drop', 'battle'];
 /** How often one person may do things: [how many, in how many milliseconds]. */
 const RATE = { say: [6, 1e4], claim: [4, 3e4], meme: [5, 3e4], mtalk: [6, 1e4], mshare: [3, 1e4], mood: [4, 1e4], other: [25, 1e4] };
+export const SLOW = 'Slow down a little.';
 export const newSecret = () => ({ tips: {}, rate: {} });
 
 /** Decides on one action. Gives {events} to add to the list, or {no: why}. secret is the authority's own memory (sealed predictions
@@ -80,8 +110,8 @@ export function authority(s, secret, { by, at, b }) {
   if (s.seq >= LIMIT.events) return no('This party is full of history. Start a new one.');
   if (s.banned.includes(by)) return no('The host removed you from this party.');
   if (!boss || !HOST.includes(k)) {                                    // the host's desk is never slowed down
-    const kind = has(RATE, k) ? k : 'other', [most, span] = RATE[kind], slot = `${by}/${kind}`, recent = (secret.rate[slot] ?? []).filter(t => at - t < span);
-    if (recent.length >= most) return no('Slow down a little.');
+    const kind = has(RATE, k) ? k : 'other', [most, span] = RATE[kind], slot = `${by}/${kind}`, recent = (secret.rate[slot] ?? []).filter(t => Math.abs(at - t) < span);
+    if (recent.length >= most) return no(SLOW);
     secret.rate[slot] = [...recent, at];
   }
   if (k === 'room') {
@@ -139,6 +169,7 @@ export function authority(s, secret, { by, at, b }) {
   if (!L) return no('No player is on the stage.');
   if (k === 'cancel') { delete secret.tips[L.n]; return ok({ k }); }
   if (k === 'tip') {
+    if (b.n !== undefined && b.n !== L.n) return no('That prediction was for an earlier player, whose sale is over.');     // it waited while the sender was cut off
     if (s.paused) return no('The party is paused.'); if (locked(L, at)) return no('Predictions are locked for this player.');
     const t = b.tip ?? {}, sold = t.sold === true ? true : t.sold === false ? false : null, put = { ...(secret.tips[L.n] ?? {}) };
     const tip = { sold, team: sold === false ? '' : has(TEAMS, t.team) ? t.team : '', price: sold === false ? 0 : price(t.price) ?? 0, over: L.line && typeof t.over === 'boolean' ? t.over : null, buy: typeof t.buy === 'boolean' ? t.buy : null, max: price(t.max) ?? 0 };

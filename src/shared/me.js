@@ -1,6 +1,6 @@
 /* This browser's player: who they are, how they like the site, and every match they finished. Kept in this browser only,
    unless they join a club or Supabase is connected. */
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { GAMES } from '../engine/sim.js';
 import { putBy, time } from './safe.js';
 
@@ -20,7 +20,8 @@ const read = () => {
     let p = {}; try { p = JSON.parse(raw) ?? {}; } catch { shelve(raw); }
     const good = Object.fromEntries(Object.keys(START).filter(k => same(p[k], START[k]) || (k === 'number' && p[k] === '')).map(k => [k, p[k]]));
     const matches = (good.matches ?? []).filter(whole); if (typeof p !== 'object' || Array.isArray(p) || (p.team && !TEAMS.includes(p.team)) || matches.length < (good.matches ?? []).length || Object.keys(START).some(k => p[k] != null && !Object.hasOwn(good, k))) shelve(raw);
-    return { ...START, ...good, name: good.name || name, team: TEAMS.includes(p.team) ? p.team : '', matches };
+    const other = typeof p === 'object' && !Array.isArray(p) ? Object.fromEntries(Object.entries(p).filter(([k]) => !Object.hasOwn(START, k))) : {};   // written by another version of the site: carried along
+    return { ...other, ...START, ...good, name: good.name || name, team: TEAMS.includes(p.team) ? p.team : '', matches };
   } catch { try { shelve(localStorage.getItem(KEY)); } catch { kept = false; } return START; }
 };
 let now = read(); const hear = new Set();
@@ -34,7 +35,8 @@ export function setMe(part) {
   hear.forEach(fn => fn());
   return ok;
 }
-export const addMatch = m => { const stored = read(); if (kept) now = stored; if (!now.matches.some(x => x.id === m.id)) { setMe({ matches: [...now.matches, m] }); return true; } return false; };
+/** Matches that could not be saved earlier are added to what is stored, not dropped for it. */
+export const addMatch = m => { const stored = read(), missing = now.matches.filter(x => !stored.matches.some(y => y.id === x.id)); if (kept) now = { ...stored, matches: [...stored.matches, ...missing].sort((a, b) => a.at - b.at) }; if (!now.matches.some(x => x.id === m.id)) { setMe({ matches: [...now.matches, m] }); return true; } return false; };
 if (typeof addEventListener === 'function') addEventListener('storage', e => { if (e.key === KEY) { now = read(); hear.forEach(fn => fn()); } });
 export const useMe = () => useSyncExternalStore(fn => { hear.add(fn); return () => hear.delete(fn); }, getMe);
 
@@ -46,6 +48,8 @@ export function setDay(day) {
   try { localStorage.setItem(THEME, day ? 'day' : 'night'); } catch { /* the choice lasts for this page */ }
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go); else go();
 }
+/** Asks before the page is left, while something in it could not be saved. */
+export const useStay = unsaved => useEffect(() => { if (!unsaved) return; const ask = e => e.preventDefault(); addEventListener('beforeunload', ask); return () => removeEventListener('beforeunload', ask); }, [unsaved]);
 export const useDay = () => useSyncExternalStore(fn => { light.add(fn); return () => light.delete(fn); }, isDay);
 export const wearTeam = team => { root.dataset.team = team || now.team || 'mi'; };
 export const pickTeam = team => { if (TEAMS.includes(team)) { setMe({ team }); wearTeam(team); } };

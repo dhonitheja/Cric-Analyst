@@ -13,6 +13,22 @@ const clean = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim()
 const change = (s, id, f) => ({ ...s, memes: s.memes.map(m => (m.id === id ? f(m) : m)) });
 const swap = (o, by, key) => { const { [by]: _, ...rest } = o; return key ? { ...rest, [by]: key } : rest; };
 
+/** Whether a meme event, from any source, has the right types and sizes. */
+export function memeFits(s, b, boss) {
+  const words = v => typeof v === 'string' && v.length <= MOST.words, num = v => Number.isInteger(v) && v >= 0, names = v => Array.isArray(v) && v.length <= 40 && v.every(x => typeof x === 'string' && x.length <= 60), part = b.c === undefined || num(b.c);
+  switch (b.k) {
+    case 'meme': return !!safe(b.media) && words(b.text) && names(b.teams) && names(b.tags) && num(b.lot) && num(b.battle);
+    case 'mreact': return num(b.id) && (b.key === '' || has(FUNNY, b.key));
+    case 'mtalk': return num(b.id) && words(b.text) && num(b.to) && names(b.tags);
+    case 'mlaugh': return num(b.id) && num(b.c) && typeof b.on === 'boolean';
+    case 'mdel': case 'mflag': return num(b.id) && part;
+    case 'mshare': return num(b.id) && words(b.text);
+    case 'battle': return boss && num(b.lot);
+    case 'bvote': return num(b.battle) && num(b.id);
+    default: return false;
+  }
+}
+
 /** n: the next room, already carrying the event's number and time. Gives null for an event that is not about memes. */
 export function memeStep(s, n, { by, at, b }) {
   const id = n.seq, talk = (m, f) => ({ ...m, talk: m.talk.map(c => (c.id === b.c ? f(c) : c)) });

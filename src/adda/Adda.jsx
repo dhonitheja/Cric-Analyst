@@ -15,6 +15,7 @@ import { incoming, install, watchInstall } from './shareIn.js';
 import { kept, parties } from './room.js';
 import { LANGS, TONES, roasts } from './lines.js';
 import { Fan, Hammer, SOURCE, paint } from './Bits.jsx';
+import { when } from '../shared/safe.js';
 
 const read = () => /^#([A-Za-z]{6})$/.exec(location.hash)?.[1].toUpperCase() ?? '';
 const TABS = [['stage', 'Stage', '🔨'], ['memes', 'Memes', '🎭'], ['battle', 'Predict', '🎯'], ['talk', 'Chat', '💬'], ['teams', 'Teams', '📋'], ['fans', 'Fans', '😬'], ['finale', 'Awards', '🏆']];
@@ -51,7 +52,7 @@ function Room({ code, hosting, first, books, onLeave, gift, onGift }) {
   const [read, setRead] = useState(0), side = tab === 'stage' ? 'talk' : tab, news = s.chat.filter(m => m.id > read && m.by !== me).length; useEffect(() => { if (tab === 'talk') setRead(s.chat.at(-1)?.id ?? 0); }, [tab, s.chat]);
   const link = `${location.origin}${location.pathname}#${code}`, invite = `Watch the IPL auction with me in ${s.name || 'Auction Adda'}. Bring opinions: ${link}`;
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { prompt('Copy this link', link); } };
-  const say = { joining: 'Finding the hall\u2026', live: '', away: 'Lost the host. Trying again; nothing you typed is thrown away.', none: `Nobody is hosting ${code} right now. Check the code, or ask the host to open their page. This page keeps trying.`, off: 'Could not connect. You may be offline, or this network may be blocking it. Try mobile data or another Wi-Fi. This page keeps trying.' }[status];
+  const say = { joining: 'Finding the hall\u2026', live: '', sync: 'Catching up with the host\u2026', away: 'Lost the host. This page keeps trying. What you send now waits here for up to ten minutes and goes out when they are back.', none: `Nobody is hosting ${code} right now. Check the code, or ask the host to open their page. This page keeps trying.`, off: 'Could not connect. You may be offline, or this network may be blocking it. Try mobile data or another Wi-Fi. This page keeps trying.' }[status];
   const banned = s.banned.includes(me);
   return (
     <Meme.Provider value={ctx}>
@@ -63,7 +64,11 @@ function Room({ code, hosting, first, books, onLeave, gift, onGift }) {
         {mine && !mine.left && <details><summary>Change my shirt or name</summary><Kit start={{ name: mine.name, team: mine.team, number: mine.number, look: mine.look, face: mine.face, noRoast: mine.noRoast }} button="Save" onDone={async x => { if (await send({ k: 'me', ...x })) setSetup(false); }} /></details>}
         <Install />
         <button type="button" className="quiet" onClick={async () => { if (mine && !boss && status === 'live') send({ k: 'leave' }); setTimeout(onLeave, 250); }}>{boss ? 'Go to the front door' : 'Leave the party'}</button>{boss && !cloudOn && <p className="fine">You are the host: the party waits while this page is closed, and carries on when you open it again in this browser.</p>}</section>}
-      {say && <p className="notice" role="status">{say}</p>}{P.note && <p className="notice bad" role="alert">{P.note}</p>}
+      {say && <p className="notice" role="status">{say}</p>}
+      {status === 'other' && <p className="notice" role="status">This party is running in another tab of this browser, so this one only shows it. <button type="button" onClick={P.takeOver}>Take over here</button></p>}
+      {!P.saving && <p className="notice bad" role="alert">This browser has no room left to save the party. Keep this page open until the auction is over: what happens from now on is not saved.</p>}
+      {P.back !== null && <p className="notice" role="status">The newest saved copy of this party was damaged. This is the last good one, from {when(P.back)}; anything after that may be missing. The damaged copy has not been deleted.</p>}
+      {P.note && <p className="notice bad" role="alert">{P.note}</p>}
       {banned ? <main id="main" className="gate"><h1>The host has shown you the door</h1><button type="button" className="gold" onClick={onLeave}>Go to the front door</button></main>
         : !mine || mine.left ? <main id="main" className="gate"><h1>{s.name ? `You are at the door of ${s.name}` : 'Finding the hall'}</h1>{s.name ? <><p>{s.order.filter(id => !s.people[id].left).length || 'Nobody'} inside so far. Everybody in the party sees your name, shirt, messages, moods and predictions.</p><Kit onDone={x => send({ k: 'me', ...x })} /></> : <Hammer className="swing" />}{!s.name && <button type="button" className="quiet" onClick={onLeave}>Go back</button>}</main> : (
           <main id="main" className={`room tab-${tab}`} style={paint(s.lot?.team || s.lots.at(-1)?.team)}>

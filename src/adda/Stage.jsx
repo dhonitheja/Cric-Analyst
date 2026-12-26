@@ -36,7 +36,7 @@ function Predict({ s, me, ahead, send, code }) {
   const [t, setT] = useState(() => read() ?? { sold: null, team: '', price: '', over: null, buy: null, max: '' }), [saved, setSaved] = useState(() => !!read()), [shut, setShut] = useState(locked(L, Date.now() + ahead)), set = part => { setT(x => ({ ...x, ...part })); setSaved(false); };
   useEffect(() => { if (L.locked) { setShut(true); return; } if (!L.locks) return; const w = setTimeout(() => setShut(true), Math.max(0, L.locks - Date.now() - ahead)); return () => clearTimeout(w); }, [L.locked, L.locks, ahead]);
   const pick = (label, k, list) => <div className="choice" role="group" aria-label={label}><p>{label}</p><div>{list.map(([v, l]) => <button key={l} type="button" disabled={shut} aria-pressed={t[k] === v} onClick={() => set({ [k]: v, ...(k === 'sold' && !v && { team: '', price: '' }) })}>{l}</button>)}</div></div>;
-  const save = async e => { e.preventDefault(); if (await send({ k: 'tip', tip: { sold: t.sold, team: t.team, price: toLakh(t.price), over: t.over, buy: t.buy, max: toLakh(t.max) } })) { setSaved(true); try { localStorage.setItem(key, JSON.stringify({ ...t, n: L.n })); } catch { /* shown again only after the lock */ } } };
+  const save = async e => { e.preventDefault(); if (await send({ k: 'tip', n: L.n, tip: { sold: t.sold, team: t.team, price: toLakh(t.price), over: t.over, buy: t.buy, max: toLakh(t.max) } })) { setSaved(true); try { localStorage.setItem(key, JSON.stringify({ ...t, n: L.n })); } catch { /* shown again only after the lock */ } } };
   const open = s.tips[L.n];
   return (
     <form className="predict" onSubmit={save}>

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../shared/Avatar.jsx';
 import { Jersey, Trophy } from '../shared/Art.jsx';
 import { SHORT } from '../analyst/helpers.js';
-import { CHOICES, COLOURS, banter, cannot, crore, full, limitOf, purseOf, squadOf, step, strength } from './auction.js';
+import { CHOICES, COLOURS, banter, cannot, crore, full, hammer, limitOf, purseOf, squadOf, start, step, strength } from './auction.js';
+import { fold } from './club.js';
 
 const KITS = ['plain', 'hoops', 'sash'], CPU = ['Night Watchmen', 'Tuk Tuk Tigers', 'Third Umpires', 'Chai Break XI', 'Deep Fine Legs'];
 const Kit = ({ side, number = '' }) => <Jersey colours={[side.colour, '#fcf6e7', '#ffffff']} look={KITS.indexOf(side.jersey)} name={side.name} number={number} />;
@@ -18,14 +19,14 @@ function useHammer(a, boss, players, send) {
       const wait = L && !L.gone && L.bid ? Math.min(a.cfg.secs, 8) : a.cfg.secs, gap = (Date.now() - me.t) / 1000;
       setLeft(a.phase === 'live' && L && !L.gone ? Math.max(0, wait - gap) : 0);
       if (!boss || a.phase !== 'live' || busy.current) return;
-      const act = async b => { busy.current = true; await send({ auction: a.id, ...b }); busy.current = false; };
+      const act = async b => { busy.current = true; await send(typeof b === 'function' ? b : { auction: a.id, ...b }); busy.current = false; };
       if (!L || L.gone) {
         if (L && gap < 3) return;
         const done = new Set([...a.sold.map(s => s.player), ...a.unsold]), need = Object.keys(a.sides).length * a.cfg.size, rest = [...players.values()].filter(p => !done.has(p.id)).slice(0, Math.max(12, need - a.sold.length));
         if (full(a) || !rest.length) return act({ k: 'close-sale' });
         return act({ k: 'lot', player: rest[Math.floor(Math.random() * rest.length)].id });
       }
-      if (gap >= wait) return act({ k: 'gone', lot: L.n });
+      if (gap >= wait) return act(entries => hammer(fold(entries, players).auctions[a.id], L));
       if (Date.now() < me.next) return;
       me.next = Date.now() + 1300 + Math.random() * 1700;
       const price = L.bid ? L.bid.amount + step(L.bid.amount) : players.get(L.player).base;
@@ -60,7 +61,7 @@ function Sale({ a, data, photos, players, me, club, online, send }) {
         <h2>In the room</h2>
         <ul className="paddles">{Object.entries(a.sides).map(([id, s]) => <li key={id}><Kit side={s} /><b>{s.name}</b><small>{s.computer ? 'Computer' : club.members[id]?.name}</small></li>)}</ul>
         <p className="fine">Purse {crore(a.cfg.purse)}. {a.cfg.size} players each, at most {a.cfg.overseas} from overseas. {a.cfg.secs} seconds a lot. Play money: nothing here is worth anything.</p>
-        {boss && <div className="btns"><button type="button" className="btn line" disabled={Object.keys(a.sides).length >= 10} onClick={() => { const n = Object.values(a.sides).filter(s => s.computer).length; act({ k: 'enter', as: `cpu${n + 1}`, name: CPU[n % CPU.length] + (n >= CPU.length ? ` ${n}` : ''), colour: COLOURS[(n + 3) % COLOURS.length], jersey: KITS[n % 3] }); }}>Add a computer bidder</button><button type="button" className="btn red" disabled={Object.keys(a.sides).length < 2} onClick={() => act({ k: 'open-sale' })}>Start the sale</button></div>}
+        {boss && <div className="btns"><button type="button" className="btn line" disabled={Object.keys(a.sides).length >= 10} onClick={() => { const n = Object.values(a.sides).filter(s => s.computer).length; act({ k: 'enter', as: `cpu${n + 1}`, name: CPU[n % CPU.length] + (n >= CPU.length ? ` ${n}` : ''), colour: COLOURS[(n + 3) % COLOURS.length], jersey: KITS[n % 3] }); }}>Add a computer bidder</button><button type="button" className="btn red" disabled={Object.keys(a.sides).length < 2} onClick={() => send(entries => start(fold(entries, players).auctions[a.id]))}>Start the sale</button></div>}
         {boss && Object.keys(a.sides).length < 2 && <p className="fine">You need at least two franchises.</p>}
       </section>
     </div>

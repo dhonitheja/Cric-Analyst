@@ -25,5 +25,6 @@ export async function pack(source, side = PIC.side) {
 /* Kept in this browser, so the wall is still there after a refresh. */
 let db; const base = () => (db ??= new Promise((ok, no) => { const r = indexedDB.open('adda-pics', 1); r.onupgradeneeded = () => r.result.createObjectStore('pics'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
 const ask = async (mode, f) => { const d = await base(); return new Promise((ok, no) => { const r = f(d.transaction('pics', mode).objectStore('pics')); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
-export const album = { get: id => ask('readonly', o => o.get(id)).catch(() => undefined), put: (id, bytes) => ask('readwrite', o => o.put(bytes, id)).catch(() => undefined) };
 export const memory = () => { const m = new Map(); return { get: async id => m.get(id), put: async (id, b) => { m.set(id, b); } }; };
+const visit = memory();                                                        // pictures this browser has no room for last until the page is closed
+export const album = { get: async id => await ask('readonly', o => o.get(id)).catch(() => undefined) ?? visit.get(id), put: (id, bytes) => ask('readwrite', o => o.put(bytes, id)).catch(() => visit.put(id, bytes)) };

@@ -1,6 +1,6 @@
 /* Old parties and clubs, read only. Everything here comes out as plain words and numbers that can be shown, whatever state the record is
    in: what cannot be read is counted and passed over. Nothing is written, removed or sent. No page code, so tests run it in Node. */
-import { START, TEAMS, step } from '../adda/engine.js';
+import { START, TEAMS, act } from '../adda/engine.js';
 import { claimText, crore } from '../adda/lines.js';
 import { KINDS, original, safe } from '../adda/links.js';
 import { table as addaTable } from '../adda/score.js';
@@ -16,10 +16,12 @@ import { attempt, str, time } from './safe.js';
 
 const list = v => (Array.isArray(v) ? v : []);
 /** Every record of one sort, the newest first: {ok: [what read() made], broken: [codes that could not be opened at all]}.
+    When the newest copy cannot be opened, or is empty, its spare (code:good) is read instead, with back: true.
     read() gives null for a damaged record and undefined for one with nothing in it yet, such as a party nobody answered. */
 function shelf(kind, read) {
-  const ok = [], broken = [], codes = attempt(() => Object.keys(localStorage), []).map(k => new RegExp(`^${kind}:([A-Z]{6})$`).exec(k)?.[1]).filter(Boolean);
-  for (const code of codes) { const got = attempt(() => read(code, JSON.parse(localStorage.getItem(`${kind}:${code}`))), null); if (got) ok.push(got); else if (got === null) broken.push(code); }
+  const ok = [], broken = [], codes = attempt(() => Object.keys(localStorage), []).map(k => new RegExp(`^${kind}:([A-Z]{6})(:good)?$`).exec(k)?.[1]).filter(Boolean);
+  const at = (code, key) => attempt(() => read(code, JSON.parse(localStorage.getItem(key))), null);
+  for (const code of new Set(codes)) { const main = at(code, `${kind}:${code}`), spare = main == null && at(code, `${kind}:${code}:good`), got = spare ? { ...spare, back: true } : main; if (got) ok.push(got); else if (got === null) broken.push(code); }
   return { ok: ok.sort((a, b) => b.at - a.at), broken };
 }
 
@@ -30,7 +32,7 @@ export function party(code, p) {
   if (!Array.isArray(p?.log)) return null;
   if (!p.log.length) return undefined;
   let s = START, lost = 0;
-  for (const e of p.log) { if (!readable(s, e)) { lost++; continue; } const next = attempt(() => step(s, e), null); if (next) s = next; else lost++; }
+  for (const e of p.log) { if (!readable(s, e)) { lost++; continue; } const next = attempt(() => act(s, e), null); if (next) s = next; else lost++; }
   if (s === START) return null;
   const hidden = attempt(() => list(JSON.parse(localStorage.getItem(`adda-hide:${code}`))), []), name = id => str(s.people[id]?.name, 40) || 'Someone', seen = x => !hidden.includes(x?.by);
   const said = (l, f) => list(l).filter(seen).map(m => attempt(() => ({ id: m.id, who: name(m.by), at: time(m.at), ...f(m) }), null)).filter(Boolean);
