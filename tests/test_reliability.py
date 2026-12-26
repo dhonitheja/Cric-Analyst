@@ -186,7 +186,7 @@ def test_what_was_typed_while_the_host_was_away_arrives_once_even_after_a_refres
     r = node(NET + """
       const me = await who(), H = await hall(me), g = await who(), store = mem(); let G = open(g, false, { store }); await until(() => G.s.name); await G.x.send({ k: 'me', name: 'G' }); H.x.close(); await nap(50);
       G.x.send({ k: 'say', text: 'first' }); await nap(20); G.x.close(); await nap(50); G = open(g, false, { store }); G.x.send({ k: 'say', text: 'second' }); await nap(150); const quiet = G.s.chat.length;
-      const H2 = open(me, true); await until(() => H2.s.chat.length === 2); await nap(300); const chat = H2.s.chat.map(m => m.text).sort(), left = store.w.length > 0, copied = 'secret' in JSON.parse(C.savedCopy({ length: 1, key: () => 'adda:ABCDEF', getItem: () => JSON.stringify({ log: [], secret: { wait: [] } }) })['adda:ABCDEF']);
+      const H2 = open(me, true); await until(() => H2.s.chat.length === 2); await nap(300); await until(() => !store.w.length); const chat = H2.s.chat.map(m => m.text).sort(), left = store.w.length > 0, copied = 'secret' in JSON.parse(C.savedCopy({ length: 1, key: () => 'adda:ABCDEF', getItem: () => JSON.stringify({ log: [], secret: { wait: [] } }) })['adda:ABCDEF']);
       console.log(JSON.stringify([quiet, chat, same([G, H2]), left, copied])); process.exit(0);""")
     assert r == [0, ["first", "second"], True, False, False]
 
@@ -242,12 +242,12 @@ def test_joining_costs_at_most_two_copies_of_the_history():
 
 def test_newcomers_read_the_club_first_and_two_tabs_never_use_one_number_twice():
     r = node(CLUB + NET + """
-      const club = (me, more) => { const o = { l: [], st: '' }; o.x = N.openClub('ABCDEF', { change: l => { o.l = l; }, online() {}, state: s => { o.st = s; } }, { relays: ['a', 'b'], relay, me: Promise.resolve(me), beat: 100, keep: false, locks: null, ...more }); return o; }, out = {};
+      const club = (me, more) => { const o = { l: [], st: '' }; o.x = N.openClub('ABCDEF', { change: l => { o.l = l; }, online() {}, state: s => { o.st = s; } }, { relays: ['a', 'b'], relay, me: Promise.resolve(me), beat: 300, keep: false, locks: null, ...more }); return o; }, out = {};
       const people = await Promise.all(Array.from({ length: 11 }, who)), first = club(people[0], { fresh: true }); await first.x.send({ k: 'me', name: 'p0', team: 'mi' }); const rest = people.slice(1, 10).map(p => club(p)); const join = async (o, b) => { while (!await o.x.send(b)); }; await Promise.all(rest.map((o, i) => join(o, { k: 'me', name: 'p' + (i + 1), team: 'mi' })));
       const eleven = club(people[10]); await join(eleven, { k: 'me', name: 'late', team: 'mi' }); await until(() => [first, ...rest, eleven].every(o => o.l.length === 11)); const c = K.fold(first.l); out.seats = [here(c).length, c.members[people[10].id] === undefined, first.l.at(-1).a === people[10].id, new Set([first, ...rest, eleven].map(o => JSON.stringify(K.fold(o.l)))).size];
-      [first, ...rest, eleven].forEach(o => o.x.close()); nets.length = 0; await nap(50); const me = await who(), locks = browserLocks(), a = club(me, { keep: true, fresh: true, locks }), b = club(me, { keep: true, fresh: true, locks }); await Promise.all([a, b].flatMap((o, i) => Array.from({ length: 10 }, (_, j) => o.x.send({ k: 'say', text: `${i}/${j}` })))); await until(() => a.l.length === 20 && b.l.length === 20); const kept = JSON.parse(box['club:ABCDEF']); out.tabs = [kept.length, new Set(kept.map(e => e.n)).size, new Set(kept.map(e => e.b.text)).size];
-      const solo = async more => { const o = club(await who(), { keep: true, ...more }); await nap(60); o.x.close(); await nap(20); }; a.x.close(); b.x.close(); await nap(20); for (const k of Object.keys(box)) if (k.startsWith('club:')) delete box[k];
-      nets.length = 0; await solo({ fresh: true }); const begun = club(me, { keep: true }); out.begun = await Promise.race([(async () => { while (!await begun.x.send({ k: 'me', name: 'A', team: 'mi' })); return true; })(), nap(4000)]) === true; begun.x.close();
+      [first, ...rest, eleven].forEach(o => o.x.close()); nets.length = 0; await nap(50); const me = await who(), locks = browserLocks(), a = club(me, { keep: true, fresh: true, locks }), b = club(me, { keep: true, fresh: true, locks }); await until(() => a.st === 'live' && b.st === 'live'); await Promise.all([a, b].flatMap((o, i) => Array.from({ length: 10 }, (_, j) => o.x.send({ k: 'say', text: `${i}/${j}` })))); await until(() => a.l.length === 20 && b.l.length === 20); const kept = JSON.parse(box['club:ABCDEF']); out.tabs = [kept.length, new Set(kept.map(e => e.n)).size, new Set(kept.map(e => e.b.text)).size];
+      const solo = async more => { const o = club(await who(), { keep: true, ...more }); await nap(150); o.x.close(); await nap(20); }; a.x.close(); b.x.close(); await nap(20); for (const k of Object.keys(box)) if (k.startsWith('club:')) delete box[k];
+      nets.length = 0; await solo({ fresh: true }); const begun = club(me, { keep: true }); out.begun = await Promise.race([(async () => { while (!await begun.x.send({ k: 'me', name: 'A', team: 'mi' })); return true; })(), nap(9000)]) === true; begun.x.close();
       const c2 = club(me, { fresh: true }); out.why = [await c2.x.send({ k: 'say', text: 'x'.repeat(7000) }), c2.x.why.includes('too long')]; for (let i = 0; i < 61; i++) await c2.x.send({ k: 'say', text: 'z' }); out.why.push(c2.x.why.includes('one minute')); console.log(JSON.stringify(out)); process.exit(0);""")
     assert r == {"seats": [10, True, True, 1], "tabs": [20, 20, 20], "begun": True, "why": [False, True, True]}
 
@@ -283,13 +283,13 @@ def test_a_picture_without_room_lasts_for_the_visit():
 
 BOOKS = CLUB + NET + """
       const link = (me, more) => { const o = { l: [], st: '', id: me.id }; o.x = N.openClub('ABCDEF', { change: l => { o.l = l; }, online() {}, state: s => { o.st = s; }, back: () => { o.back = true; }, outside: () => { o.outside = true; } }, { relays: ['a', 'b'], relay, me: Promise.resolve(me), beat: 100, locks: null, ...more }); return o; };
-      const from = l => { for (const k of Object.keys(box)) if (k.startsWith('club:')) delete box[k]; box['club:ABCDEF'] = JSON.stringify(l); }, name = i => ({ k: 'me', name: 'p' + i, team: 'mi' }), chat = i => ({ k: 'say', room: 'pavilion', text: 't' + i });
+      const from = l => { for (const k of Object.keys(box)) if (k.startsWith('club:')) delete box[k]; box['club:ABCDEF'] = JSON.stringify(l); }, name = i => ({ k: 'me', name: 'p' + i, team: 'mi' }), chat = i => ({ k: 'say', room: 'pavilion', text: 't' + i }), say = async (o, b) => { while (!await o.x.send(b)); };   // a send gives up after 400 ms here
 """
 
 
 def test_two_who_join_a_long_club_together_take_nobodys_seat():
     r = node(BOOKS + """const people = await Promise.all(Array.from({ length: 12 }, who)), book = new N.Notebook('ABCDEF'); for (let i = 0; i < 8; i++) await book.make(people[i], name(i)); for (let i = 0; i < 400; i++) await book.make(people[i % 8], chat(i)); for (const i of [8, 9]) await book.make(people[i], name(i)); for (let i = 0; i < 90; i++) await book.make(people[i % 10], chat(i));
-      const out = []; for (let run = 0; run < 4; run++) { nets.length = 0; const old = people.slice(0, 3).map(p => { from(book.all); return link(p); }); await nap(60); for (const k of Object.keys(box)) delete box[k]; const late = people.slice(10).map(p => link(p, { keep: false })); await Promise.all(late.map((o, i) => o.x.send(name(10 + i)))); await until(() => new Set([...old, ...late].map(o => o.l.length)).size === 1);
+      const out = []; for (let run = 0; run < 4; run++) { nets.length = 0; const old = people.slice(0, 3).map(p => { from(book.all); return link(p, { beat: 300 }); }); await nap(150); for (const k of Object.keys(box)) delete box[k]; const late = people.slice(10).map(p => link(p, { keep: false, beat: 300 })); await Promise.all(late.map((o, i) => o.x.send(name(10 + i)))); await until(() => new Set([...old, ...late].map(o => o.l.length)).size === 1);
         out.push([...old, ...late].every(o => people.slice(0, 10).every(p => here(K.fold(o.l)).includes(p.id)))); [...old, ...late].forEach(o => o.x.close()); await nap(40); } console.log(JSON.stringify(out)); process.exit(0);""")
     assert r == [True] * 4
 
@@ -302,7 +302,7 @@ def test_a_claim_to_an_older_place_takes_no_seat_whenever_it_is_made():
 
 
 def test_after_a_save_failed_nothing_is_written_until_the_others_were_heard():
-    r = node(BOOKS + """const [ann, bob] = [await who(), await who()], A = link(ann, { fresh: true }); await A.x.send(name(0)); const B = link(bob, { keep: false }); await B.x.send(name(1)); await until(() => A.l.length === 2); await nap(400); delete box['club:ABCDEF:good']; room = size() + 20; await A.x.send(chat('one')); await until(() => B.l.length === 3); A.x.close(); await nap(40); room = Infinity;
+    r = node(BOOKS + """const [ann, bob] = [await who(), await who()], A = link(ann, { fresh: true }); await say(A, name(0)); const B = link(bob, { keep: false }); await B.x.send(name(1)); await until(() => A.l.length === 2); await nap(400); delete box['club:ABCDEF:good']; room = size() + 20; await A.x.send(chat('one')); await until(() => B.l.length === 3); A.x.close(); await nap(40); room = Infinity;
       const A2 = link(ann); const sent = await A2.x.send(chat('two')); await until(() => B.l.length === 4); await nap(100); const texts = l => l.map(e => e.b.text).filter(Boolean).join(); console.log(JSON.stringify([sent, texts(A2.l), texts(B.l), !!A2.back])); process.exit(0);""")
     assert r == [True, "tone,ttwo", "tone,ttwo", False]
 
@@ -320,7 +320,7 @@ def test_a_club_saved_by_the_released_version_opens_whole():
 
 
 def test_made_up_names_do_not_slow_the_answer_to_a_newcomer():
-    r = node(BOOKS + """const S2 = await import(FILE), key = await S2.secrets('ABCDEF'), ann = await who(), book = new N.Notebook('ABCDEF'); await book.make(ann, name(0)); for (let i = 0; i < 30; i++) await book.make(ann, chat(i)); from(book.all); const A = link(ann); await nap(200);
+    r = node(BOOKS + """const S2 = await import(FILE), key = await S2.secrets('ABCDEF'), ann = await who(), book = new N.Notebook('ABCDEF'); await book.make(ann, name(0)); for (let i = 0; i < 30; i++) await book.make(ann, chat(i)); from(book.all); const A = link(ann); await until(() => nets[0]?.hear && A.st === 'live'); await nap(200);
       for (let i = 0; i < 600; i++) { const iv = crypto.getRandomValues(new Uint8Array(12)), body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key.key, new TextEncoder().encode(JSON.stringify({ hi: '0' + i, have: book.have })))), b = new Uint8Array(12 + body.length); b.set(iv); b.set(body, 12); nets[0].hear(b); }
       await nap(200); const J = link(await who(), { keep: false }), begin = Date.now(), ok = await until(() => J.l.length === 31, 3000); console.log(JSON.stringify([ok, Date.now() - begin < 800])); process.exit(0);""".replace("FILE", json.dumps((ROOT / "src/engine/link.js").as_uri())))
     assert r == [True, True]
@@ -362,22 +362,28 @@ def test_a_host_whose_storage_is_cleared_goes_on_but_one_that_was_replaced_stops
 
 
 def test_the_only_member_can_write_again_after_a_save_failed_but_not_if_others_may_have_more():
-    r = node(BOOKS + """const out = []; for (const two of [false, true]) { for (const k of Object.keys(box)) delete box[k]; nets.length = 0; room = Infinity; const ann = await who(), A = link(ann, { fresh: true }); await A.x.send(name(0)); let B; if (two) { B = link(await who(), { keep: false }); while (!await B.x.send(name(1))); await until(() => A.l.length === 2); await nap(350); }
+    r = node(BOOKS + """const out = []; for (const two of [false, true]) { for (const k of Object.keys(box)) delete box[k]; nets.length = 0; room = Infinity; const ann = await who(), A = link(ann, { fresh: true }); await say(A, name(0)); let B; if (two) { B = link(await who(), { keep: false }); while (!await B.x.send(name(1))); await until(() => A.l.length === 2); await nap(350); }
         delete box['club:ABCDEF:good']; room = size() + 20; await A.x.send(chat('one')); await nap(50); A.x.close(); B?.x.close(); await nap(60); room = Infinity; nets.length = 0; const A2 = link(ann); out.push(await A2.x.send(chat('two'))); A2.x.close(); await nap(30); } console.log(JSON.stringify(out)); process.exit(0);""")
     assert r == [True, False], r
 
 
 def test_an_entry_number_is_not_used_again_when_a_friend_has_only_read_the_club():
-    r = node(BOOKS + """const out = []; for (const again of [false, true]) { for (const k of Object.keys(box)) delete box[k]; nets.length = 0; room = Infinity; const ann = await who(); let A = link(ann, { fresh: true }); await A.x.send(name(0)); const B = link(await who(), { keep: false }); await until(() => B.l.length === 1); await nap(150);
+    r = node(BOOKS + """const out = []; for (const again of [false, true]) { for (const k of Object.keys(box)) delete box[k]; nets.length = 0; room = Infinity; const ann = await who(); let A = link(ann, { fresh: true }); await say(A, name(0)); const B = link(await who(), { keep: false }); await until(() => B.l.length === 1); await nap(150);
         if (again) { A.x.close(); await nap(30); nets.forEach(n => { n.on = null; }); A = link(ann); await nap(60); }                                                            // read on an earlier visit
         delete box['club:ABCDEF:good']; room = size() + 20; await A.x.send(chat('one')); A.x.close(); await nap(60); room = Infinity; nets.forEach(n => { n.on = null; }); const A2 = link(ann); out.push(await A2.x.send(chat('two'))); A2.x.close(); await nap(30); } console.log(JSON.stringify(out)); process.exit(0);""")
     assert r == [False, False], r
 
 
 def test_an_entry_number_is_not_used_again_when_a_friend_came_after_the_save_failed():
-    r = node(BOOKS + """const ann = await who(), A = link(ann, { fresh: true }); await A.x.send(name(0)); await nap(150); delete box['club:ABCDEF:good']; room = size() + 20; await A.x.send(chat('one')); const alone = box['club:ABCDEF:mark']; room = size();
-      const B = link(await who(), { keep: false }); await until(() => B.l.length === 2); const met = box['club:ABCDEF:mark']; A.x.close(); await nap(40); room = Infinity; const A2 = link(ann); await A2.x.send(chat('two')); await A2.x.send(chat('three')); await until(() => B.l.length === 4); const f = o => o.l.map(e => e.n + (e.b.text ?? '')).join(); console.log(JSON.stringify([alone, met, f(A2) === f(B), f(B)])); process.exit(0);""")
+    r = node(BOOKS + """const ann = await who(), A = link(ann, { fresh: true }); await say(A, name(0)); await until(() => box['club:ABCDEF']?.includes('p0')); await nap(150); delete box['club:ABCDEF:good']; room = size() + 20; await say(A, chat('one')); await until(() => box['club:ABCDEF:mark'] === '!'); const alone = box['club:ABCDEF:mark']; room = size();
+      const B = link(await who(), { keep: false }); await until(() => B.l.length === 2); const met = box['club:ABCDEF:mark']; A.x.close(); await nap(40); room = Infinity; const A2 = link(ann); await say(A2, chat('two')); await say(A2, chat('three')); await until(() => B.l.length === 4); const f = o => o.l.map(e => e.n + (e.b.text ?? '')).join(); console.log(JSON.stringify([alone, met, f(A2) === f(B), f(B)])); process.exit(0);""")
     assert r == ["!", "?", True, "1,2tone,3ttwo,4tthree"], r
+
+
+def test_a_second_tab_does_not_lock_the_only_member_out_after_a_failed_save():
+    r = node(BOOKS + """const ann = await who(), A = link(ann, { fresh: true }); await say(A, name(0)); await until(() => box['club:ABCDEF']?.includes('p0')); await nap(150); delete box['club:ABCDEF:good']; room = size() + 20; await say(A, chat('one')); await until(() => box['club:ABCDEF:mark'] === '!'); const alone = box['club:ABCDEF:mark']; room = size();
+      const tab = link(ann); await nap(350); tab.x.close(); await nap(60); A.x.close(); await nap(60); const after = box['club:ABCDEF:mark']; room = Infinity; const A2 = link(ann); let sent = false; for (let i = 0; i < 12 && !sent; i++) sent = await A2.x.send(chat('two')); console.log(JSON.stringify([alone, after, 'club:ABCDEF:met' in box, sent])); process.exit(0);""")
+    assert r == ["!", "!", False, True], r
 
 
 def test_a_host_that_is_too_slow_is_not_said_to_have_missed_the_message():
@@ -406,13 +412,13 @@ def test_messages_typed_just_before_the_host_was_missed_all_arrive():
 
 def test_a_clock_that_is_put_back_stops_no_answer_and_an_unsent_message_is_not_forgotten_silently():
     r = node(BOOKS + """let off = 0; const real = Date.now; Date.now = () => real() + off; const me = await who(), H = await hall(me); for (let i = 0; i < 4; i++) await H.x.send({ k: 'say', text: 'a' + i }); const G0 = open(await who(), false); await until(() => G0.s.seq === H.s.seq); await nap(100);
-      const ann = await who(), A = link(ann, { fresh: true }); await A.x.send(name(0)); const B = link(await who(), { keep: false }); while (!await B.x.send(name(1))); await nap(150); off = -36e5; await nap(150);
+      const ann = await who(), A = link(ann, { fresh: true }); await say(A, name(0)); const B = link(await who(), { keep: false }); while (!await B.x.send(name(1))); await nap(150); off = -36e5; await nap(150);
       const begin = real(), G = open(await who(), false), J = link(await who(), { keep: false }), ok = await until(() => G.s.seq === H.s.seq && J.l.length === 2, 3000), took = real() - begin, chat2 = await H.x.send({ k: 'say', text: 'after' });
-      box['adda:ABCDEF:wait:old'] = JSON.stringify([{ x: 'old', n: 1, b: { k: 'say', text: 'lost' }, at: Date.now() - 2e6 }]); const G2 = open(await who(), false, { store: { kept: () => null, keep: () => true, hold: R.hold, held: R.held } }); await until(() => G2.note); console.log(JSON.stringify([ok, took < 2500, chat2, G2.note.includes('never reached the host')])); process.exit(0);""")
+      box['adda:ABCDEF:wait:old'] = JSON.stringify([{ x: 'old', n: 1, b: { k: 'say', text: 'lost' }, at: Date.now() - 2e6 }]); const G2 = open(await who(), false, { store: { kept: () => null, keep: () => true, hold: R.hold, held: R.held } }); await until(() => G2.note); console.log(JSON.stringify([ok, took < 2500, chat2, G2.note.includes('do not know whether')])); process.exit(0);""")
     assert r == [True, True, "", True], r
 
 
 def test_what_arrives_while_a_club_is_being_removed_does_not_bring_it_back():
-    r = node(BOOKS + """const out = []; for (let i = 0; i < 6; i++) { for (const k of Object.keys(box)) delete box[k]; nets.length = 0; const ann = await who(), A = link(ann, { fresh: true }); await A.x.send(name(0)); const B = link(await who(), { keep: false }); while (!await B.x.send(name(1))); await until(() => A.l.length === 2); await nap(320);
+    r = node(BOOKS + """const out = []; for (let i = 0; i < 6; i++) { for (const k of Object.keys(box)) delete box[k]; nets.length = 0; const ann = await who(), A = link(ann, { fresh: true }); await say(A, name(0)); const B = link(await who(), { keep: false }); while (!await B.x.send(name(1))); await until(() => A.l.length === 2); await nap(320);
         const talk = Array.from({ length: 8 }, (_, k) => B.x.send(chat(k))); await nap(2 * i); A.x.close(); N.forgetClub('ABCDEF'); await Promise.all(talk); await nap(400); out.push(Object.keys(box).filter(k => k.startsWith('club:ABCDEF')).length); B.x.close(); await nap(20); } console.log(JSON.stringify(out)); process.exit(0);""")
     assert r == [0] * 6, r

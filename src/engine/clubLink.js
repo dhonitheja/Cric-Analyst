@@ -149,7 +149,7 @@ export function openClub(code, on, { relays = RELAYS, relay = mqtt, me = identit
   const hear = bytes => { if (!once(bytes)) return; work = work.then(async () => {   // the other relay's copy
     let d; try { d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, safe.key, bytes.slice(12)))); } catch { return; }
     if (stopped || closing || !d) return;
-    if (!book.met) { book.met = true; if (keep) { const m = `${shelf(code)}:mark`; if (item(m) === '!') attempt(() => localStorage.setItem(m, '?')); attempt(() => localStorage.setItem(`${shelf(code)}:met`, 1)); } }   // somebody else has read this club, even if they never write
+    if (!book.met && d.hi !== who.id && d.bye !== who.id) { book.met = true; if (keep) { const m = `${shelf(code)}:mark`; if (item(m) === '!') attempt(() => localStorage.setItem(m, '?')); attempt(() => localStorage.setItem(`${shelf(code)}:met`, 1)); } }   // somebody else has read this club, even if they never write. A tab of our own that only says it is here has not
     if (typeof d.bye === 'string') { seen.delete(d.bye); owed.delete(d.bye); roll(); return; }
     if (typeof d.hi === 'string' && d.hi !== who.id) {
       if (seen.size < 200 || seen.has(d.hi)) seen.set(d.hi, clock()); roll();

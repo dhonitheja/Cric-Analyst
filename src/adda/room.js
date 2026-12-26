@@ -254,7 +254,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
   const begun = Promise.all([me, secrets(code), crypto.subtle.generateKey(ECDH, false, ['deriveKey'])]).then(async ([m, s, keys]) => {
     who = m; safe = s; pair = keys; box = { pub: b64(await crypto.subtle.exportKey('raw', keys.publicKey)) }; if (stopped) return;
     if (hosting) { roll(); if (book.log.length) save(); }
-    else for (const w of store.held?.(code, here) ?? []) { const tell = why => { if (why) on.note(why); }; if (wall() - w.at < LATER) queue(w, tell); else tell('Something you sent more than ten minutes ago never reached the host. Send it again if it still matters.'); }   // typed before a refresh, not yet answered
+    else for (const w of store.held?.(code, here) ?? []) { const tell = why => { if (why) on.note(why); }; if (wall() - w.at < LATER) queue(w, tell); else tell('We do not know whether something you sent more than ten minutes ago reached the host. Look for it before you send it again.'); }   // typed before a refresh, not yet answered
     nets = relays.map(url => relay(url, `${s.topic}/adda`, { hear, up() { if (stopped) return; ups ||= now(); if (hosting) { say('live'); hb(); page(Math.max(0, book.log.length - 1)); } else { if (link === 'off') say('joining'); if (now() - asked > beat * .3) { asked = now(); hi(true); } } } }));
   }).catch(() => say('off'));
   function queue({ x, n, b, at }, end) { const w = { x, n, b, at, slot: `${who.id}/${x}/${n}`, end, sent: 0, live: 0, late: x !== here || link !== 'live' }; wait.set(w.slot, w); if (heard) { w.sent = now(); fire(w); } }
