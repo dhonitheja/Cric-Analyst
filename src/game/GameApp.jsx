@@ -46,6 +46,7 @@ export function GameApp() {
   const cueRef = useRef(null);
   const meterBarRef = useRef(null);
   const pitchRef = useRef(null);
+  const bowlRef = useRef(null);
   const mapRef = useRef(null);
 
   const [data, setData] = useState(null);
@@ -586,6 +587,10 @@ export function GameApp() {
 
   // Derived bowling SVG data
   const showBowling = Boolean(playing && bowling && ['ready', 'runup'].includes(S.phase) && (!act || S.phase === 'runup') && inn?.bowlers.length);
+  // The lesson and the panel leave the page when they are done with, and keyboard focus with them. Give it to Bowl, unless the player has moved it elsewhere.
+  useEffect(() => {
+    if (showBowling && player.bowled && document.activeElement === document.body) bowlRef.current?.focus({ preventScroll: true });
+  }, [showBowling, player.bowled]);
   const showBatting = Boolean(playing && batting && ['ready', 'runup', 'ball', 'live'].includes(S.phase) && inn?.bowlers.length);
 
   let bowlingSvg = null;
@@ -818,6 +823,7 @@ export function GameApp() {
             <li>Press Bowl. The marker starts moving along the bar.</li>
             <li>Press Release when it reaches the gold band. In the red it is a no-ball, and the next ball is a free hit.</li>
           </ol>
+          <p className="keys">On a keyboard, press Space to bowl and Space again to release.</p>
           <button type="button" className="main" onClick={() => setPlayer({ bowled: true })}>Got it</button>
         </section>
       )}
@@ -825,7 +831,12 @@ export function GameApp() {
       {playing && bowling && <p id="release" className={released?.[0].toLowerCase()} role="status">{released && <>{released[0]}<small>{released[1]}</small></>}</p>}
 
       {showBowling && bowlingSvg && (player.bowled || S.phase !== 'ready') && (
-        <section id="bowling" className="panel" aria-label="Bowling">
+        <section
+          id="bowling"
+          className="panel"
+          aria-label="Bowling"
+          onPointerDown={e => { if (refs.current.S.phase === 'runup') { e.preventDefault(); pressBowl(releasedAt(e)); } }}   // anywhere on the panel lets the ball go; a slow phone may not have drawn the run-up yet
+        >
           <svg
             id="pitch"
             ref={pitchRef}
@@ -833,7 +844,7 @@ export function GameApp() {
             role="img"
             aria-label="Where the ball should land. Use the arrow keys to move the target."
             tabIndex={0}
-            onPointerDown={e => { if (S.phase === 'ready') setAimAt(...svgPoint(pitchRef.current, e)); else pressBowl(releasedAt(e)); }}
+            onPointerDown={e => { if (refs.current.S.phase === 'ready') setAimAt(...svgPoint(pitchRef.current, e)); }}
             onPointerMove={e => { if (S.phase === 'ready' && e.buttons) setAimAt(...svgPoint(pitchRef.current, e)); }}
           >
             <rect x="-1.5" y="-11" width="3" height="13.5" fill="#c3a878" />
@@ -879,9 +890,10 @@ export function GameApp() {
             </div>
             <button
               id="bowl"
+              ref={bowlRef}
               className="main"
               type="button"
-              onPointerDown={e => { e.preventDefault(); pressBowl(releasedAt(e)); }}
+              onPointerDown={e => { e.preventDefault(); e.stopPropagation(); pressBowl(releasedAt(e)); }}
               onClick={e => { if (!e.detail) pressBowl(releasedAt(e)); }}
               onKeyDown={e => { if (e.repeat) e.preventDefault(); }}
             >
