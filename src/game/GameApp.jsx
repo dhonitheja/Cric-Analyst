@@ -17,17 +17,17 @@ import { CoinToss, Levels, Lobby, Modes } from './Setup.jsx';
 import { Finish } from './Finish.jsx';
 import { PAUSED } from '../shared/paused.js';
 import { SAFER, TIMEOUT } from '../shared/Timeout.jsx';
+import { bands, grade, pressedAt } from './release.js';
 import { clearMatch, loadMatch, saveMatch, setAside } from './slot.js';
 
 const now = () => performance.now() / 1000;
-const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 const SHORT = { attack: 'Attack', standard: 'Balanced', defend: 'Defend' };
 const WORDS = { 0: 'No run', 1: 'One run', 2: 'Two runs', 3: 'Three runs', 4: 'Four', 5: 'Five runs', 6: 'Six' };
 const timing = e => (Math.abs(e) < 0.045 ? 'Timed perfectly' : `${Math.round(Math.abs(e) * 1000)} ms ${e < 0 ? 'early' : 'late'}`);
-// When the key or finger really went down, not when the busy page got round to it.
-const pressedAt = e => { const t = e.timeStamp / 1000, n = now(); return t <= n && n - t < 0.25 ? t : n; };
+const struckAt = e => pressedAt(e.timeStamp, now()), releasedAt = e => pressedAt(e.timeStamp, now(), 5);   // a slow phone may take seconds to hand over a tap
+/** How kindly this match treats the player's release. Only the computer's easier levels bend the standard rule. */
+const easeOf = match => (match?.solo ? LEVELS[match.level] ?? LEVELS.medium : undefined);
 const mark = b => (b.w ? 'W' : b.x === 'wide' ? (b.r ? `${b.r + 1}wd` : 'wd') : b.x ? (b.r ? `${b.r + 1}nb` : 'nb') : b.r || '0');
-const zone = t => part(t, 0.3, C.CUE + 0.2) * 100;
 
 const query = new URLSearchParams(location.search), code = k => (/^[A-Za-z]{6}$/.test(query.get(k) ?? '') ? query.get(k).toUpperCase() : '');
 /** An invitation to a friend's match. While those are paused it opens nothing. */
@@ -149,7 +149,7 @@ export function GameApp() {
     const r = refs.current;
     const h = helpers();
     if (!h.bowling()) return;
-    if (r.act) { if (r.act.sent) return; r.act.sent = true; }
+    if (r.act) { if (r.act.sent) return; r.act.sent = true; r.act.tap = tap; }
     const b = h.bowlerNow();
     const balls = C.BALLS[b.kind];
     const pickedKind = r.kind in balls ? r.kind : Object.keys(balls)[0];
@@ -189,10 +189,11 @@ export function GameApp() {
     if (!r.S || !r.me) return;
     const h = helpers();
     if (!h.bowling()) return;
+    if (r.S.phase === 'ready' && !getMe().bowled) { setPlayer({ bowled: true }); return; }   // the first press only closes the lesson that covers the controls
     if (r.S.phase === 'ready' && !r.act && now() - r.asked > 0.6) {
       r.asked = now();
       sendMsg({ k: 'runup' });
-    } else if (r.S.phase === 'runup' && r.act && now() - r.act.t0 > 0.5) {
+    } else if (r.S.phase === 'runup' && r.act && at - r.act.t0 > 0.5) {
       bowlIt(at - r.act.t0 - C.CUE);
     }
   }, [bowlIt, helpers, sendMsg]);
@@ -306,7 +307,7 @@ export function GameApp() {
         if (nextS.phase === 'over' && !nextS.rules.nets) comment(result.winner === null ? 'tie' : /^by [1-3] runs?$/.test(result.text) || inns.balls === nextS.rules.overs * 6 ? 'close' : 'win', was, names);
         else comment(eventOf(m.r, inns.log, inns.cards[was.score[was.bat].striker]?.balls), was);
       }
-      if (m.k === 'runup') { r.act = { t0: now(), calls: [], mine: h.batting() }; bumpAct(); }
+      if (m.k === 'runup') { r.act = { t0: now(), calls: [], mine: h.batting(), late: easeOf(r.me)?.late }; bumpAct(); }
       if (m.k === 'ball') {
         r.act ??= { t0: now() - C.RELEASE, calls: [], mine: h.batting() };
         r.act.d = nextS.ball;
@@ -355,7 +356,7 @@ export function GameApp() {
         bumpAct();
       },
     };
-    const judge = m => r.judge(r.S, m);
+    const judge = m => r.judge(r.S, m, easeOf(match));
     if (match.solo) {
       r.link = playComputer(match, on, save, () => {
         const h = helpers();
@@ -459,7 +460,7 @@ export function GameApp() {
         } else if (e.repeat) {
           if (k === ' ') e.preventDefault();
           return;
-        } else if (k === ' ') swing(false, pressedAt(e));
+        } else if (k === ' ') swing(false, struckAt(e));
         else if (k === 'r') callRun();
         else if (k === 'l' && !r.act?.out) {
           const next = { ...r.shot, type: r.shot.type === 'loft' ? 'ground' : 'loft' };
@@ -478,7 +479,7 @@ export function GameApp() {
         r.aim = next;
         setAim(next);
       } else if (k === ' ') {
-        if (!e.repeat) pressBowl(pressedAt(e));
+        if (!e.repeat) pressBowl(releasedAt(e));
       } else if (/^[1-4]$/.test(k) && r.S.phase === 'ready') {
         const all = Object.keys(C.BALLS[h.bowlerNow().kind]);
         if (all[k - 1]) { r.kind = all[k - 1]; setKind(all[k - 1]); }
@@ -611,6 +612,7 @@ export function GameApp() {
     battingSvg = { at, tx, ty, aimed };
   }
 
+  const released = playing && bowling && act?.tap !== undefined ? grade(act.tap, act.late) : null;
   const readyToStart = Boolean(data && !webglError);
   void actTick;
 
@@ -620,7 +622,7 @@ export function GameApp() {
         id="ground"
         ref={canvasRef}
         aria-hidden="true"
-        onPointerDown={e => { e.preventDefault(); if (S) swing(false, pressedAt(e)); }}
+        onPointerDown={e => { e.preventDefault(); if (S?.phase === 'runup') pressBowl(releasedAt(e)); else if (S) swing(false, struckAt(e)); }}
       />
 
       {board && (
@@ -722,7 +724,7 @@ export function GameApp() {
               <p className="note">{PAUSED ? <>{!CALLED && <><b>{TIMEOUT}</b> {SAFER} </>}Matches against friends are paused, and nothing you play here is sent to anyone.</> : cloudOn ? 'Against a friend, the match server scores every ball.' : 'Against a friend, moves travel, encrypted, through free public relay services: HiveMQ, EMQX and shiftr.io.'}</p>
               <details>
                 <summary>How to play</summary>
-                <p><b>Bowling.</b> Pick a ball, tap the pitch where it should land, then press Bowl. Press Release when the bar reaches the bright mark. The closer you are, the straighter it goes. Too late is a no-ball.</p>
+                <p><b>Bowling.</b> Pick a ball, tap the pitch where it should land, then press Bowl. Press Release, or tap the ground, when the marker reaches the gold band. The closer you are, the straighter it goes. In the red it is a no-ball, and the next ball is a free hit. Easy and Medium give you longer than Hard and Expert.</p>
                 <p><b>Batting.</b> The round map shows the field. Tap it to choose where to hit. Then press Hit, or tap the ground, when the closing ring meets the inner one. Inside the dashed circle is along the ground, outside is in the air, and next to the batter is a block. Miss a straight one and you can be bowled or lbw. Miss a big hit off a spinner and you can be stumped.</p>
                 <p><b>Level.</b> Standard slows the ball to 45% of real speed and shows a ring for timing. Pro runs at 70%, asks for tighter timing and has no ring. Whoever starts the match picks it.</p>
                 <p><b>Running.</b> Press Run once for each run. If the throw arrives first, you are run out.</p>
@@ -808,7 +810,21 @@ export function GameApp() {
         </main>
       )}
 
-      {showBowling && bowlingSvg && (
+      {showBowling && !player.bowled && S.phase === 'ready' && (
+        <section id="lesson" className="panel" aria-label="How to bowl">
+          <h2>How to bowl</h2>
+          <ol>
+            <li>Tap the pitch where the ball should land.</li>
+            <li>Press Bowl. The marker starts moving along the bar.</li>
+            <li>Press Release when it reaches the gold band. In the red it is a no-ball, and the next ball is a free hit.</li>
+          </ol>
+          <button type="button" className="main" onClick={() => setPlayer({ bowled: true })}>Got it</button>
+        </section>
+      )}
+
+      {released && <p id="release" className={released[0].toLowerCase()} role="status">{released[0]}<small>{released[1]}</small></p>}
+
+      {showBowling && bowlingSvg && (player.bowled || S.phase !== 'ready') && (
         <section id="bowling" className="panel" aria-label="Bowling">
           <svg
             id="pitch"
@@ -817,7 +833,7 @@ export function GameApp() {
             role="img"
             aria-label="Where the ball should land. Use the arrow keys to move the target."
             tabIndex={0}
-            onPointerDown={e => { if (S.phase === 'ready') setAimAt(...svgPoint(pitchRef.current, e)); }}
+            onPointerDown={e => { if (S.phase === 'ready') setAimAt(...svgPoint(pitchRef.current, e)); else pressBowl(releasedAt(e)); }}
             onPointerMove={e => { if (S.phase === 'ready' && e.buttons) setAimAt(...svgPoint(pitchRef.current, e)); }}
           >
             <rect x="-1.5" y="-11" width="3" height="13.5" fill="#c3a878" />
@@ -857,16 +873,17 @@ export function GameApp() {
                 </button>
               ))}
             </div>
-            <div id="meter" aria-hidden="true">
+            <p id="timing">Release on gold. Red is a no-ball.</p>
+            <div id="meter" aria-hidden="true" style={{ backgroundImage: bands(easeOf(me)?.late) }}>
               <i ref={meterBarRef} />
-              <b style={{ left: `${zone(C.CUE - 0.05)}%`, width: `${zone(C.CUE + 0.05) - zone(C.CUE - 0.05)}%` }} />
             </div>
             <button
               id="bowl"
               className="main"
               type="button"
-              onPointerDown={e => { e.preventDefault(); pressBowl(pressedAt(e)); }}
-              onClick={e => { if (!e.detail) pressBowl(); }}
+              onPointerDown={e => { e.preventDefault(); pressBowl(releasedAt(e)); }}
+              onClick={e => { if (!e.detail) pressBowl(releasedAt(e)); }}
+              onKeyDown={e => { if (e.repeat) e.preventDefault(); }}
             >
               {bowlingSvg.busy ? 'Release' : 'Bowl'}
             </button>
@@ -883,7 +900,7 @@ export function GameApp() {
                 id="hit"
                 className="main"
                 type="button"
-                onPointerDown={e => { e.preventDefault(); swing(false, pressedAt(e)); }}
+                onPointerDown={e => { e.preventDefault(); swing(false, struckAt(e)); }}
                 onClick={e => { if (!e.detail) swing(); }}
               >
                 Hit
