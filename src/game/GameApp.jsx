@@ -822,7 +822,7 @@ export function GameApp() {
         </section>
       )}
 
-      {released && <p id="release" className={released[0].toLowerCase()} role="status">{released[0]}<small>{released[1]}</small></p>}
+      {playing && bowling && <p id="release" className={released?.[0].toLowerCase()} role="status">{released && <>{released[0]}<small>{released[1]}</small></>}</p>}
 
       {showBowling && bowlingSvg && (player.bowled || S.phase !== 'ready') && (
         <section id="bowling" className="panel" aria-label="Bowling">
