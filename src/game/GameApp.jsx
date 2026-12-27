@@ -627,7 +627,7 @@ export function GameApp() {
         id="ground"
         ref={canvasRef}
         aria-hidden="true"
-        onPointerDown={e => { e.preventDefault(); if (S?.phase === 'runup') pressBowl(releasedAt(e)); else if (S) swing(false, struckAt(e)); }}
+        onPointerDown={e => { e.preventDefault(); if (refs.current.S?.phase === 'runup') pressBowl(releasedAt(e)); else if (S) swing(false, struckAt(e)); }}
       />
 
       {board && (
@@ -835,7 +835,7 @@ export function GameApp() {
           id="bowling"
           className="panel"
           aria-label="Bowling"
-          onPointerDown={e => { if (refs.current.S.phase === 'runup') { e.preventDefault(); pressBowl(releasedAt(e)); } }}   // anywhere on the panel lets the ball go; a slow phone may not have drawn the run-up yet
+          onPointerDown={e => { if (refs.current.S?.phase === 'runup') { e.preventDefault(); pressBowl(releasedAt(e)); } }}   // anywhere on the panel lets the ball go; a slow phone may not have drawn the run-up yet
         >
           <svg
             id="pitch"
@@ -844,7 +844,7 @@ export function GameApp() {
             role="img"
             aria-label="Where the ball should land. Use the arrow keys to move the target."
             tabIndex={0}
-            onPointerDown={e => { if (refs.current.S.phase === 'ready') setAimAt(...svgPoint(pitchRef.current, e)); }}
+            onPointerDown={e => { if (refs.current.S?.phase === 'ready') setAimAt(...svgPoint(pitchRef.current, e)); }}
             onPointerMove={e => { if (S.phase === 'ready' && e.buttons) setAimAt(...svgPoint(pitchRef.current, e)); }}
           >
             <rect x="-1.5" y="-11" width="3" height="13.5" fill="#c3a878" />

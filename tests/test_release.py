@@ -79,6 +79,6 @@ def test_a_no_ball_still_gives_a_run_and_a_free_hit():
 def test_the_whole_panel_releases_and_the_bowl_button_keeps_its_own_tap():
     page, css = (SRC / "game/GameApp.jsx").read_text(encoding="utf-8"), (SRC / "styles/game.css").read_text(encoding="utf-8")
     panel, button = page.split('id="bowling"')[1], page.split('id="bowl"')[1]
-    assert "refs.current.S.phase === 'runup'" in panel[:300] and "pressBowl(releasedAt(e))" in panel[:300]
+    assert "refs.current.S?.phase === 'runup'" in panel[:300] and "pressBowl(releasedAt(e))" in panel[:300]
     assert "e.stopPropagation(); pressBowl(releasedAt(e))" in button[:300]   # one tap must not start a run-up and end it
     assert "#bowling button:disabled { pointer-events: none; }" in css       # some browsers drop a touch on a disabled button
