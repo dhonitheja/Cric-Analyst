@@ -1,5 +1,6 @@
 """Kinds of match, the judge that scores them, badges, tables and commentary. All of it is run in Node."""
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -125,3 +126,9 @@ def test_commentary_is_plentiful_and_never_repeats_straight_away():
         for (const tone of Object.keys(L.TONES)) for (const lang of Object.keys(L.LANGS)) for (const roast of [false, true]) for (const e of events) { const used = []; for (let i = 0; i < 12; i++) { const l = L.line(e, { tone, lang, roast }, { winner: 'A', loser: 'B', me: 'A', them: 'B' }, used.slice(-6), roll); if (!l) { if (tone !== 'professional') { if (!i) holes.push([e, tone, lang]); } continue; } if (l.raw === used.at(-1)) repeats++; if (/[{}]/.test(l.text)) brace++; used.push(l.raw); } }
         return [L.ALL.length, new Set(L.ALL.map(x => x.text)).size, repeats, holes, brace];""")
     assert n == unique >= 100 and repeats == 0 and brace == 0 and holes == []
+
+
+def test_the_opening_line_is_true_whatever_the_number_of_overs():
+    # nets are three overs, a super over is one, and a gully match can be one to five
+    lines = js("return L.ALL.filter(x => x.event === 'start').map(x => x.text);")
+    assert len(lines) >= 6 and not [x for x in lines if re.search(r"\b(\d+|one|two|three|innings|do over|rendu)\b", x, re.I)]
