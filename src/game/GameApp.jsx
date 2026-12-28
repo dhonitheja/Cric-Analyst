@@ -12,7 +12,7 @@ import { Pie } from '../shared/Pie.jsx';
 import { Chrome } from '../shared/Chrome.jsx';
 import { addMatch, getMe, setMe as setPlayer, useMe } from '../shared/me.js';
 import { badges, cards, rivalId, rivalries } from '../shared/record.js';
-import { alive, endOf, eventOf, line, slogan } from '../shared/lines.js';
+import { endOf, eventOf, line, slogan } from '../shared/lines.js';
 import { CoinToss, Levels, Lobby, Modes } from './Setup.jsx';
 import { Finish } from './Finish.jsx';
 import { PAUSED } from '../shared/paused.js';
@@ -302,10 +302,10 @@ export function GameApp() {
       if (nextS === was || isOld) return;
       const inns = nextS.score[was.bat];
       if (m.k === 'choose' || (was.phase === 'teams' && nextS.phase === 'bowler')) comment('start', nextS);
-      if (m.k === 'runup' && nextS.innings === 1 && inns.balls === nextS.rules.overs * 6 - 1 && alive(nextS.score[1 - nextS.bat].runs, inns.runs)) comment('last', nextS);
+      if (m.k === 'runup' && C.tight(nextS)) comment('last', nextS);
       if (m.k === 'done') {
         const { result } = nextS, names = { winner: nextS.names[result?.winner], loser: nextS.names[1 - result?.winner] };
-        if (nextS.phase === 'over' && !nextS.rules.nets) comment(endOf(result, nextS.rules.overs), was, names);
+        if (nextS.phase === 'over' && !nextS.rules.nets) comment(endOf({ ...result, tight: nextS.tight }, nextS.rules.overs), was, names);
         else comment(eventOf(m.r, inns.log, inns.cards[was.score[was.bat].striker]?.balls), was);
       }
       if (m.k === 'runup') { r.act = { t0: now(), calls: [], mine: h.batting(), late: easeOf(r.me)?.late }; bumpAct(); }
@@ -511,7 +511,7 @@ export function GameApp() {
   const gone = Boolean(S && me && who[0] === 2 && !who[watching ? 1 : 2 - me.seat]);
   const invitation = me ? `${location.origin}${location.pathname}?room=${me.room}` : '', friends = Boolean(me && !me.solo);
   const past = S && me && !watching ? rivalries(player.matches).find(x => (end.card ? x.id === rivalId(end.card) : x.id === (S.ids[1 - me.seat] || S.names[1 - me.seat]))) : null;
-  const final = Boolean(playing && S.innings === 1 && inn.balls === S.rules.overs * 6 - 1 && ['ready', 'runup', 'ball', 'live'].includes(S.phase));
+  const final = Boolean(playing && C.tight(S) && ['ready', 'runup', 'ball', 'live'].includes(S.phase));
   const card = end.card && past ? { ...end.card, tally: me.seat ? [past.lost, past.won] : [past.won, past.lost] } : end.card;
 
   const leave = () => {

@@ -33,7 +33,7 @@ function Result() {
           </>
         ) : <div className="nothing"><TipsyAlone /><div><h1>No scorecard here</h1><p>The link may be cut short, or the match was played in another browser. Ask for the link again.</p><a className="btn" href="game.html">Play a match</a></div></div>}
       </main>
-      <Foot />
+      <Foot m={m} />
     </>
   );
 }

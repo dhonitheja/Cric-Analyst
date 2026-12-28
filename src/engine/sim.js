@@ -225,6 +225,8 @@ const change = (s, part, rest) => ({ ...s, ...rest, score: s.score.map((x, i) =>
 export const champion = s => [0, 1].find(i => s.wins[i] > s.rules.best / 2) ?? null;
 /** The wicket that ends an innings: with last man standing, the last batter carries on alone. */
 export const allOut = rules => rules.wickets + (rules.house.last ? 1 : 0);
+/** Whether the last ball is still to come and one hit can win or tie the match. */
+export const tight = s => s.innings === 1 && s.score[s.bat].balls === s.rules.overs * 6 - 1 && s.score[1 - s.bat].runs - s.score[s.bat].runs <= 6;
 function score(s, r) {
   const S = s.score[s.bat], counts = !r.extra, extra = r.extra ? 1 : 0, balls = S.balls + (counts ? 1 : 0);
   const cards = { ...S.cards }, c = cards[S.striker] ?? { runs: 0, balls: 0 };
@@ -242,7 +244,7 @@ function score(s, r) {
   const target = s.innings ? s.score[1 - s.bat].runs + 1 : Infinity;
   if (t.runs >= target || t.wickets >= allOut(s.rules) || balls >= s.rules.overs * 6) {
     if (s.rules.nets) return { ...n, phase: 'over', result: { winner: null, text: 'Nets finished' } };
-    if (s.innings) { const end = result(n); return { ...n, phase: 'over', result: end, wins: n.wins.map((w, i) => w + (i === end.winner ? 1 : 0)) }; }
+    if (s.innings) { const end = result(n); return { ...n, phase: 'over', result: end, tight: tight(s), wins: n.wins.map((w, i) => w + (i === end.winner ? 1 : 0)) }; }
     return { ...n, innings: 1, bat: 1 - s.bat, phase: 'bowler', freeHit: false };
   }
   return { ...n, phase: overDone ? 'bowler' : 'ready' };

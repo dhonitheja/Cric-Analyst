@@ -1,5 +1,7 @@
 /* What the commentator says. Written for this site: about the cricket, never about who anybody is. No page code, so tests run it in Node.
    Each block is a language and a tone; each row is what happened, then the lines for it. {me} is whoever is batting, {them} the bowling side. */
+import { tense } from './record.js';
+
 const B = {
   'english professional': {
     start: ['Good evening, and welcome. Conditions look fair and the outfield is quick.', 'Both sides are ready. Not many overs, and no time to settle.'],
@@ -38,7 +40,7 @@ const B = {
     golden: ['Out after one ball. The walk was longer than the innings.', 'Bat still has the price tag on.'], duck: ['Zero. A round, complete, finished piece of work.'], wide: ['Bowling to a batter in the next colony.', 'The return crease has filed a missing person report.'],
     'no-ball': ['Overstepped. Ambition was never the problem.'], dropped: ['Those hands are strictly for decoration.', 'Could not catch a bus at the terminus.'], one: ['One run. Try to contain yourselves.'],
     building: ['Aimed for the stars, hit Mr Sharma\u2019s kitchen. Out.'], window: ['Congratulations. You have bought a window.'], last: ['Final ball. One of you is about to be a story.'],
-    win: ['{winner} wins. {loser} would like the pitch, the light and the ball tested.', '{winner} wins. {loser} has muted the group.'], big: ['{loser} was closer to the car park than to the target.'], chase: ['{loser} set a target. {winner} took it as a suggestion.'], close: ['Lost by one. That single you refused sends its regards.'], beat: ['{loser} has requested a change of opponent.'],
+    win: ['{winner} wins. {loser} would like the pitch, the light and the ball tested.', '{winner} wins. {loser} has muted the group.'], big: ['{loser} was closer to the car park than to the target.'], chase: ['{loser} set a target. {winner} took it as a suggestion.'], close: ['One run. The single {loser} refused sends its regards.'], beat: ['{loser} has requested a change of opponent.'],
     losing: ['Five defeats. The bat has asked for a transfer.'], away: ['Losing, and now offline. What a coincidence.'],
   },
   'hinglish professional': { start: ['Swagat hai. Chhota sa match, mauka sirf ek.'], four: ['Gap mila, aur gend seema rekha ke paar.'], six: ['Lamba, uncha, aur seedha chhakka.'], bowled: ['Gend andar aayi aur stumps bikhar gaye.'], win: ['{winner} ki shandaar jeet.'], big: ['Bada antar. {winner} ki aasaan jeet.'], chase: ['Lakshya poora. {winner} ne match jeet liya.'], close: ['Sirf ek run ka antar.'], tie: ['Score barabar. Match tie.'], last: ['Aakhri gend. Sab kuch isi par.'] },
@@ -92,14 +94,13 @@ export function eventOf(r, log, faced) {
   return r.runs === 1 ? 'one' : r.runs === 2 ? 'two' : 'three';                                      // nobody has a line for three
 }
 
-/** What a finished match was, for the commentator. result: from the match engine, 'by 3 runs' or 'by 1 wicket'. A win by a run a ball or more is a big one, unless one hit could still have changed it. */
-export function endOf({ winner, text }, overs) {
+/** What a finished match was, for the commentator. result: from the match engine, 'by 3 runs' or 'by 1 wicket'. A win by a run a ball or more is a big one, unless one hit could still have changed it.
+    The last ball can add to the margin: a broken window costs the batters four. */
+export function endOf({ winner, text, tight }, overs) {
   if (winner === null) return 'tie';
   const [, by, how] = /^by (\d+) (run|wicket)/.exec(text);
-  return how === 'wicket' ? 'chase' : by === '1' ? 'close' : by > 6 && by >= overs * 6 ? 'big' : 'win';
+  return how === 'wicket' ? 'chase' : by === '1' ? 'close' : !tight && by > 6 && by >= overs * 6 ? 'big' : 'win';
 }
-/** Whether one hit can still win or tie it. The innings may be on its last ball with the match long gone. */
-export const alive = (set, runs) => set - runs <= 6;
 /** The site's slogan is about its usual match of two overs. A picture of another match says what that one was. */
 export const slogan = overs => ['Big Talk.', ['One Over.', 'Two Overs.', 'Three Overs.', 'Four Overs.', 'Five Overs.'][overs - 1]].filter(Boolean).join(' ');
 
@@ -117,8 +118,8 @@ export function headline(r) {
 /** The front page for one result. */
 export function frontPage(m) {
   if (m.winner === null) return { head: `${m.sides[0].name} and ${m.sides[1].name} finish level`, deck: 'Both captains claim a moral victory. Chai served.' };
-  const w = m.sides[m.winner], l = m.sides[1 - m.winner], gap = Math.abs(w.runs - l.runs);
-  const deck = l.golden ? `${l.name} blames the sun, the wind and one very quick duck.` : m.lastBall && gap <= 6 ? 'Match goes to the last ball. Neighbours complain about the noise.' : m.text === 'by 1 run' ? `${l.name} has asked to see the scorebook.`
+  const w = m.sides[m.winner], l = m.sides[1 - m.winner];
+  const deck = l.golden ? `${l.name} blames the sun, the wind and one very quick duck.` : tense(m) ? 'Match goes to the last ball. Neighbours complain about the noise.' : m.text === 'by 1 run' ? `${l.name} has asked to see the scorebook.`
     : l.sixes === 0 && w.sixes ? `${l.name} has officially requested an investigation into the pitch.` : `${l.name} promises a full review, starting with the bat.`;
   return { head: `${w.name} defeats ${l.name} ${m.text}`, deck };
 }
