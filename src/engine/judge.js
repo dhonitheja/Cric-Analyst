@@ -17,11 +17,12 @@ export function fieldAt(data, s, mode) {
     [(/left/i.test(b.style) ? 1 : -1) * .75, 6.6, 'bowler'], [-.5 * side, b.kind === 'pace' ? -17.5 : -11.8, 'keeper']];
 }
 
-/** judge(state, message) gives the message to play, or null if it is out of turn, a repeat, or not allowed. */
+/** judge(state, message) gives the message to play, or null if it is out of turn, a repeat, or not allowed.
+    ease loosens the release of a player who bowls to an easier computer: see LEVELS in bot.js. Friends always play by the standard rule. */
 export function createJudge(data) {
   let calls = [], ball = null;
   const KEEP = { name: ['name', 'id'], team: ['team'], rules: ['rules'], ready: ['on'], level: ['pro'], choose: ['bat'], bowler: ['id'], runup: [], again: [] };
-  return (s, m) => {
+  return (s, m, ease) => {
     const ok = x => (C.next(s, x) === s ? null : x), { by } = m;
     if (m.k === 'field') return by !== s.bat && s.phase === 'ready' && MODES.includes(m.mode) ? { k: 'field', by, mode: m.mode } : null;
     if (m.k === 'team' && !Object.hasOwn(data.teams, m.team)) return null;
@@ -31,7 +32,7 @@ export function createJudge(data) {
       const b = bowlerNow(data, s), p = m.pick, x = num(p?.x, ...C.AIM.x), z = num(p?.z, ...C.AIM.z), tap = p?.tap === null ? null : num(p?.tap, -2, 2);
       if (!Object.hasOwn(C.BALLS[b.kind], p?.ball ?? '') || x === null || z === null || (tap === null && p.tap !== null)) return null;
       const turn = (s.games * 2 + s.innings) * 500 + s.score[s.bat].log.length;                       // the luck in a ball comes from the match, not from the bowler
-      return ok({ k: 'ball', by, d: { ...C.delivery(b, p.ball, { x, z }, tap, (Math.imul(s.seed ^ 0x9e3779b9, 31 + turn * 2) ^ turn) >>> 0), mode: MODES.includes(p.mode) ? p.mode : 'standard' } });
+      return ok({ k: 'ball', by, d: { ...C.delivery(b, p.ball, { x, z }, tap, (Math.imul(s.seed ^ 0x9e3779b9, 31 + turn * 2) ^ turn) >>> 0, ease), mode: MODES.includes(p.mode) ? p.mode : 'standard' } });
     }
     if (m.k === 'hit') {
       if (s.phase !== 'ball' || by !== s.bat) return null;

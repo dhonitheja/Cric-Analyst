@@ -5,7 +5,7 @@ import { GAMES } from '../engine/sim.js';
 import { putBy, time } from './safe.js';
 
 const KEY = 'player', KEEP = 400, TEAMS = ['csk', 'dc', 'gt', 'kkr', 'lsg', 'mi', 'pbks', 'rcb', 'rr', 'srh'];
-const START = { name: '', nick: '', team: '', number: 10, look: 0, shown: [], spoon: false, tone: 'funny', lang: 'english', roast: false, matches: [], agreed: 0, points: 0, daily: {}, seenBadges: [] };
+const START = { name: '', nick: '', team: '', number: 10, look: 0, shown: [], spoon: false, tone: 'funny', lang: 'english', roast: false, matches: [], agreed: 0, points: 0, daily: {}, seenBadges: [], bowled: false };
 const same = (a, b) => a != null && typeof a === typeof b && Array.isArray(a) === Array.isArray(b);
 const count = n => Number.isInteger(n) && n >= 0;
 /** A finished match with everything the pages count. */

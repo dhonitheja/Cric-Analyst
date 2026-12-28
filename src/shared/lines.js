@@ -2,7 +2,7 @@
    Each block is a language and a tone; each row is what happened, then the lines for it. {me} is whoever is batting, {them} the bowling side. */
 const B = {
   'english professional': {
-    start: ['Good evening, and welcome. Conditions look fair and the outfield is quick.', 'Both captains are ready. Two short innings, no time to settle.'],
+    start: ['Good evening, and welcome. Conditions look fair and the outfield is quick.', 'Both sides are ready. Not many overs, and no time to settle.'],
     four: ['Beaten the field, and that is four.', 'Timed well. The fielder gave it up early.', 'Finds the gap and it races away.'],
     six: ['High, long, and into the stands.', 'Clean strike. Six from the moment it left the bat.', 'Made room and used all of it.'],
     sixes3: ['Three in a row. The field has nowhere left to go.'], dot: ['Good length, no run.', 'Defended. The bowler will take that.'], dots: ['The pressure is building with every dot ball.'],
@@ -13,7 +13,7 @@ const B = {
     last: ['It has come down to the final ball.'], win: ['A well-judged win for {winner}.', '{winner} held their nerve when it mattered.'], close: ['One run in it. You will not see many closer.'], tie: ['Scores level. Neither side deserved to lose.'],
   },
   'english funny': {
-    start: ['Two overs each. Legends have been made in less. So have excuses.', 'Pads on, plans ready, plans about to be ignored.'],
+    start: ['Not many overs today. Legends have been made in fewer. So have excuses.', 'Pads on, plans ready, plans about to be ignored.'],
     four: ['That ball has filed for a change of address.', 'The fielder dived for the photograph.', 'Four. The boundary rope felt that one.', 'Fielder and ball had a long-distance relationship. It is over.'],
     six: ['That one needs a visa.', 'Somebody\u2019s balcony just became a collector\u2019s item.', 'The ball has gone to meet its family.', 'Aunty on the second floor has kept the ball. Match may be delayed.'],
     sixes3: ['Someone check whether the bowler is still employed.', 'Three sixes. The scorer has asked for a bigger pencil.'],
@@ -40,9 +40,9 @@ const B = {
     win: ['{winner} wins. {loser} would like the pitch, the light and the ball tested.', '{winner} wins. {loser} has muted the group.'], close: ['Lost by one. That single you refused sends its regards.'], beat: ['{loser} has requested a change of opponent.'],
     losing: ['Five defeats. The bat has asked for a transfer.'], away: ['Losing, and now offline. What a coincidence.'],
   },
-  'hinglish professional': { start: ['Swagat hai. Do over ka match, mauka sirf ek.'], four: ['Gap mila, aur gend seema rekha ke paar.'], six: ['Lamba, uncha, aur seedha chhakka.'], bowled: ['Gend andar aayi aur stumps bikhar gaye.'], win: ['{winner} ki shandaar jeet.'], last: ['Aakhri gend. Sab kuch isi par.'] },
+  'hinglish professional': { start: ['Swagat hai. Chhota sa match, mauka sirf ek.'], four: ['Gap mila, aur gend seema rekha ke paar.'], six: ['Lamba, uncha, aur seedha chhakka.'], bowled: ['Gend andar aayi aur stumps bikhar gaye.'], win: ['{winner} ki shandaar jeet.'], last: ['Aakhri gend. Sab kuch isi par.'] },
   'hinglish funny': {
-    start: ['Chalo bhai, bat mera hai toh pehle batting meri.', 'Do over hai, dimaag lagao. Thoda sa bhi chalega.'], four: ['Chauka! Fielder abhi bhi loading ho raha hai.', 'Gend gayi, fielder ki izzat bhi saath gayi.'], six: ['Chhakka! Padosi ki chhat pe parcel deliver ho gaya.', 'Itna door? Gend lene auto karna padega.'],
+    start: ['Chalo bhai, bat mera hai toh pehle batting meri.', 'Thode hi over hain, dimaag lagao. Thoda sa bhi chalega.'], four: ['Chauka! Fielder abhi bhi loading ho raha hai.', 'Gend gayi, fielder ki izzat bhi saath gayi.'], six: ['Chhakka! Padosi ki chhat pe parcel deliver ho gaya.', 'Itna door? Gend lene auto karna padega.'],
     sixes3: ['Bowler hai ya ball delivery service?', 'Teen chhakke! Bowler ko koi paani pilao, aur chhutti bhi do.'], dot: ['Bhai, hawa ko kyun maar raha hai?', 'Bat ghuma, gend muskurayi.'], dots: ['Bhai, batting kar raha hai ya attendance laga raha hai?', 'Yeh match hai ya meditation?'],
     bowled: ['Danda ud gaya, sapna bhi.', 'Stumps bole: hum chale.'], caught: ['Haath mein de diya. Prasad hai kya?'], lbw: ['Pair beech mein, umpire ki ungli upar.'], 'run out': ['Haan-na-haan-na mein wicket gaya.'], stumped: ['Ghoomne nikle the, keeper ne taala laga diya.'],
     golden: ['Aaya, dekha, gaya.', 'Chai garam thi, bhai uske thande hone se pehle wapas.'], duck: ['Anda. Ab omelette bana lo.'], wide: ['Bhai, pitch idhar hai.'], 'no-ball': ['Line cross! Free hit ki party.'], dropped: ['Haath mein makkhan laga ke aaya hai.', 'Catch chhoda ya Tata bye-bye kiya?'],
@@ -50,9 +50,9 @@ const B = {
     last: ['Aakhri gend. Mummy bhi khidki se dekh rahi hain.'], win: ['{winner} jeet gaya! Samose {loser} ki taraf se.'], close: ['Ek run se! Dil todne ka naya tareeka.'], beat: ['Dosti apni jagah, screenshot apni jagah.'], losing: ['Captain badlo, ya WhatsApp group ka naam badlo.'], away: ['Haarte hi network chala gaya. Wah.'],
   },
   'hinglish savage': { six: ['Bowler, thank you. Itni achhi feeding toh nani bhi nahi karti.'], dots: ['Isse tez toh sarkari file chalti hai.'], bowled: ['Bat tha haath mein ya chhatri?'], golden: ['Pad bandhne mein zyada time laga tha.'], wide: ['Yeh ball agle match ke liye thi kya?'], win: ['{winner} jeeta. {loser} bolega light kharab thi.'] },
-  'telugu professional': { start: ['Swagatham. Rendu overla match, prathi banthi mukhyam.'], four: ['Gap lo nunchi vellindi, naalugu parugulu.'], six: ['Adbhutamaina shot, aaru parugulu.'], bowled: ['Banthi nera stumps ki thagilindi.'], win: ['{winner} ghana vijayam.'], last: ['Chivari banthi. Antha deeni meede.'] },
+  'telugu professional': { start: ['Swagatham. Chinna match, prathi banthi mukhyam.'], four: ['Gap lo nunchi vellindi, naalugu parugulu.'], six: ['Adbhutamaina shot, aaru parugulu.'], bowled: ['Banthi nera stumps ki thagilindi.'], win: ['{winner} ghana vijayam.'], last: ['Chivari banthi. Antha deeni meede.'] },
   'telugu funny': {
-    start: ['Anna, cricket aaduthunnava leka time pass chesthunnava?', 'Rendu overle, excuses matram pedda list.'], four: ['Boundary! Fielder inka google lo vethukuthunnadu.', 'Banthi velipoyindi, fielder nilabadipoyadu.'], six: ['Sixer! Banthi pakka veedhi lo dorukuthundi.', 'Antha dooram kottaka, banthi evaru thestharu anna?'],
+    start: ['Anna, cricket aaduthunnava leka time pass chesthunnava?', 'Konni overle, excuses matram pedda list.'], four: ['Boundary! Fielder inka google lo vethukuthunnadu.', 'Banthi velipoyindi, fielder nilabadipoyadu.'], six: ['Sixer! Banthi pakka veedhi lo dorukuthundi.', 'Antha dooram kottaka, banthi evaru thestharu anna?'],
     sixes3: ['Moodu sixlu! Bowler ki konchem majjiga ivvandi.'], dot: ['Bat teesukochav kada, konchem use cheyyi anna.', 'Gaali ki baaga kottav.'], dots: ['Anna, idi T20. Test match repu.', 'Score board nidra poyindi.'], bowled: ['Vicketlu egiripoyayi, nammakam kuda.'], caught: ['Chethilo pettesav kada anna.'],
     lbw: ['Kaalu aduddam vachindi, umpire velu paiki vellindi.'], 'run out': ['Parugu undi anukunnav, ledu.'], golden: ['Vachadu, chusadu, vellipoyadu.'], duck: ['Sunna. Kani chala andamaina sunna.'], wide: ['Anna, pitch ikkada undi.'], dropped: ['Chethulaki noone raasava?'], one: ['Okka parugu. Adhe chaalu ippudu.'],
     building: ['Building ki thagilindi, out! Uncle bayataki vachesaru.'], window: ['Addham pagilindi! Andaru parigettandi!'], last: ['Chivari banthi! Oopiri pattukondi.'], win: ['{winner} gelichadu! Biryani {loser} kharchu.'], close: ['Okka parugu! Ayyo ayyo.'], losing: ['Captain ni maarchandi ra babu.'], away: ['Odipothunte network poyindi. Bhale undi.'],

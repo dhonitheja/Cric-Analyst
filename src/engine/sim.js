@@ -7,6 +7,9 @@ export const PRO = .7;            // the Pro level: 70% of real speed, less room
 export const slow = d => (d?.pro ? PRO : SLOW);
 export const SWING = .16;         // seconds from pressing to the bat meeting the ball
 export const CUE = 1.35;          // the bowler's perfect release tap, in seconds after the run-up starts
+export const PERFECT = .05;       // this close to it, either side, is a perfect release
+export const LATE = .16;          // released later than this after it is a no-ball. The gentler computer levels allow more: see LEVELS in bot.js
+export const METER = [.3, 1.75];  // the part of the run-up that the timing bar shows
 const R = .036, DRAG = .007, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 /* ---------- kinds of match ---------- */
@@ -56,11 +59,12 @@ export const kph = d => Math.round(d.speed * 3.6);
 const mean = r => (r[1] + r[2]) / 2;                           // middle and last overs of a rating, runs per 100 balls against average
 const rating = (p, k) => clamp(mean((p.world ?? p)[k] ?? [0, 0, 0]) / 100, -.4, .4);
 
-/** aim: {x, z}. tap: seconds from the perfect release, or null if the bowler never tapped. */
-export function delivery(bowler, ball, aim, tap, seed) {
-  const roll = dice(seed), b = BALLS[bowler.kind][ball], miss = tap === null ? .25 : Math.abs(tap);
+/** aim: {x, z}. tap: seconds from the perfect release, or null if the bowler never tapped.
+    late: how long after it is still legal. stray: how much a mistimed release costs, 1 being the full price. */
+export function delivery(bowler, ball, aim, tap, seed, { late = LATE, stray = 1 } = {}) {
+  const roll = dice(seed), b = BALLS[bowler.kind][ball], miss = tap === null ? .25 : Math.abs(tap) * stray;
   const spread = (.05 + miss * 1.7) * (1 - rating(bowler, 'bowl') * .8), off = () => (roll() + roll() - 1) * spread;
-  return { ball, seed, noBall: tap === null || tap > .16, arm: /left/i.test(bowler.style) ? 1 : -1, kind: bowler.kind,
+  return { ball, seed, noBall: tap === null || tap > late, arm: /left/i.test(bowler.style) ? 1 : -1, kind: bowler.kind,
     x: clamp(aim.x, ...AIM.x) + off(), z: clamp(clamp(aim.z, ...AIM.z) + off() * 5, -8.4, 2.5),
     speed: b.speed * (bowler.kind === 'pace' ? quick(bowler.style) / 38 : 1) * (1 - miss * .25) * (.98 + roll() * .04), bend: b.bend, turn: b.turn };
 }

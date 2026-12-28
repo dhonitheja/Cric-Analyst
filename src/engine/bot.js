@@ -5,8 +5,9 @@ import { Host } from './link.js';
 
 export const soloMatch = () => ({ solo: true, room: '', seat: 0, seed: Math.floor(Math.random() * 2 ** 31), guest: 'computer', log: [] });
 const pick = (list, roll) => list[Math.floor(roll() * list.length)];
-/** How well the computer plays: a multiplier on how far off its timing is. 1 is the level tuned to real IPL results. */
-export const LEVELS = { easy: { name: 'Easy', off: 1.7 }, medium: { name: 'Medium', off: 1 }, hard: { name: 'Hard', off: .72 }, expert: { name: 'Expert', off: .5 } };
+/** How well the computer plays: a multiplier on how far off its timing is. 1 is the level tuned to real IPL results.
+    late and stray make the player's own release kinder: see delivery in sim.js. Hard and Expert keep the standard rule. */
+export const LEVELS = { easy: { name: 'Easy', off: 1.7, late: .3, stray: .6 }, medium: { name: 'Medium', off: 1, late: .3, stray: .8 }, hard: { name: 'Hard', off: .72 }, expert: { name: 'Expert', off: .5 } };
 const wobble = roll => (roll() + roll() + roll() - 1.5) / 1.5;                 // -1 to 1, mostly near 0
 
 /** A delivery: usually good length or fuller, around off stump, released a little off the perfect moment. */

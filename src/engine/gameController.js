@@ -3,6 +3,7 @@
 import * as T from './vendor/three.js';
 import { calm, createGround, prepare, shape, still, v } from './ground.js';
 import * as C from './sim.js';
+import { overdue } from '../game/release.js';
 
 const now = () => performance.now() / 1000;
 const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -178,7 +179,10 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
   function film(act, S) {
     const t = now() - act.t0;
     if (act.d && !act.rel && t >= C.RELEASE) act.rel = t < C.RELEASE + 0.1 ? act.t0 + C.RELEASE : now();   // not a frame late, so timing is exact
-    if (!act.sent && !act.d && !act.mine && S.phase === 'runup' && t > C.CUE + 0.2) onAutoBowl();
+    if (!act.sent && !act.d && !act.mine && S.phase === 'runup') {
+      if (t > C.CUE + (act.late ?? C.LATE)) act.waited = (act.waited ?? 0) + 1;
+      if (overdue(t, act.waited ?? 0, act.late)) onAutoBowl();
+    }
     bowler(act, t);
     trail.visible = false;
     if (!act.rel) { dress(pair[0], still('lift', part(t, 1.2, 1.62))); return null; }
@@ -295,7 +299,7 @@ export function createGameController(canvas, { getCueEl, getMeterEl, getState, o
     }
     const meter = getMeterEl();
     if (meter) {
-      meter.style.width = `${act && S?.phase === 'runup' ? part(now() - act.t0, 0.3, C.CUE + 0.2) * 100 : 0}%`;
+      meter.style.width = `${act && S?.phase === 'runup' ? part(now() - act.t0, ...C.METER) * 100 : 0}%`;
     }
     if (street.visible) stack();
     // On a slow device draw fewer pixels, a step at a time, until it keeps up.
