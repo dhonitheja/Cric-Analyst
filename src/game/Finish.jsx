@@ -28,6 +28,7 @@ export function Finish({ S, seat, card, earned, rival, line, look, watching, sen
           <Share key={card.id} m={card} box={box} />
         </>
       )}
+      <p className="note"><a href="privacy.html">Privacy</a></p>
     </section>
   );
 }

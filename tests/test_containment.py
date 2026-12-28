@@ -95,10 +95,10 @@ def test_old_links_get_the_timeout_and_nothing_else(page, name, at):
     assert buttons == ["Download a copy"] and not re.search(r"<(form|input|iframe)|wa\.me", got["html"])
 
 
-@pytest.mark.parametrize("at", ["game.html", f"game.html?room={CODE}", f"game.html?host={CODE}&mode=quick&club={CODE}", f"game.html?watch={CODE}", f"game.html?room={CODE}&club={CODE}&fixture=x"])
+@pytest.mark.parametrize("at", ["game.html", f"game.html?room={CODE}", f"game.html?host={CODE}&mode=quick&club={CODE}", f"game.html?watch={CODE}", f"game.html?room={CODE}&club={CODE}&fixture=x", f"game.html#room={CODE}&mode=quick&club={CODE}", f"game.html#watch={CODE}"])
 def test_the_game_offers_the_computer_and_no_friends(at):
     got = draw("game/GameApp.jsx", "GameApp", at, LOCAL)
-    assert "Strategic timeout!" in got["html"] and 'id="solo"' in got["html"]
+    assert "Strategic timeout!" in got["html"] and 'id="solo"' in got["html"] and ("Your invitation is fine" in got["html"]) == (CODE in at)
     assert not re.search(r'id="(join|create|code)"|Just watch|You have been challenged', got["html"]) and got["sockets"] == []
 
 

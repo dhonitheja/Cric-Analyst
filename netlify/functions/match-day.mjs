@@ -29,7 +29,12 @@ export const answer = (body, status, seconds) => Response.json(body, { status, h
   'Netlify-CDN-Cache-Control': seconds ? `public, durable, s-maxage=${seconds}, stale-while-revalidate=${seconds}` : 'no-store',
 } });
 
-export default async () => {
+/** These answers depend on nothing the visitor sends, so only plain GET and HEAD requests are served. */
+export const refuse = req => (req && !['GET', 'HEAD'].includes(req.method) ? new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } })
+  : req && new URL(req.url).search ? new Response(null, { status: 400, headers: { 'Cache-Control': 'no-store' } }) : null);
+
+export default async req => {
+  const no = refuse(req); if (no) return no;
   const token = process.env.SPORTMONKS_TOKEN;
   if (!token) return answer({ connected: false }, 200, 0);
   const now = Date.now(), url = new URL('https://cricket.sportmonks.com/api/v2.0/fixtures');

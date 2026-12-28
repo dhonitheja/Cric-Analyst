@@ -25,7 +25,7 @@ export function Closed() {
             <div className="acts"><a className="gold" href="game.html">Play the computer</a><a className="button" href="./?team=mi">See the team sheets</a><a className="button" href="community.html#analyst">Beat the Analyst</a></div></section>
         </div>
       </main>
-      <footer className="foot">A game between friends. Not connected with the IPL, the BCCI or any team. Player records come from <a href="https://cricsheet.org">Cricsheet</a>.</footer>
+      <footer className="foot">A game between friends. Not connected with the IPL, the BCCI or any team. Player records come from <a href="https://cricsheet.org">Cricsheet</a>. <a href="privacy.html">Privacy</a></footer>
     </div>
   );
 }

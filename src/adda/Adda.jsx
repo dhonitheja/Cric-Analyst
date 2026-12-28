@@ -112,7 +112,7 @@ export function Adda() {
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.scrollIntoView(); }}>Skip to the room</a>
       <datalist id="adda-players">{[...books.names.values()].map(p => <option key={p.label} value={p.label} />)}</datalist>
       {code ? <Room key={code} code={code} hosting={first?.code === code || !!kept(code)?.hosting} first={first?.code === code ? first.room : null} books={books} onLeave={() => go('')} gift={gift?.media ? gift : null} onGift={() => setGift(null)} /> : <><header className="bar"><a href="./" className="home">IPL AI Analyst</a></header>{gift && <Gift gift={gift} onPick={go} onDrop={() => setGift(null)} />}<Lobby onOpen={(c, room) => { setFirst({ code: c, room }); go(c); }} onJoin={go} /></>}
-      <footer className="foot">A game between friends. Not connected with the IPL, the BCCI or any team. Player records come from <a href="https://cricsheet.org">Cricsheet</a>.</footer>
+      <footer className="foot">A game between friends. Not connected with the IPL, the BCCI or any team. Player records come from <a href="https://cricsheet.org">Cricsheet</a>. <a href="privacy.html">Privacy</a></footer>
     </div>
   );
 }

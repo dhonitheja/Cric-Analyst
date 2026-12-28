@@ -119,3 +119,4 @@ main { overflow-x: clip; }   /* panels swing in from the side while the page ope
 .saved .sales li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: .3rem 0; } .places li { display: grid; grid-template-columns: 2rem 1fr auto; gap: .6rem; padding: .3rem 0; }
 .recovery { position: fixed; inset: 0; z-index: 30; overflow-y: auto; display: grid; align-content: center; gap: 1.5rem; padding: 2rem max(1.1rem, (100vw - 46rem) / 2) calc(2rem + var(--lift)); background: var(--s0); color: var(--ink); font-size: 1rem; line-height: 1.5; user-select: text; }
 .recovery h1 { margin: 0 0 .5rem; font-size: clamp(2.2rem, 7vw, 3.6rem); }
+.words { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.1rem 4rem; } .words h2 { margin-top: 2rem; } .words h1 { margin: 1.2rem 0 1rem; } .words li { margin-bottom: .7rem; }

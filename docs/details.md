@@ -259,7 +259,7 @@ python scripts/export_stats.py                               # rebuild public/st
 
 The chosen team stands on a 3D ground in batting order. You can switch team and toss, send on the Impact Player, watch the bowling plan bowled over by over, see a suggested field for any batter against any bowler, on a map and in 3D, open a player's numbers, rule out one player and see the full re-pick, and read the bowling plan, batter v bowler records and backtest.
 
-- It is a static page (HTML, CSS, JavaScript and a bundled copy of Three.js), so any static host can serve it. It loads nothing from other sites.
+- It is a static page (HTML, CSS, JavaScript and a bundled copy of Three.js), so any static host can serve it. Two things come from other sites: the forecast (see Live weather) and, in Auction Adda, a post whose Play button somebody presses. `privacy.html` tells visitors the same.
 - Every team sheet is solved in advance by the Python engine. The page itself never picks a player, and it covers one absence at a time.
 - "Why not him?" explains any player left out: the export re-solves the team with that player forced in, and the page shows what it costs and who makes way.
 - The address keeps the team, toss and ruled-out player (`?team=kkr&toss=bowl`), so a link opens the same sheet.
@@ -269,6 +269,16 @@ The chosen team stands on a 3D ground in batting order. You can switch team and 
 - "Plan the match" takes any two teams and either innings: which bowlers to attack or respect in their planned overs, and what a wicket costs at each stage, from full first innings since 2023. Records against kinds of bowling are shown as history only. Over 42,799 balls of IPL 2023-26 they had no link with later results (`scripts/check_types.py`, correlation 0.002), so no plan uses them.
 - 24 of the 249 players could not be matched to a Cricsheet ID, so they have no T20 record on the page.
 - Figures are generic poses based on each player's job, not likenesses. Without WebGL the page still works, minus the 3D ground.
+
+### Security headers
+
+`netlify.toml` sends them, so they protect the Netlify copy only: GitHub Pages cannot send headers. The full content policy is report-only at first: a page that would break one of its rules says so in the browser's console and still works. A new outside address, or a change to the small theme script in the page heads, needs a change there too; `tests/test_site_headers.py` fails until both agree.
+
+### Going back to an earlier version
+
+- **Netlify:** Deploys, choose the last good production deploy, "Publish deploy". No new build is needed. Then lock publishing, or the next merge replaces it.
+- **GitHub Pages:** open a pull request that reverts the merge (`git revert -m 1 <merge commit>`). It is published after the tests pass on `main`.
+- What people saved is in their own browsers and is not touched by either. Links to matches made by this version have the code after `#`; versions before it only read it after `?` and open the ordinary Play page.
 
 ## Coach briefing
 

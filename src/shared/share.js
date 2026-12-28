@@ -5,7 +5,7 @@ import { frontPage, slogan } from './lines.js';
 import { GAMES, overText } from '../engine/sim.js';
 
 export const STYLES = { paper: 'Newspaper', tv: 'Scorecard' }, SHAPES = { story: 'Story', square: 'Square' };
-const FONTS = ['900 80px Fraunces', '700 40px Barlow', '500 30px Plex', '500 30px Inter'];
+const FONTS = ['900 80px Fraunces', '700 40px Barlow', '500 30px Plex', '600 30px Plex', '500 30px Inter'];
 /** Breaks text into lines that fit. */
 function wrap(c, text, width) {
   const lines = ['']; for (const w of text.split(' ')) { const t = `${lines.at(-1)} ${w}`.trim(); if (c.measureText(t).width <= width || !lines.at(-1)) lines[lines.length - 1] = t; else lines.push(w); } return lines;
@@ -27,6 +27,7 @@ function notesIn(c, list, x, y, width, bottom, { max, gap = 1.25, space, ...look
 const picture = svg => new Promise(done => {
   if (!svg) { done(null); return; }
   const copy = svg.cloneNode(true), img = new Image(); copy.setAttribute('width', 480); copy.setAttribute('height', 464); copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const words = [...copy.querySelectorAll('text')]; svg.querySelectorAll('text').forEach((t, i) => { const w = t.getComputedTextLength(); if (w) { words[i].setAttribute('textLength', w); words[i].setAttribute('lengthAdjust', 'spacingAndGlyphs'); } });   // a picture cannot use the page's fonts, so its letters are held to the same width
   img.onload = () => done(img); img.onerror = () => done(null); img.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
 });
 

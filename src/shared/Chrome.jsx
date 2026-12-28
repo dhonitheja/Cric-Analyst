@@ -57,6 +57,6 @@ export function Chrome({ page, skip = '#main' }) {
 export const Foot = ({ m }) => (
   <footer className="end">
     <p><b>IPL AI Analyst</b> and The Dugout. {!m ? '12 balls. Three wickets. ' : m.overs && m.wickets ? `${m.overs * 6} balls. ${['One wicket', 'Two wickets', 'Three wickets', 'Four wickets', 'Five wickets'][m.wickets - 1]}. ` : ''}Zero excuses.</p>
-    <p>Matches here are games between people and the computer on this site. They are never mixed with real IPL statistics, which come from <a href="https://cricsheet.org">Cricsheet</a>. Not connected with the IPL, the BCCI or any team.</p>
+    <p>Matches here are games between people and the computer on this site. They are never mixed with real IPL statistics, which come from <a href="https://cricsheet.org">Cricsheet</a>. Not connected with the IPL, the BCCI or any team. <a href="privacy.html">Privacy</a></p>
   </footer>
 );

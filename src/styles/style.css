@@ -944,3 +944,11 @@ body:not(.flat) :is(.intro h1, .scene h2) {
 .match-day .agreed b::before { content: ''; display: inline-block; width: .55rem; height: .55rem; margin-right: .55rem; border-radius: 50%; background: var(--accent); }
 .pitch-note { display: grid; justify-items: start; gap: .8rem; margin-top: 1.6rem; } .pitch-note > * { margin: 0; }
 .pitch-note textarea { width: min(100%, 40rem); padding: .8rem 1rem; border-radius: 4px; border: 1px solid var(--line); background: var(--s1); color: var(--ink); font: inherit; resize: vertical; }
+
+/* Fingers: at least 44 px to press on the analyst page. An iPhone zooms the page into a field whose text is under 16 px. */
+@media (hover: none) {
+  :is(#squad, #why-not, #mp-side, #side, #phase, #toss, #rec-tabs) button, .mp-when input[type=range], .innings input[type=range], details > summary, .penalty-toggle, .top .brand { min-height: 44px; }
+  details > summary { padding-block: .6rem; }
+  .penalty-toggle input { width: 1.4rem; height: 1.4rem; }
+  .weather input, #rec-q { font-size: 16px; }
+}

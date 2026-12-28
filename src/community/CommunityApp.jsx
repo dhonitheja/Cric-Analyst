@@ -52,7 +52,7 @@ function Join({ onMatch, onClub }) {
   return (
     <form onSubmit={e => { e.preventDefault(); if (ok) onMatch(code.toUpperCase()); }}>
       <label>Six-letter code<input className="code" required maxLength={6} pattern="[A-Za-z]{6}" title="Six letters" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} onChange={e => setCode(e.target.value)} /></label>
-      <div className="btns"><button className="btn red" type="submit" disabled={!ok}>Join a match</button><button className="btn" type="button" disabled={!ok} onClick={() => onClub(code.toUpperCase())}>Join a club</button><button className="btn line" type="button" disabled={!ok} onClick={() => { location.href = `game.html?watch=${code.toUpperCase()}`; }}>Watch a match</button></div>
+      <div className="btns"><button className="btn red" type="submit" disabled={!ok}>Join a match</button><button className="btn" type="button" disabled={!ok} onClick={() => onClub(code.toUpperCase())}>Join a club</button><button className="btn line" type="button" disabled={!ok} onClick={() => { location.href = `game.html#watch=${code.toUpperCase()}`; }}>Watch a match</button></div>
     </form>
   );
 }
@@ -136,10 +136,10 @@ export function CommunityApp() {
   useEffect(() => { if (hash === 'play' && data) setDialog(d => d ?? { k: 'dare', first: {} }); }, [hash, data]);
 
   const friends = club.order.map(id => club.members[id]).filter(m => !m.left && m.id !== me);
-  const link = d => { const q = `&mode=${d.rules.mode}&club=${code}${d.fixture ? `&fixture=${encodeURIComponent(d.fixture)}` : ''}`; return { ...d, host: `game.html?host=${d.code}${q}`, join: `game.html?room=${d.code}${q}`, watch: `game.html?watch=${d.code}` }; };
+  const link = d => { const q = `&mode=${d.rules.mode}&club=${code}${d.fixture ? `&fixture=${encodeURIComponent(d.fixture)}` : ''}`; return { ...d, host: `game.html#host=${d.code}${q}`, join: `game.html#room=${d.code}${q}`, watch: `game.html#watch=${d.code}` }; };
   const dares = club.dares.filter(d => Date.now() - d.at < OLD && club.members[d.by] && !club.members[d.by].left).map(link).reverse();
   const challenge = async ({ mode = 'quick', to = '', fixture = '' }) => {
-    const tab = window.open('', '_blank'), d = { code: newCode(), rules: { mode }, fixture }, url = code && mine ? link(d).host : `game.html?host=${d.code}&mode=${mode}`;
+    const tab = window.open('', '_blank'), d = { code: newCode(), rules: { mode }, fixture }, url = code && mine ? link(d).host : `game.html#host=${d.code}&mode=${mode}`;
     if (tab) { tab.opener = null; tab.location.href = new URL(url, location.href).href; } else location.href = url;
     if (code && mine) await send({ k: 'dare', code: d.code, rules: { mode, lobby: true }, to, fixture });
   };
@@ -186,7 +186,7 @@ export function CommunityApp() {
       {tab !== 'pavilion' && <Foot />}
       {dialog?.k === 'who' && <Dialog title="Who are you?" onClose={close}><Who onDone={() => { const { run } = dialog; close(); run(); }} /></Dialog>}
       {dialog?.k === 'dare' && <Dialog title="Challenge a friend" onClose={close}><Challenge friends={mine ? friends : []} first={dialog.first} onSend={o => { close(); if (hash === 'play') go(''); challenge(o); }} /></Dialog>}
-      {dialog?.k === 'join' && <Dialog title="Join with code" onClose={close}><Join onMatch={c => { location.href = `game.html?room=${c}`; }} onClub={c => { close(); enter(c); }} /></Dialog>}
+      {dialog?.k === 'join' && <Dialog title="Join with code" onClose={close}><Join onMatch={c => { location.href = `game.html#room=${c}`; }} onClub={c => { close(); enter(c); }} /></Dialog>}
       {dialog?.k === 'club' && <Dialog title="Start a club" onClose={close}><NewClub onMake={n => { close(); named(() => C.create(n)); }} /></Dialog>}
       {dialog?.k === 'invited' && <Dialog title="You are invited" onClose={close}><p>A friend wants you in their club, <b className="mono">{dialog.code}</b>. Members will see your name, team, shirt, badges and club results.</p><button type="button" className="btn red" onClick={() => { const c = dialog.code; close(); enter(c); }}>Join the club</button></Dialog>}
       {dialog?.k === 'leave' && <Dialog title="Leave the club?" onClose={close}><p>{club.name || 'The club'} is removed from this browser, with its talk and results. Your own match history stays. You can come back with the code <b className="mono">{code}</b>.</p><button type="button" className="btn red" onClick={() => { close(); C.leave(); }}>Leave the club</button></Dialog>}

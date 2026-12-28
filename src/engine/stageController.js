@@ -237,7 +237,7 @@ export function createStage(canvas, labels, { onPick }) {
   function release() { if (touring) { shot = null; controls.enabled = false; wake(); } else { controls.enabled = true; frame(1.4); } }
 
   const ray = new T.Raycaster(), at = new T.Vector2();
-  let down = null, rafId = 0, enterTimer = 0, disposed = false;
+  let down = null, rafId = 0, enterTimer = 0, disposed = false, ready = false;
   const onPointerDown = e => { down = [e.clientX, e.clientY]; };
   const onPointerUp = e => {
     if (touring || middle === 'duel' || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
@@ -252,7 +252,7 @@ export function createStage(canvas, labels, { onPick }) {
   /* ---------- loop ---------- */
   let last = 0, running = false, visible = true, idle = 0;
   const tmp = v(0, 0, 0);
-  function wake() { idle = 0; if (!disposed && !running && visible && !document.hidden) { running = true; last = performance.now(); rafId = requestAnimationFrame(tick); } }
+  function wake() { idle = 0; if (ready && !disposed && !running && visible && !document.hidden) { running = true; last = performance.now(); rafId = requestAnimationFrame(tick); } }
   function tick(now) {
     if (disposed) { running = false; return; }
     const dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -338,6 +338,9 @@ export function createStage(canvas, labels, { onPick }) {
     focus(id) { focus = id; aerial = false; mark(); frame(); },
     aerial(on) { aerial = on; if (on) focus = null; mark(); frame(); },
     enter() {
+      // The graphics programs are built in the background first. Drawing at once would freeze a weak phone while it waits for them.
+      labels.style.display = 'none';                                                     // the names have no place until the first frame
+      renderer.compileAsync(scene, camera).catch(() => {}).then(() => { ready = true; labels.style.display = ''; wake(); });
       enterTimer = setTimeout(() => { if (!disposed) prepare(); }, calm.matches ? 0 : 3500);   // after the opening camera move
       const h = home();
       if (calm.matches || touring) { frame(); return; }

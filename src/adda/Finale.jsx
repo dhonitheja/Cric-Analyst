@@ -14,7 +14,7 @@ function Vote({ s, me, send }) {
 function Paper({ s, me, list }) {
   const people = s.order.filter(id => !s.banned.includes(id)), [who, setWho] = useState(me), [shape, setShape] = useState('story'), [pic, setPic] = useState(null), [said, setSaid] = useState(''), id = people.includes(who) ? who : people[0], x = useMemo(() => person(s, id), [s, id]);
   const won = list.filter(a => a.kind === 'friend' && a.who.includes(id)).map(a => a.name), text = `The Auction Times${s.source === 'demo' ? ' (rehearsal, fictional auction)' : ''}: ${headline(x, s)}. ${verdict(x)}`;
-  useEffect(() => { let alive = true, url; setPic(null); paper(x, s, won, shape).then(b => { if (!alive || !b) return; url = URL.createObjectURL(b); setPic({ url, file: new File([b], `auction-times-${shape}.png`, { type: 'image/png' }) }); }).catch(() => alive && setSaid('This browser could not print the paper as a picture.')); return () => { alive = false; if (url) URL.revokeObjectURL(url); }; }, [x, shape, won.join()]);
+  useEffect(() => { let alive = true, url; setPic(null); paper(x, s, won, shape).then(b => { if (!alive || !b) return; url = URL.createObjectURL(b); setPic({ url, file: new File([b], `auction-times-${shape}.png`, { type: 'image/png' }) }); }).catch(() => alive && setSaid('This browser could not print the paper as a picture.')); return () => { alive = false; if (url) setTimeout(() => URL.revokeObjectURL(url), 6e4); }; }, [x, shape, won.join()]);
   const share = async () => { try { await navigator.share(navigator.canShare?.({ files: [pic.file] }) ? { files: [pic.file], text } : { text }); } catch { /* closed without sharing */ } };
   return (
     <section className="paper-wrap">

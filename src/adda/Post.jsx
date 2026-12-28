@@ -4,10 +4,9 @@ import { COLOURS } from '../shared/Art.jsx';
 import { KINDS, about, frame, isReel, original } from './links.js';
 import { useMeme } from './useMeme.js';
 
-const seen = new Map(), GONE = [400, 401, 403, 404];
-/** Creator and title from the platform. gone: private, deleted or not allowed elsewhere. Any other failure only means no name to show. */
+const seen = new Map(), GONE = [404, 410];   // 400, 401 and 403 can be a passing refusal, so then the player itself speaks
+/** Creator and title from the platform. gone: deleted, or private. Any other failure only means no name to show. */
 const look = m => { const url = about(m); if (!url) return Promise.resolve({}); if (!seen.has(url)) seen.set(url, fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(async r => (r.ok ? r.json().then(d => ({ by: String(d.author_name ?? '').slice(0, 60), title: m.kind === 'x' ? '' : String(d.title ?? '').slice(0, 120) })) : { gone: GONE.includes(r.status) })).catch(() => { seen.delete(url); return {}; })); return seen.get(url); };
-const STILL = { video: m => `https://i.ytimg.com/vi/${m.id}/hqdefault.jpg`, short: m => `https://i.ytimg.com/vi/${m.id}/hqdefault.jpg`, giphy: m => `https://media.giphy.com/media/${m.id}/giphy_s.gif` };
 const PLAY = { reel: 'Play Reel', short: 'Play Short', video: 'Play video', insta: 'Show post', x: 'Show post', giphy: 'Play GIF', tenor: 'Play GIF' }, ORIGIN = { x: 'https://platform.twitter.com', reel: 'https://www.instagram.com', insta: 'https://www.instagram.com' };
 
 /** Instagram and X say how tall their card is. Only that number is read, only from their own address and this frame. */
@@ -23,17 +22,15 @@ function Player({ m, onClose }) {
   }, [m]);
   return <><iframe ref={box} className={`frame ${m.kind}`} style={h ? { height: h, aspectRatio: 'auto' } : undefined} src={frame(m)} title={`${KINDS[m.kind][0]}, played by ${KINDS[m.kind][1]}`} loading="lazy" scrolling={m.kind === 'x' ? 'no' : undefined} referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation" allow={['short', 'video'].includes(m.kind) ? 'autoplay; encrypted-media; picture-in-picture; fullscreen' : 'encrypted-media; fullscreen'} /><p className="embed-foot"><button type="button" onClick={onClose}>Close</button><a href={original(m)} target="_blank" rel="noopener noreferrer nofollow">Open original</a><span>Nothing showing? It may be private or deleted.</span></p></>;
 }
+/** Until somebody presses Play, no outside site is contacted: it would learn the address of everyone who only scrolls past. */
 function Embed({ m }) {
-  const [on, setOn] = useState(false), [info, setInfo] = useState({}), [near, setNear] = useState(false), [still, setStill] = useState(true), box = useRef(null);
-  useEffect(() => { if (!('IntersectionObserver' in window)) { setNear(true); return; } const o = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting)) { setNear(true); o.disconnect(); } }, { rootMargin: '200px' }); o.observe(box.current); return () => o.disconnect(); }, []);
-  useEffect(() => { if (!near) return; let ok = true; look(m).then(x => ok && setInfo(x)); return () => { ok = false; }; }, [near, m]);
-  const [name, by] = KINDS[m.kind];
-  if (on) return <div className="embed"><Player m={m} onClose={() => setOn(false)} /></div>;
-  if (info.gone) return <LinkCard m={m} text={`This ${name} is private, deleted or not allowed on other sites.`} />;
+  const [on, setOn] = useState(false), [info, setInfo] = useState({}), [name, by] = KINDS[m.kind];
+  useEffect(() => { if (!on) return; let ok = true; look(m).then(x => ok && setInfo(x)); return () => { ok = false; }; }, [on, m]);
+  if (info.gone) return <LinkCard m={m} text={`This ${name} is private or deleted.`} />;
+  if (on) return <div className="embed"><Player m={m} onClose={() => setOn(false)} />{(info.title || info.by) && <p className="embed-foot">{info.title && <span>{info.title}</span>}{info.by && <span className="maker">By {info.by}</span>}</p>}</div>;
   return (
-    <div className={`embed facade ${m.kind} ${isReel(m) ? 'tall' : ''}`} ref={box}>
-      {near && still && STILL[m.kind] && <img src={STILL[m.kind](m)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setStill(false)} />}
-      <div><b>{name}</b>{info.title && <p>{info.title}</p>}{info.by && <p className="maker">By {info.by}</p>}<button type="button" className="gold" onClick={() => setOn(true)}>{PLAY[m.kind]}</button><small>Plays inside {by}&rsquo;s own player.</small><a href={original(m)} target="_blank" rel="noopener noreferrer nofollow">Open original</a></div>
+    <div className={`embed facade ${m.kind} ${isReel(m) ? 'tall' : ''}`}>
+      <div><b>{name}</b>{info.title && <p>{info.title}</p>}{info.by && <p className="maker">By {info.by}</p>}<button type="button" className="gold" onClick={() => setOn(true)}>{PLAY[m.kind]}</button><small>Plays inside {by}&rsquo;s own player, which then sees your visit.</small><a href={original(m)} target="_blank" rel="noopener noreferrer nofollow">Open original</a></div>
     </div>
   );
 }

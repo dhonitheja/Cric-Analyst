@@ -3,6 +3,8 @@
    The feed, or a small adapter in front of it, answers with amounts in lakh:
    { "at": ISO time, "lot": { "player", "role", "overseas", "base", "bid", "team" } or null, "sold": [{ "player", "role", "overseas", "base", "price", "team" }] }   price 0 is unsold.
    Anything else is dropped. Never invents a value. */
+import { refuse } from './match-day.mjs';
+
 const TEAMS = ['csk', 'dc', 'gt', 'kkr', 'lsg', 'mi', 'pbks', 'rcb', 'rr', 'srh'], ROLES = ['bat', 'bowl', 'all', 'keep'];
 const money = v => (Number.isInteger(v) && v > 0 && v <= 10000 ? v : 0);
 const player = x => (typeof x?.player === 'string' && x.player.trim() ? { name: x.player.trim().slice(0, 40), role: ROLES.includes(x.role) ? x.role : 'bat', overseas: x.overseas === true } : null);
@@ -15,7 +17,8 @@ export function read(d) {
   };
 }
 const say = (body, status = 200, age = 3) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${age}` } });
-export default async () => {
+export default async req => {
+  const no = refuse(req); if (no) return no;
   const url = process.env.AUCTION_FEED_URL, token = process.env.AUCTION_FEED_TOKEN;
   if (!url) return say({ off: true }, 200, 300);
   try {

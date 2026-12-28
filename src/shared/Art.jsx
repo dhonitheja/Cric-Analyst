@@ -9,9 +9,14 @@ export const COLOURS = {
 export const LOOKS = ['Plain', 'Hoops', 'Sash', 'Stripes'];
 const SHIRT = 'M34 12 L14 22 L4 46 L20 53 L24 44 V108 H96 V44 L100 53 L116 46 L106 22 L86 12 C80 21 40 21 34 12Z';
 
+/** The first name, whole, and the size at which it fits between the sleeves: 68 units. The numbers are Barlow's own letter widths, rounded up; other alphabets are counted as wide. */
+export const shirtName = name => {
+  const text = name.trim().split(/\s+/)[0].toUpperCase(), wide = [...text.normalize('NFD').replace(/\p{Mn}/gu, '')].reduce((n, x) => n + (x === 'W' ? .7 : x === 'M' ? .56 : 'I1.'.includes(x) ? .29 : /[ -~]/.test(x) ? .52 : 1.1), 0);
+  return [text, Math.min(14, Math.floor(680 / (wide || 1)) / 10)];
+};
 /** The back of a shirt: your avatar. */
 export function Jersey({ team = 'mi', name = '', number = '', look = 0, colours, className = '', label }) {
-  const [main, second, ink] = colours ?? COLOURS[team] ?? COLOURS.mi, id = `j${team}${look}${main.slice(1)}`, short = name.split(' ')[0].slice(0, 11);
+  const [main, second, ink] = colours ?? COLOURS[team] ?? COLOURS.mi, id = `j${team}${look}${main.slice(1)}`, [short, size] = shirtName(name);
   return (
     <svg className={`jersey ${className}`} viewBox="0 0 120 116" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
       <clipPath id={id}><path d={SHIRT} /></clipPath>
@@ -26,7 +31,7 @@ export function Jersey({ team = 'mi', name = '', number = '', look = 0, colours,
       </g>
       <path d={SHIRT} fill="none" stroke="#0005" strokeWidth="1.5" strokeLinejoin="round" />
       <g fill={ink} stroke={main} strokeWidth="3" paintOrder="stroke" textAnchor="middle" fontFamily="Barlow, sans-serif" fontWeight="700">
-        <text x="60" y="40" fontSize={short.length > 8 ? 11 : 14}>{short.toUpperCase()}</text>
+        <text x="60" y="40" fontSize={size}>{short}</text>
         <text x="60" y="86" fontSize="46">{number === '' ? '' : String(number).slice(0, 3)}</text>
       </g>
     </svg>

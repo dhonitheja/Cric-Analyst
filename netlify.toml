@@ -13,3 +13,16 @@
   for = "/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# What other sites may do with these pages, and what these pages may load. GitHub Pages cannot send headers, so this protects Netlify only.
+# The long list only reports to the browser's console for now, so that a missing entry breaks nothing. When a release has shown no reports,
+# move it into Content-Security-Policy. The hash is the small theme script in each page's head: tests/test_site_headers.py recomputes it.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Content-Security-Policy = "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'"
+    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' 'sha256-qRQY+98UzATzkGbPoX5FNSSp7LKR57NFaGUFtzxBTyQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.open-meteo.com https://graph.facebook.com https://www.youtube.com https://publish.x.com; frame-src https://www.instagram.com https://platform.twitter.com https://www.youtube-nocookie.com https://giphy.com https://tenor.com https://app.netlify.com; base-uri 'self'; object-src 'none'; form-action 'self'"

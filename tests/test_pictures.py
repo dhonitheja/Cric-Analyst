@@ -1,5 +1,6 @@
 """The pictures and links people send: drawn in a real browser, in both styles and shapes, with short and very long names."""
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -40,3 +41,57 @@ def test_no_text_in_a_picture_touches_other_text_a_line_or_the_edge(tmp_path):
         assert got["foot"] == foot.format(rules[name]) and got["file"] == ["scorecard-story.png", "scorecard-square.png", "scorecard-square.png", "scorecard-story.png"], (name, got)
         tense = name in ("short", "long", "wide")
         assert got["last"] == tense and got["said"] == [tense, tense], (name, got)
+
+
+def test_the_download_link_works_while_a_new_picture_is_being_drawn(tmp_path):
+    links = json.loads(subprocess.run(["node", "--input-type=module", "-"], input=f"import * as R from {json.dumps(RECORD)};{LINKS}", capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    r = drive(tmp_path, f"const link = {json.dumps(links['short'])};" + r"""
+      await cmd('Page.navigate', { url: site + '/result.html#r=' + link }); await until(`document.querySelector('.share-pic img')`);
+      const size = async url => (await cmd('Runtime.evaluate', { expression: `fetch(${JSON.stringify(url)}).then(r => r.blob()).then(b => b.size, () => 0)`, awaitPromise: true })).result.result.value;
+      // Download must not move: with the page at its end, and with the buttons in the middle of the screen
+      const old = await js(`return document.querySelector('.share a[download]').href`), moves = [];
+      const pick = n => js(`window.last = document.querySelector('.share a[download]').href; [...document.querySelectorAll('.share .tabs button')].find(b => b.innerText === '${n}').click()`), top = () => js(`return document.querySelector('.share a[download]').getBoundingClientRect().top`);
+      await pick('Square'); await nap(50); out.during = await size(await js(`return document.querySelector('.share a[download]').href`)) > 1000; await until(`document.querySelector('.share a[download]').href !== last`); out.after = await size(old) > 1000;
+      for (const width of [1280, 390]) { await cmd('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: width < 500 });
+        for (const place of [`scrollTo({ top: 1e6, behavior: 'instant' })`, `document.querySelector('.share-do').scrollIntoView({ block: 'center', behavior: 'instant' })`]) for (const n of ['Story', 'Square']) {
+          await js(place); await nap(250); const y = await top(); await pick(n); await until(`document.querySelector('.share a[download]').href !== last && document.querySelector('.share-pic img').complete`); await nap(150); moves.push(Math.round(await top() - y)); } }
+      out.moves = moves;""")
+    assert r == {"during": True, "after": True, "moves": [0] * 8}
+
+
+def test_download_pressed_while_switching_saves_the_chosen_picture_once(tmp_path):
+    links = json.loads(subprocess.run(["node", "--input-type=module", "-"], input=f"import * as R from {json.dumps(RECORD)};{LINKS}", capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    r = drive(tmp_path, f"const link = {json.dumps(links['short'])};" + r"""
+      await cmd('Page.navigate', { url: site + '/result.html#r=' + link }); await until(`document.querySelector('.share-pic img')`);
+      // every download the page really starts, with the size of the picture in it
+      await js(`window.saved = []; addEventListener('click', e => { const a = e.target.closest('a[download]'); if (!a || e.defaultPrevented) return; e.preventDefault(); const i = new Image(); i.onload = () => saved.push([a.download, i.naturalWidth, i.naturalHeight]); i.src = a.href; })`);
+      const tap = names => js(`for (const n of ${JSON.stringify(names)}) { if (n === 'Download picture') document.querySelector('.share a[download]').click(); else [...document.querySelectorAll('.share .tabs button')].find(b => b.innerText === n).click(); }`), shot = async names => { await js(`saved.length = 0`); for (const n of names) { await tap([n]); await nap(8); } await until(`saved.length`); await nap(1500); return js(`return saved`); };
+      const D = 'Download picture';
+      const url = () => js(`return document.querySelector('.share a[download]').href`), late = async gap => { await js(`saved.length = 0`); const u = await url(); await tap([(await js(`return document.querySelector('.share-pic img').className`)) === 'story' ? 'Square' : 'Story']); await tap([D]); await until(`document.querySelector('.share a[download]').href !== '${u}'`); await nap(gap); await tap([D]); await nap(700); return js(`return saved.length`); };
+      out.late = []; for (const gap of [0, 60, 150, 250, 310, 400]) out.late.push(await late(gap)); await tap(['Square']); await nap(1200);
+      // drawing takes a second here, so every press below comes while the chosen picture is not there yet
+      await js(`const real = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (...a) { setTimeout(() => real.apply(this, a), 1000); }`);
+      out.square = await shot(['Square', D]); out.story = await shot(['Story', D]); out.rapid = await shot(['Square', 'Story', 'Square', 'Story', 'Square', D]); out.twice = await shot(['Story', D, D]); out.changed = await shot(['Square', D, 'Story']); out.back = await shot(['Square', 'Story', D, 'Square', 'Story']); out.calm = await shot([D]);""")
+    square, story = [["scorecard-square.png", 1080, 1080]], [["scorecard-story.png", 1080, 1920]]
+    assert r == {"square": square, "story": story, "rapid": square, "twice": story, "changed": story, "back": story, "calm": story, "late": [1] * 6}
+
+
+def test_the_finish_screen_draws_its_picture_once():
+    game = Path(__file__).resolve().parent.parent / "src" / "game" / "GameApp.jsx"
+    assert "const card = useMemo(" in game.read_text(encoding="utf-8")
+
+
+def test_every_letter_shape_a_picture_uses_is_loaded_first():
+    text = (Path(__file__).resolve().parent.parent / "src" / "shared" / "share.js").read_text(encoding="utf-8")
+    loaded = set(re.findall(r"'(\d+) \d+px (\w+)'", text.split("FONTS = [")[1].split("]")[0]))
+    used = set(re.findall(r"(\d00) (?:#|\d+|\$\{[^}]*\})px (\w+)", text.split("export const STYLES")[1].split("FONTS = [")[1].split("]", 1)[1]))
+    assert used and used <= loaded
+
+
+def test_a_whole_first_name_stays_between_the_sleeves(tmp_path):
+    names = ["Ann", "Wwwwwwwwwwwwwwwwww", "Mmmmmmmmmmmmmmmmmm", "Venkatanarasimharaj", "Christopher Lee", "\u0c35\u0c46\u0c02\u0c15\u0c1f\u0c47\u0c36\u0c4d", "\u00c9lodie"]
+    r = drive(tmp_path, f"const names = {json.dumps(names)};" + r"""
+      await cmd('Page.navigate', { url: site + '/profile.html' }); await until(`document.readyState === 'complete'`); out.names = [];
+      for (const name of names) { await js(`window.old = true; localStorage.player = ${JSON.stringify(JSON.stringify({ name: '@', team: 'mi', number: '188' })).replace('@', name)}`); await cmd('Page.reload'); await until(`!window.old && document.fonts.check('700 14px Barlow') && [...document.querySelectorAll('.jersey text')].some(t => t.getComputedTextLength() > 8 && t.textContent && !/^[0-9]+$/.test(t.textContent))`);
+        out.names.push(await js(`const t = [...document.querySelectorAll('.jersey text')].find(t => t.textContent && !/^[0-9]+$/.test(t.textContent)); return [t.textContent, t.getComputedTextLength() <= 71]`)); }""")
+    assert r["names"] == [[n.split(" ")[0].upper(), True] for n in names]
