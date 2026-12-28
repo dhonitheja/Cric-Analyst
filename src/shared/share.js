@@ -1,7 +1,7 @@
 /* Draws a finished match as a picture: a newspaper front page or a broadcast scorecard, upright for a story or square for a feed. */
 import { COLOURS } from './Art.jsx';
 import { hero, highlights } from './record.js';
-import { frontPage } from './lines.js';
+import { frontPage, slogan } from './lines.js';
 import { GAMES, overText } from '../engine/sim.js';
 
 export const STYLES = { paper: 'Newspaper', tv: 'Scorecard' }, SHAPES = { story: 'Story', square: 'Square' };
@@ -30,6 +30,7 @@ export async function poster(m, { style = 'paper', shape = 'story', shirts = [],
   const art = await Promise.all(shirts.map(picture)), W = 1080, H = shape === 'story' ? 1920 : 1080, tall = shape === 'story', el = document.createElement('canvas'), c = el.getContext('2d');
   el.width = W; el.height = H; c.textBaseline = 'alphabetic';
   const page = frontPage(m), top = hero(m), first = m.sides[m.first], second = m.sides[1 - m.first], notes = highlights(m).slice(0, tall ? 4 : 1), date = new Date(m.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  const talk = slogan(m.overs ?? (m.mode === 'gully' ? 0 : GAMES[m.mode].overs));                       // a shared link does not say how long a gully match was
   const between = tally ? `Head-to-head: ${tally[0]}\u2013${tally[1]}` : '';
   if (style === 'paper') {
     const pad = 64, w = W - pad * 2, ink = '#1d1a14';
@@ -48,11 +49,11 @@ export async function poster(m, { style = 'paper', shape = 'story', shirts = [],
     y += box + (tall ? 44 : 30);
     for (const s of [first, second]) { c.fillStyle = ink; c.textAlign = 'left'; c.font = `700 ${tall ? 54 : 42}px Barlow`; c.fillText(s.name, pad, y + 34); c.textAlign = 'right'; c.font = `600 ${tall ? 50 : 40}px Plex`; c.fillText(`${s.runs}/${s.wickets} (${overText(s.balls)})`, W - pad, y + 34); rule(y + 52, 2); y += tall ? 84 : 66; }
     if (tall) { y += 14; for (const t of [`Player of the match: ${top.name}, ${top.why}`, ...notes]) { c.fillStyle = '#3f382b'; y = fit(c, `${t}.`, pad, y, w, { max: 36, lines: 2, font: '500 #px Inter', gap: 1.25 }) + 10; } }
-    c.fillStyle = ink; rule(H - (tall ? 130 : 78), 3); c.font = `700 ${tall ? 40 : 32}px Barlow`; c.textAlign = 'left'; c.fillText(between || 'Big Talk. Two Overs.', pad, H - (tall ? 76 : 34)); c.textAlign = 'right'; c.fillStyle = '#c53524'; c.fillText('IPL AI Analyst', W - pad, H - (tall ? 76 : 34));
+    c.fillStyle = ink; rule(H - (tall ? 130 : 78), 3); c.font = `700 ${tall ? 40 : 32}px Barlow`; c.textAlign = 'left'; c.fillText(between || talk, pad, H - (tall ? 76 : 34)); c.textAlign = 'right'; c.fillStyle = '#c53524'; c.fillText('IPL AI Analyst', W - pad, H - (tall ? 76 : 34));
   } else {
     const sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#080d16'); sky.addColorStop(1, '#17304a'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
     for (const x of [130, 950]) { const g = c.createRadialGradient(x, 60, 4, x, 60, 640); g.addColorStop(0, 'rgba(255,240,200,.5)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-    c.fillStyle = '#ff7628'; let y = fit(c, 'Big Talk. Two Overs.', W / 2, tall ? 110 : 44, W - 160, { max: tall ? 74 : 54, lines: 1, font: '900 #px Fraunces', center: true });
+    c.fillStyle = '#ff7628'; let y = fit(c, talk, W / 2, tall ? 110 : 44, W - 160, { max: tall ? 74 : 54, lines: 1, font: '900 #px Fraunces', center: true });
     c.fillStyle = '#d3dae3'; c.font = '500 30px Inter'; c.fillText(`${GAMES[m.mode].name}, ${date}`, W / 2, y + 40); y += tall ? 110 : 66;
     const row = tall ? 300 : 238, k = [m.first, 1 - m.first];
     [first, second].forEach((s, i) => {

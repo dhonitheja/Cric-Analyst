@@ -5,6 +5,8 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 FILES = {"E": "adda/engine.js", "R": "adda/room.js", "N": "engine/clubLink.js", "K": "community/club.js", "V": "shared/saved.js", "S": "shared/safe.js", "C": "shared/copy.js"}
 HEAD = """
@@ -13,6 +15,17 @@ globalThis.localStorage = new Proxy({ getItem: k => (Object.hasOwn(box, k) ? box
 const nap = ms => new Promise(r => setTimeout(r, ms)), until = async (f, most = 8000) => { for (const t = Date.now(); Date.now() - t < most && !f();) await nap(10); return !!f(); };
 const who = async () => { const p = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']), pub = Buffer.from(await crypto.subtle.exportKey('raw', p.publicKey)).toString('base64'); return { id: Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pub))).subarray(0, 10).toString('hex'), pub, key: p.privateKey }; };
 const copy = x => JSON.parse(JSON.stringify(x)), T = 1.7e12;
+"""
+
+# Time that belongs to the test. It moves on to the next timer only when everything started so far, signatures included, is done, so a busy
+# computer changes nothing. Work that takes time on a real phone is not counted: a test that wants a slow network says so itself.
+CLOCK = """
+const turn = setImmediate, waits = new Map(); let at_ = 1.8e12, last_ = 0, works = 0, line_ = Promise.resolve(), seed_ = 1;
+Date.now = () => at_; Math.random = () => (seed_ = seed_ * 16807 % 2147483647) / 2147483647;
+globalThis.setTimeout = (f, ms = 0) => { waits.set(++last_, { at: at_ + Math.max(0, ms), f }); return last_; }; globalThis.clearTimeout = globalThis.clearInterval = id => { waits.delete(id); };
+globalThis.setInterval = (f, ms) => { const id = ++last_, again = () => waits.set(id, { at: at_ + ms, f: () => { again(); f(); } }); again(); return id; };
+for (const k of ['digest', 'sign', 'verify', 'encrypt', 'decrypt', 'importKey', 'exportKey', 'generateKey', 'deriveKey', 'deriveBits']) { const f = crypto.subtle[k].bind(crypto.subtle); crypto.subtle[k] = (...a) => { works++; const p = line_.then(() => f(...a)); line_ = p.then(() => {}, () => {}); return p.finally(() => { works--; }); }; }
+(async () => { for (;;) { do for (let i = 0; i < 4; i++) await new Promise(turn); while (works); let id = 0; for (const [k, w] of waits) if (!id || w.at < waits.get(id).at) id = k; if (!id) continue; const { at, f } = waits.get(id); waits.delete(id); at_ = Math.max(at_, at); f(); } })();
 """
 
 
@@ -101,8 +114,8 @@ def test_a_match_card_that_pages_cannot_draw_is_refused():
 # ---------- one host at a time ----------
 
 # A relay in this process. Two copies of everything, small delays, and as much loss as a test asks for. Tabs of one browser share its locks and its storage.
-NET = """const nets = []; let drop = 0, carried = 0; const relay = (url, topic, { up, hear }) => { const me = { url, topic, hear, on: true }; nets.push(me); setTimeout(() => me.on && up(), 5);
-  return { send: (to, b) => { if (!me.on) return; if (url === 'a') carried += b.length; for (const x of nets) if (x.on && x.url === url && x.topic === to && Math.random() >= drop) setTimeout(() => x.on && x.hear(b), Math.random() * 12); }, close: () => { me.on = false; } }; };
+NET = """const nets = []; let drop = 0, carried = 0, far = 0; const relay = (url, topic, { up, hear }) => { const me = { url, topic, hear, on: true }; nets.push(me); setTimeout(() => me.on && up(), 5);
+  return { send: (to, b) => { if (!me.on) return; if (url === 'a') carried += b.length; for (const x of nets) if (x.on && x.url === url && x.topic === to && Math.random() >= drop) setTimeout(() => x.on && x.hear(b), far + Math.random() * 12); }, close: () => { me.on = false; } }; };
 function browserLocks() { const held = new Map(), line = new Map(), api = { asleep: false, request(name, how, f) { if (!f) { f = how; how = {}; } return new Promise((ok, no) => {
     const run = () => { const mine = {}; mine.lose = () => { if (!api.asleep) no(new Error('AbortError')); }; held.set(name, mine); Promise.resolve(f({ name })).then(ok, no).finally(() => { if (held.get(name) === mine) { held.delete(name); line.get(name)?.shift()?.(); } }); };
     if (how.steal) { held.get(name)?.lose(); run(); } else if (!held.has(name)) run(); else if (how.ifAvailable) Promise.resolve(f(null)).then(ok, no);
@@ -124,7 +137,7 @@ def test_a_second_tab_watches_and_can_take_over_in_the_middle_of_a_sale():
       await two.x.takeOver(); await until(() => two.st === 'live'); out.after = [two.st, one.st, two.s.lot.player.name]; out.old = !!await one.x.send({ k: 'sold', team: 'rcb', amount: 999 });
       out.sale = await two.x.send({ k: 'sold', team: 'mi', amount: 400 }); await until(() => sold(G) === 'One,Two' && sold(one) === 'One,Two'); out.all = [sold(G), sold(one), sold(two)]; out.tip = G.s.tips[2]?.[G.me.id]?.price; out.guest = [G.st, await G.x.send({ k: 'say', text: 'hi' })];
       one.x.close(); await nap(50); out.saved = saved().log.filter(e => e.b.k === 'sold').length; const three = open(me, true, { locks }); await until(() => three.st === 'other'); two.x.close(); out.next = await until(() => three.st === 'live'); out.goes = [await sell(three, 'Three'), sold(three)];
-      console.log(JSON.stringify(out)); process.exit(0);""")
+      console.log(JSON.stringify(out)); process.exit(0);""", 150)
     assert r["watching"] == "other" and r["sees"] == "One" and r["refused"] and r["lines"] == 0 and r["follows"]
     assert r["after"] == ["live", "other", "Two"] and r["old"] and r["sale"] == "" and r["all"] == ["One,Two"] * 3 and r["tip"] == 400 and r["guest"] == ["live", ""]
     assert r["saved"] == 2 and r["next"] and r["goes"] == ["", "One,Two,Three"]
@@ -226,16 +239,41 @@ def test_parties_on_a_bad_network_all_end_alike():
     assert crowd(4, runs, .3) == [[True, [], True, True, True, True]] * runs
 
 
-def test_joining_costs_at_most_two_copies_of_the_history():
-    r = node(NET + """
+def joining(far):
+    """Somebody new opens a party or a club of 480 entries. How many times over is the whole history sent? far: ms a message is on its way."""
+    return node(CLOCK + NET + f"far = {far};" + """
       const say = i => `A message of an ordinary length about the auction, number ${i}`, out = {}, all = [];
       for (const n of [5, 10, 20]) { nets.length = 0; const h = await who(), log = [], add = b => log.push({ seq: log.length + 1, by: h.id, at: T + log.length, b }); add({ k: 'room', name: 'Hall', source: 'manual', purse: 0, squads: false, lock: 0 }); add({ k: 'me', name: 'H', team: '' }); while (log.length < 480) add({ k: 'say', text: say(log.length) });
-        const p = () => mem({ log: copy(log) }), H = open(h, true, { store: { ...p(), keep: () => true }, beat: 4000 }), G = await Promise.all(Array.from({ length: n - 2 }, async () => open(await who(), false, { store: p(), beat: 4000 }))); await until(() => [H, ...G].every(o => o.st === 'live')); await nap(500); carried = 0; const J = open(await who(), false, { beat: 4000 }), ok = await until(() => J.s.seq === 480); await nap(800); out['party' + n] = [ok, +(carried / JSON.stringify(log).length).toFixed(2)]; [H, J, ...G].forEach(o => o.x.close()); await nap(30); }
-      for (const n of [2, 5, 10]) { nets.length = 0; const people = await Promise.all(Array.from({ length: n }, who)), old = people.slice(1), book = new N.Notebook('ABCDEF'); for (const m of old) await book.make(m, { k: 'me', name: m.id.slice(0, 6), team: 'mi' }); while (book.all.length < 480) await book.make(old[book.all.length % old.length], { k: 'say', room: 'pavilion', text: say(book.all.length) });
+        const p = () => mem({ log: copy(log) }), H = open(h, true, { store: { ...p(), keep: () => true }, beat: 4000 }), G = await Promise.all(Array.from({ length: n - 2 }, async () => open(await who(), false, { store: p(), beat: 4000 }))); await until(() => [H, ...G].every(o => o.st === 'live')); await nap(500 + far * 4); carried = 0; const J = open(await who(), false, { beat: 4000 }), ok = await until(() => J.s.seq === 480, 30000); await nap(800 + far * 4); out['party' + n] = [ok, +(carried / JSON.stringify(log).length).toFixed(2)]; [H, J, ...G].forEach(o => o.x.close()); await nap(30); }
+      for (const n of [2, 5, 10]) { nets.length = 0; const people = (await Promise.all(Array.from({ length: n }, who))).sort((a, b) => (a.id < b.id ? -1 : 1)), old = people.slice(1), book = new N.Notebook('ABCDEF'); for (const m of old) await book.make(m, { k: 'me', name: m.id.slice(0, 6), team: 'mi' }); while (book.all.length < 480) await book.make(old[book.all.length % old.length], { k: 'say', room: 'pavilion', text: say(book.all.length) });
         const raw = JSON.stringify(book.all), club = (me, has) => { for (const k of Object.keys(box)) delete box[k]; if (has) { box['club:ABCDEF'] = raw; box['club:ABCDEF:mark'] = S.print(raw); } const o = { l: [] }; o.x = N.openClub('ABCDEF', { change: l => { o.l = l; }, online() {}, state() {} }, { relays: ['a', 'b'], relay, me: Promise.resolve(me), beat: 2000, locks: null }); return o; };
-        const G = old.map(m => club(m, true)); await nap(500); carried = 0; const J = club(people[0], false), ok = await until(() => J.l.length === 480); await nap(600); out['club' + n] = [ok, +(carried / raw.length).toFixed(2)]; [J, ...G].forEach(o => o.x.close()); await nap(30); }
-      console.log(JSON.stringify(out)); process.exit(0);""")
+        const G = old.map(m => club(m, true)); await nap(500 + far * 4); carried = 0; const J = club(people[0], false), ok = await until(() => J.l.length === 480, 30000); await nap(600 + far * 4); out['club' + n] = [ok, +(carried / raw.length).toFixed(2)]; [J, ...G].forEach(o => o.x.close()); await nap(30); }
+      console.log(JSON.stringify(out)); process.exit(0);""", 150)
+
+
+def test_a_page_that_came_before_the_first_one_counts_only_if_it_is_from_the_host():
+    # somebody else's fifth event reaches a newcomer before the host's first four
+    r = node(CLOCK + NET + """
+      const words = async (me, texts) => { const H = open(me, true); await H.x.send({ k: 'room', name: 'Hall' }); await H.x.send({ k: 'me', name: 'Host' }); for (const text of texts) await H.x.send({ k: 'say', text }); return H; };
+      const a = await who(), b = await who(), other = await words(b, ['x', 'y', 'z']), log = copy(saved().log); other.x.close(); await nap(50); for (const k of Object.keys(box)) delete box[k];
+      const H = await words(a, ['one', 'two']), mine = copy(saved()); H.x.close(); await nap(50); for (const k of Object.keys(box)) delete box[k];
+      const G = open(await who(), false, { beat: 4000 }); await nap(50); const deaf = (u, t, on) => relay(u, t, { up: on.up, hear() {} }), X = open(b, true, { relay: deaf, store: mem({ log }), beat: 60000 }); await nap(100); const early = G.s.seq; X.x.close(); await nap(50);
+      open(a, true, { store: mem(mine), beat: 4000 }); const ok = await until(() => G.s.seq === 4, 30000); await nap(9000);
+      console.log(JSON.stringify([log.length, mine.log.length, early, ok, G.s.chat.map(m => m.text), G.note])); process.exit(0);""")
+    assert r == [5, 4, 0, True, ["one", "two"], ""]                              # a note would say that the list had to be read again
+
+
+@pytest.mark.parametrize("far", [0, 100])
+def test_joining_costs_at_most_two_copies_of_the_history(far):
+    r = joining(far)
     assert len(r) == 6 and all(ok and cost <= 2 for ok, cost in r.values()), r
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="known: with half a second of delay the history is sent again while the first copy is on its way. Clubs and parties stay paused until a server hands it out")
+def test_joining_over_a_slow_network_costs_at_most_two_copies():
+    r = joining(500)
+    assert all(ok for ok, _ in r.values()), r
+    assert all(cost <= 2 for _, cost in r.values()), r
 
 
 # ---------- clubs: joining and writing ----------

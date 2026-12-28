@@ -59,7 +59,7 @@ export function highlights(m) {
     if (s.golden) list.push(`${s.golden === 1 ? 'A golden duck' : `${s.golden} golden ducks`} for ${s.name}`);
     if (/W W/.test(run)) list.push(`${m.sides[1 - i].name} took wickets with consecutive balls`);
   });
-  if (m.lastBall && m.winner !== null) list.push('It went to the last ball');
+  if (m.lastBall && m.winner !== null && Math.abs(m.sides[0].runs - m.sides[1].runs) <= 6) list.push('It went to the last ball');
   return list;
 }
 

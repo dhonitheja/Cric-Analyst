@@ -132,3 +132,47 @@ def test_the_opening_line_is_true_whatever_the_number_of_overs():
     # nets are three overs, a super over is one, and a gully match can be one to five
     lines = js("return L.ALL.filter(x => x.event === 'start').map(x => x.text);")
     assert len(lines) >= 6 and not [x for x in lines if re.search(r"\b(\d+|one|two|three|innings|do over|rendu)\b", x, re.I)]
+
+
+def test_the_closing_line_follows_the_real_margin():
+    r = js("""const end = (overs, first, second) => { const s = go({ mode: 'gully', overs, wickets: 3, house: { last: false } }), play = (s, balls) => balls.reduce((x, r) => { while (x.phase === 'bowler') x = C.next(x, { k: 'bowler', by: 1 - x.bat, id: 'b' + (x.score[x.bat].bowlers.length % 2) + x.bat }); return x.phase === 'over' ? x : ball(x, r); }, s);
+          const e = play(play(s, first), second); return [e.phase, e.result.text, e.phase === 'over' && L.endOf(e.result, overs)]; }, r = l => l.map(runs => ({ runs })), W = { wicket: 'bowled' };
+        return [end(1, r([6, 6, 6, 6, 6, 0]), r([1, 1, 0, 0, 0, 0])), end(1, r([6, 1, 0, 0, 0, 0]), r([1, 0, 0, 0, 0, 0])), end(1, r([6, 0, 0, 0, 0, 0]), r([1, 0, 0, 0, 0, 0])), end(1, r([6, 0, 0, 0, 0, 0]), r([4, 0, 0, 0, 0, 0])),
+          end(1, r([2, 0, 0, 0, 0, 0]), r([1, 0, 0, 0, 0, 0])), end(1, r([2, 0, 0, 0, 0, 0]), r([0, 0, 0, 0, 0, 3])), end(1, r([6, 0, 0, 0, 0, 0]), [W, W, ...r([6, 1])]), end(1, r([2, 0, 0, 0, 0, 0]), r([2, 0, 0, 0, 0, 0])),
+          end(1, r([6, 6, 0, 0, 0, 0]), [W, W, W]), end(2, r([6, 1, ...Array(10).fill(0)]), r(Array(12).fill(0))), end(2, r([6, 6, ...Array(10).fill(0)]), r(Array(12).fill(0)))];""")
+    assert r == [["over", "by 28 runs", "big"], ["over", "by 6 runs", "big"], ["over", "by 5 runs", "win"], ["over", "by 2 runs", "win"], ["over", "by 1 run", "close"], ["over", "by 3 wickets", "chase"], ["over", "by 1 wicket", "chase"],
+                 ["over", "Match tied", "tie"], ["over", "by 12 runs", "big"], ["over", "by 7 runs", "win"], ["over", "by 12 runs", "big"]]
+
+
+def test_a_joke_about_one_run_is_only_for_a_win_by_one_run():
+    # every line that any language and tone can say about a result, with and without the roast
+    r = js("""const out = {}; for (const e of ['close', 'win', 'big', 'chase', 'tie', 'last', 'dots']) for (const lang of Object.keys(L.LANGS)) for (const tone of Object.keys(L.TONES)) for (const roast of [false, true]) for (let i = 0; i < 40; i++) { const l = L.line(e, { lang, tone, roast }, { winner: 'WW', loser: 'LL', me: 'ME', them: 'TT' }, [], () => i / 40); (out[`${e} ${lang} ${tone}`] ??= new Set()).add(l?.raw ?? null); }
+        const own = (lang, raw) => L.ALL.find(x => x.text === raw)?.k.split(' ')[0]; return Object.entries(out).map(([k, s]) => [k, [...s], [...s].map(x => own('', x))]);""")
+    one_run = re.compile(r"\b(one run|lost by one|by one|ek run|okka parugu)\b|calculator is crying", re.I)
+    chase = re.compile(r"\b(chase|chased|target|lakshya\w*)\b", re.I)
+    assert len(r) == 63
+    for key, lines, langs in r:
+        event, lang, _ = key.split()
+        assert None not in lines, key
+        assert event == "dots" or set(langs) <= {lang, "roast"}, (key, langs)  # a result is always told in the language the player picked
+        for x in lines:
+            assert bool(one_run.search(x)) == (event == "close"), (key, x)
+            if event not in ("chase", "big"):
+                assert not chase.search(x), (key, x)
+        if event == "tie":
+            assert not [x for x in lines if "{winner}" in x or "{loser}" in x], key
+
+
+def test_the_last_ball_and_three_runs_are_told_as_they_are():
+    r = js("""return [L.alive(20, 14), L.alive(20, 13), ...[1, 2, 3].map(runs => L.eventOf({ runs, extra: '', wicket: '' }, [], 5)), L.line('three', { tone: 'savage' })];""")
+    assert r == [True, False, "one", "two", "three", None]
+
+
+def test_headlines_and_pictures_say_one_run_and_the_last_ball_only_when_true():
+    r = js("""const side = (name, runs) => ({ name, runs, sixes: 1, golden: 0, balls_: [], ducks: 0 }), card = (a, b, text, winner, lastBall = true) => ({ winner, text, lastBall, first: 0, sides: [side('Ann', a), side('Bob', b)] });
+        const front = [card(29, 1, 'by 28 runs', 0), card(20, 19, 'by 1 run', 0, false), card(19, 20, 'by 2 wickets', 1, false), card(20, 17, 'by 3 runs', 0)], rival = m => L.headline({ me: 'Ann', name: 'Bob', won: 1, lost: 0, played: 1, streak: { won: true, n: 1 }, games: [m] });
+        return [front.map(m => L.frontPage(m).deck), front.map(m => R.highlights(m).includes('It went to the last ball')), front.map(rival), [1, 2, 5, undefined].map(L.slogan)];""")
+    deck, last, rival, slogan = r
+    assert ["last ball" in d for d in deck] == last == [False, False, False, True] and ["scorebook" in d for d in deck] == [False, True, False, False]
+    assert ["One run" in x for x in rival] == [False, True, False, False]
+    assert slogan == ["Big Talk. One Over.", "Big Talk. Two Overs.", "Big Talk. Five Overs.", "Big Talk."]
