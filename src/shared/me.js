@@ -14,14 +14,15 @@ const whole = m => !!m && typeof m.id === 'string' && typeof m.mode === 'string'
 const COUNTS = ['extras', 'fours', 'sixes', 'dots', 'ducks', 'golden', 'took', 'lbw', 'stray', 'yorkers', 'worstOver'], SHOWN = { fours: '4', sixes: '6', dots: '0' };
 /** Fills in what a damaged match lacks: from its own balls and scores where they tell, or else with nothing. Returns the match, and whether something wrong was replaced, so the original has to be kept. */
 function mend(m) {
-  let wrong = false; const fix = (v, ok, or) => { if (v != null && ok(v)) return v; wrong ||= v != null; return or; }, text = v => typeof v === 'string' && !!v, small = v => count(v) && v >= 1 && v <= 5;
+  let wrong = false; const fix = (v, ok, or) => { if (v != null && ok(v)) return v; wrong ||= v != null; return or; }, text = v => typeof v === 'string' && !!v, yes = v => typeof v === 'boolean', small = v => count(v) && v >= 1 && v <= 5;
   const sides = m.sides.map(s => {
     const balls_ = s.balls_.filter(b => /^(W|wd|nb|\d)$/.test(b)); wrong ||= balls_.length < s.balls_.length;
     return { ...s, id: fix(s.id, v => typeof v === 'string', ''), balls_, ...Object.fromEntries(COUNTS.map(k => [k, fix(s[k], count, balls_.filter(b => b === SHOWN[k]).length)])), best: fix(s.best, b => text(b.name) && count(b.runs) && count(b.balls), null), shots: fix(s.shots, x => same(x, {}) && Object.values(x).every(count), {}) };
   });
-  const by = sides[m.first].runs - sides[1 - m.first].runs, computer = fix(m.computer, v => typeof v === 'boolean', m.id.startsWith('solo'));
+  const by = sides[m.first].runs - sides[1 - m.first].runs, computer = fix(m.computer, yes, m.id.startsWith('solo')), chase = 1 - m.first;
+  wrong ||= !computer && !!m.level;
   const said = m.winner === null ? 'Match tied' : m.winner !== m.first ? 'by wickets' : by > 0 ? `by ${by} ${by === 1 ? 'run' : 'runs'}` : 'by runs';
-  return [{ ...m, sides, computer, level: computer ? fix(m.level, text, 'level unknown') : '', overs: fix(m.overs, small), wickets: fix(m.wickets, small), text: fix(m.text, v => (m.winner === null ? v === said : /^by (\d+ )?(run|wicket)s?$/.test(v)), said) }, wrong];
+  return [{ ...m, sides, computer, level: computer ? fix(m.level, text, 'level unknown') : '', lastBall: fix(m.lastBall, yes, false), tight: fix(m.tight, yes, sides[chase].balls_.length < m.sides[chase].balls_.length ? false : undefined), overs: fix(m.overs, small), wickets: fix(m.wickets, small), text: fix(m.text, v => (m.winner === null ? v === said : /^by (\d+ )?(run|wicket)s?$/.test(v)), said) }, wrong];
 }
 let kept = true;                                                               // false while a damaged record is stored that could not be copied
 const shelve = raw => { kept = putBy(KEY, raw); };
