@@ -161,6 +161,39 @@ def test_a_damaged_player_record_is_put_by_before_anything_is_written_over_it():
     assert run(json.dumps({"name": "Asha", "matches": [good]}))[1] is None     # a healthy one is left alone
 
 
+def test_a_partly_damaged_match_is_shown_without_holes_and_the_original_is_kept():
+    side = {"id": "a", "name": "A", "team": "mi", "runs": 16, "wickets": 1, "balls": 6, "extras": 0, "fours": 1, "sixes": 2, "dots": 1, "ducks": 0, "golden": 0, "took": 1, "lbw": 0, "stray": 0, "yorkers": 0, "worstOver": 9, "best": {"name": "X", "runs": 12, "balls": 4}, "shots": {"Pull": 2}, "balls_": ["6", "6", "4", "0", "W", "wd"]}
+    whole = {"id": "solo-1-1", "at": AT, "mode": "quick", "overs": 2, "wickets": 3, "computer": True, "level": "hard", "winner": 0, "first": 0, "seat": 0, "text": "by 7 runs", "sides": [side, {**side, "runs": 9}], "lastBall": False, "tight": False, "lastPair": False, "series": None, "resumed": False}
+    run = lambda m: node(f"""globalThis.localStorage = shop({{ player: {json.dumps(json.dumps({"name": "Asha", "matches": [m]}))} }}); const M = await import({uri('shared/me.js')}), R = await import({uri('shared/record.js')}), L = await import({uri('shared/lines.js')}); M.setMe({{ nick: 'x' }});
+    const l = M.getMe().matches, m = l[0]; console.log(JSON.stringify({{ m, shown: JSON.stringify([R.totals(l), R.badges(l).map(b => String(b.n)), R.rivalries(l), R.verdictLine(m), R.highlights(m), R.hero(m), L.frontPage(m)].map(x => JSON.parse(JSON.stringify(x, (k, v) => typeof v === 'number' && !Number.isFinite(v) ? 'NaN' : v)))), kept: localStorage.getItem('player:damaged') }}));""")
+    got = run(whole)
+    assert got["m"] == whole and got["kept"] is None                              # a sound match is not touched
+    for key in ["text", "level", "computer", "overs", "wickets", "lastBall", "tight"]:
+        for value in (..., 7.5, {"a": 1}):
+            m = {k: v for k, v in whole.items() if k != key} if value is ... else {**whole, key: value}
+            got = run(m)
+            assert "undefined" not in got["shown"] and "NaN" not in got["shown"] and "[object" not in got["shown"], (key, value)
+            assert (got["kept"] is None) == (value is ...) and got["m"]["text"] == "by 7 runs", (key, value)
+            assert "last ball" not in got["shown"], (key, value)
+            assert got["kept"] is None or json.loads(got["kept"])["matches"] == [m]
+    for key in side:
+        if key in ("name", "team", "runs", "wickets", "balls", "balls_"):
+            continue
+        for value in (..., {"x": "y"}, -1):
+            bad = {k: v for k, v in side.items() if k != key} if value is ... else {**side, key: value}
+            got = run({**whole, "sides": [bad, whole["sides"][1]]})
+            assert "undefined" not in got["shown"] and "NaN" not in got["shown"] and '"x"' not in got["shown"], (key, value)
+            assert (got["kept"] is None) == (value is ...), (key, value)
+    friend = {**whole, "id": "ROOM-1-0"}; del friend["computer"]
+    got = run(friend)                                                            # its level would be lost, so the original is kept
+    assert got["m"]["level"] == "" and json.loads(got["kept"])["matches"] == [friend]
+    # an older match, one run short: a run out last says "last ball", a last ball that cannot be read does not
+    old = lambda *balls: run({**{k: v for k, v in whole.items() if k != "tight"}, "text": "by 1 run", "lastBall": True, "sides": [{**side, "runs": 9}, {**side, "runs": 8, "balls_": list(balls)}]})["shown"]
+    assert "It went to the last ball" in old("6", "0", "1", "1", "0", "W") and "It went to the last ball" not in old("1", "1", "0", "0", "0", "??")
+    lost = run({**whole, "sides": [{k: v for k, v in side.items() if k not in ("sixes", "fours", "dots")}, whole["sides"][1]]})["m"]["sides"][0]
+    assert (lost["sixes"], lost["fours"], lost["dots"]) == (2, 1, 1)              # its own balls still tell
+
+
 def test_a_friends_match_left_in_the_tab_is_neither_joined_nor_lost():
     friend = json.dumps({"room": CODE, "token": "t", "seat": 0, "guest": "g", "log": [{"k": "x"}]})
     got = node(f"""globalThis.localStorage = shop({{}}); globalThis.sessionStorage = shop({{ match: {json.dumps(friend)} }}); const S = await import({uri('game/slot.js')}), first = S.loadMatch();

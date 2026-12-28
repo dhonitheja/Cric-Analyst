@@ -37,7 +37,7 @@ export function cards(match, log, at, name = (_, k) => `Batter ${k + 1}`) {
     });
     list.push({
       id: `${match.solo ? 'solo' : match.room}-${match.seed}-${s.games}`, at, mode: rules.mode, overs: rules.overs, wickets: rules.wickets, computer: !!match.solo, level: match.solo ? match.level ?? 'medium' : '',
-      first, winner: s.result.winner, text: s.result.text, sides, lastBall: chase.balls === rules.overs * 6, lastPair: chase.wickets === C.allOut(rules) - 1 && s.result.winner === s.bat,
+      first, winner: s.result.winner, text: s.result.text, sides, lastBall: chase.balls === rules.overs * 6, tight: s.tight, lastPair: chase.wickets === C.allOut(rules) - 1 && s.result.winner === s.bat,
       series: rules.best > 1 ? { wins: s.wins, champion: C.champion(s) } : null, resumed: !!match.resumed,
     });
   }
@@ -51,15 +51,20 @@ export function hero(m) {
   const side = m.winner ?? 0, s = m.sides[side], bat = (s.best?.runs ?? 0), bowl = s.took * 8;
   return bat >= bowl ? { side, name: s.best?.name ?? s.name, why: `${s.best?.runs ?? 0} off ${s.best?.balls ?? 0}` } : { side, name: `${s.name}'s bowlers`, why: `${s.took} ${s.took === 1 ? 'wicket' : 'wickets'}` };
 }
+/** Whether the match was still undecided before its last ball. Cards from before this was written down say so only where their numbers prove it. */
+export function tense(m) {
+  if (typeof m.tight === 'boolean') return m.tight;
+  const chase = m.sides[1 - m.first], ball = chase.balls_.at(-1), most = ball === 'W' ? 3 : Number(ball);      // a run out may hide the runs before it
+  return (m.lastBall ?? chase.balls === m.overs * 6) && m.sides[m.first].runs - chase.runs + most <= 6;
+}
 export function highlights(m) {
-  const list = [];
+  const list = tense(m) && m.winner !== null ? ['It went to the last ball'] : [];
   [m.first, 1 - m.first].forEach(i => {
     const s = m.sides[i], run = s.balls_.join(' ');
     if (/6 6 6/.test(run)) list.push(`${s.name} hit three sixes in a row`); else if (s.sixes) list.push(`${s.name} hit ${s.sixes} ${s.sixes === 1 ? 'six' : 'sixes'}`);
     if (s.golden) list.push(`${s.golden === 1 ? 'A golden duck' : `${s.golden} golden ducks`} for ${s.name}`);
     if (/W W/.test(run)) list.push(`${m.sides[1 - i].name} took wickets with consecutive balls`);
   });
-  if (m.lastBall && m.winner !== null) list.push('It went to the last ball');
   return list;
 }
 
@@ -151,12 +156,13 @@ export function table(results, { metric = 'wins', span = 'all', now = Date.now()
 
 /* ---------- a result in a link ---------- */
 /** The few numbers a shared result needs. The page that opens it says it is what the sender's browser reported. */
-export const pack = m => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([m.mode, m.at, m.winner, m.text, m.first, m.sides.map(s => [s.name, s.team, s.runs, s.wickets, s.balls, s.sixes, s.fours, s.ducks, s.golden, s.took, s.best && [s.best.name, s.best.runs, s.best.balls], s.balls_.join(' ')]), m.tally ?? null])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const pack = m => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([m.mode, m.at, m.winner, m.text, m.first, m.sides.map(s => [s.name, s.team, s.runs, s.wickets, s.balls, s.sixes, s.fours, s.ducks, s.golden, s.took, s.best && [s.best.name, s.best.runs, s.best.balls], s.balls_.join(' ')]), m.tally ?? null, m.overs ?? null, m.wickets ?? null, tense(m)])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export function unpack(text, teams) {
   try {
-    const [mode, at, winner, result, first, sides, tally] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+    const [mode, at, winner, result, first, sides, tally, overs, wickets, tight] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
     const n = v => { if (!Number.isInteger(v) || v < 0 || v > 999) throw new Error('number'); return v; }, t = (v, max) => { if (typeof v !== 'string') throw new Error('text'); return v.slice(0, max); };
-    if (!Object.hasOwn(C.GAMES, mode) || ![0, 1, null].includes(winner) || ![0, 1].includes(first) || sides.length !== 2 || !sides.every(s => teams.includes(s[1])) || !Number.isFinite(at)) return null;
-    return { mode, at, winner, text: t(result, 40), first, computer: false, tally: Array.isArray(tally) ? tally.slice(0, 2).map(n) : null, sides: sides.map(s => ({ name: t(s[0], 18), team: s[1], runs: n(s[2]), wickets: n(s[3]), balls: n(s[4]), sixes: n(s[5]), fours: n(s[6]), ducks: n(s[7]), golden: n(s[8]), took: n(s[9]), best: s[10] && { name: t(s[10][0], 40), runs: n(s[10][1]), balls: n(s[10][2]) }, balls_: t(s[11], 300).split(' ').filter(b => /^(W|wd|nb|\d)$/.test(b)) })) };
+    if (!Object.hasOwn(C.GAMES, mode) || ![0, 1, null].includes(winner) || ![0, 1].includes(first) || sides.length !== 2 || !sides.every(s => teams.includes(s[1])) || !Number.isFinite(at) || ![overs, wickets].every(v => v == null || (Number.isInteger(v) && v >= 1 && v <= 5))) return null;
+    const fixed = mode === 'gully' ? {} : C.GAMES[mode];                         // links from before these were sent: only a gully match can have other rules
+    return { mode, at, winner, overs: overs ?? fixed.overs, wickets: wickets ?? fixed.wickets, ...(typeof tight === 'boolean' && { tight }), text: t(result, 40), first, computer: false, tally: Array.isArray(tally) ? tally.slice(0, 2).map(n) : null, sides: sides.map(s => ({ name: t(s[0], 18), team: s[1], runs: n(s[2]), wickets: n(s[3]), balls: n(s[4]), sixes: n(s[5]), fours: n(s[6]), ducks: n(s[7]), golden: n(s[8]), took: n(s[9]), best: s[10] && { name: t(s[10][0], 40), runs: n(s[10][1]), balls: n(s[10][2]) }, balls_: t(s[11], 300).split(' ').filter(b => /^(W|wd|nb|\d)$/.test(b)) })) };
   } catch { return null; }
 }

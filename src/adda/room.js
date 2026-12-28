@@ -174,13 +174,14 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
   async function fire(w) { if (!hostBox && w.b.k === 'tip') { hi(true); return; } const b = w.b.k === 'tip' ? { sealed: b64(await seal(await shared(pair.privateKey, hostBox), w.b)) } : w.b; post({ x: w.x, ...(w.late && { late: 1 }), i: who.id, p: who.pub, n: w.n, b, e: box.pub, s: await sign(who, [code, w.x, w.n, b]) }); }
   /** Our list is not the start of the host's. Theirs is read from the beginning, and ours stays in use and on this browser until then. */
   const split = () => { redo = { log: [], marks: [] }; early = []; short = 0; asked = -Infinity; say('sync'); more(true); };
+  const soon = d => { if (early.length < 200) early.push(d); lag ||= setTimeout(() => { lag = 0; if (early.length && !stopped) more(false); }, beat * .12); };
   /** A page of the list. What we have already must be the same, what is new goes on the end, and what comes too soon waits. */
   function take(d) {
     const to = redo ?? book; let last = d.from ? to.marks[d.from - 1] : ''; const news = [];
-    if (d.from > to.log.length) { if (early.length < 200) early.push(d); lag ||= setTimeout(() => { lag = 0; if (early.length && !stopped) more(false); }, beat * .12); return; }
+    if (d.from > to.log.length) { soon(d); return; }
     for (let i = 0; i < d.ev.length; i++) { const at = d.from + i; last = mark(last, d.ev[i]); if (at >= to.log.length) news.push(d.ev[i]); else if (to.marks[at] !== last) { split(); return; } }
     if (!news.length) return;
-    put(to, news); early = early.filter(x => x.from + x.ev.length > to.log.length);
+    put(to, news); early = early.filter(x => x.h === state.host && x.from + x.ev.length > to.log.length);
     const next = early.findIndex(x => x.from <= to.log.length); if (next >= 0) take(early.splice(next, 1)[0]);
   }
   async function asGuest(d) {
@@ -192,7 +193,7 @@ function run(code, on, { hosting = false, relays = RELAYS, relay = mqtt, me, sto
     if (Number.isInteger(d.q)) { if (d.q <= pulse) return; pulse = d.q; }              // an old heartbeat, sent again by somebody
     heard = now(); if (link !== 'sync') say('live');
     if (Array.isArray(d.ev) && Number.isInteger(d.from) && d.from >= 0 && d.ev.length <= 500 && d.ev.every((e, i) => readable(e) && e.seq === d.from + i + 1)) {
-      if (!state.host && (d.from !== 0 || d.ev[0]?.by !== h)) { if (d.from) more(true); return; }                       // the first event names the host
+      if (!state.host && (d.from !== 0 || d.ev[0]?.by !== h)) { if (d.from) soon(d); return; }                       // the first event names the host. What came before it waits, and counts only if it is from that host
       if (Number.isInteger(d.of)) total = Math.max(total, d.of);
       const was = book.log.length; take(d);
       if (redo && redo.log.length >= total) { save(); store.disown?.(code); book = redo; redo = null; state = fold(book.log); on.note('The host went back to another copy of this party. This page now shows theirs, and what you had is still in this browser.'); change(); }

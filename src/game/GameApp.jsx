@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { KIT } from '../engine/ground.js';
 import { MODES } from '../engine/fields.js';
 import * as C from '../engine/sim.js';
@@ -12,7 +12,7 @@ import { Pie } from '../shared/Pie.jsx';
 import { Chrome } from '../shared/Chrome.jsx';
 import { addMatch, getMe, setMe as setPlayer, useMe } from '../shared/me.js';
 import { badges, cards, rivalId, rivalries } from '../shared/record.js';
-import { eventOf, line } from '../shared/lines.js';
+import { endOf, eventOf, line, slogan } from '../shared/lines.js';
 import { CoinToss, Levels, Lobby, Modes } from './Setup.jsx';
 import { Finish } from './Finish.jsx';
 import { PAUSED } from '../shared/paused.js';
@@ -302,10 +302,10 @@ export function GameApp() {
       if (nextS === was || isOld) return;
       const inns = nextS.score[was.bat];
       if (m.k === 'choose' || (was.phase === 'teams' && nextS.phase === 'bowler')) comment('start', nextS);
-      if (m.k === 'runup' && nextS.innings === 1 && inns.balls === nextS.rules.overs * 6 - 1) comment('last', nextS);
+      if (m.k === 'runup' && C.tight(nextS)) comment('last', nextS);
       if (m.k === 'done') {
         const { result } = nextS, names = { winner: nextS.names[result?.winner], loser: nextS.names[1 - result?.winner] };
-        if (nextS.phase === 'over' && !nextS.rules.nets) comment(result.winner === null ? 'tie' : /^by [1-3] runs?$/.test(result.text) || inns.balls === nextS.rules.overs * 6 ? 'close' : 'win', was, names);
+        if (nextS.phase === 'over' && !nextS.rules.nets) comment(endOf({ ...result, tight: nextS.tight }, nextS.rules.overs), was, names);
         else comment(eventOf(m.r, inns.log, inns.cards[was.score[was.bat].striker]?.balls), was);
       }
       if (m.k === 'runup') { r.act = { t0: now(), calls: [], mine: h.batting(), late: easeOf(r.me)?.late }; bumpAct(); }
@@ -487,10 +487,13 @@ export function GameApp() {
       } else return;
       e.preventDefault();
     };
+    const onOther = e => { if (e.button || e.ctrlKey) e.stopPropagation(); };                  // a right click, or Ctrl and click on a Mac, opens a menu. It is never a move in the game
+    addEventListener('pointerdown', onOther, true);
     addEventListener('keyup', onKeyUp);
     addEventListener('blur', onBlur);
     addEventListener('keydown', onKeyDown);
     return () => {
+      removeEventListener('pointerdown', onOther, true);
       removeEventListener('keyup', onKeyUp);
       removeEventListener('blur', onBlur);
       removeEventListener('keydown', onKeyDown);
@@ -503,12 +506,12 @@ export function GameApp() {
   const inn = h ? h.inn() : null;
   const step = !me ? 'start' : !S ? 'joining' : who[0] < 2 ? 'invite' : { teams: 'squads', toss: 'toss', bowler: 'attack', over: 'finish' }[S.phase];
   const hold = act && (S?.phase === 'bowler' || S?.phase === 'over');
-  useEffect(() => { refs.current.stopKeys = Boolean(step && !hold); });
+  useLayoutEffect(() => { refs.current.stopKeys = Boolean(step && !hold); });                      // before the page is drawn, or the first key after a refresh could be missed
   const playing = Boolean(S && data && !['teams', 'toss'].includes(S.phase) && who[0] === 2);
   const gone = Boolean(S && me && who[0] === 2 && !who[watching ? 1 : 2 - me.seat]);
   const invitation = me ? `${location.origin}${location.pathname}?room=${me.room}` : '', friends = Boolean(me && !me.solo);
   const past = S && me && !watching ? rivalries(player.matches).find(x => (end.card ? x.id === rivalId(end.card) : x.id === (S.ids[1 - me.seat] || S.names[1 - me.seat]))) : null;
-  const final = Boolean(playing && S.innings === 1 && inn.balls === S.rules.overs * 6 - 1 && ['ready', 'runup', 'ball', 'live'].includes(S.phase));
+  const final = Boolean(playing && C.tight(S) && ['ready', 'runup', 'ball', 'live'].includes(S.phase));
   const card = end.card && past ? { ...end.card, tally: me.seat ? [past.lost, past.won] : [past.won, past.lost] } : end.card;
 
   const leave = () => {
@@ -521,7 +524,7 @@ export function GameApp() {
   const shareInvite = async () => {
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ title: 'Two-over match', url: invitation });
+        await navigator.share({ title: slogan(S?.rules.overs), url: invitation });
       } else {
         await navigator.clipboard.writeText(invitation);
         setCopied(true);
@@ -754,7 +757,7 @@ export function GameApp() {
               <button id="share" className="main" type="button" disabled={!ready} onClick={shareInvite}>
                 {copied ? 'Link copied' : 'Send link'}
               </button>
-              <a className="wa" href={`https://wa.me/?text=${encodeURIComponent(`Big talk. Two overs. You and me: ${invitation}`)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+              <a className="wa" href={`https://wa.me/?text=${encodeURIComponent(`${slogan(S?.rules.overs)} You and me: ${invitation}`)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
               <p>Match code <b id="room">{me.room}</b></p>
               <p id="waiting" className="note" role="status">
                 {ready ? 'Waiting for them to join. Keep this page open.' : 'Getting the match ready.'}
@@ -823,7 +826,7 @@ export function GameApp() {
             <li>Press Bowl. The marker starts moving along the bar.</li>
             <li>Press Release when it reaches the gold band. In the red it is a no-ball, and the next ball is a free hit.</li>
           </ol>
-          <p className="keys">On a keyboard, press Space to bowl and Space again to release.</p>
+          <p className="keys">With a keyboard: Space closes this. After that the arrow keys aim, Space bowls and Space again releases.</p>
           <button type="button" className="main" onClick={() => setPlayer({ bowled: true })}>Got it</button>
         </section>
       )}
@@ -845,7 +848,7 @@ export function GameApp() {
             aria-label="Where the ball should land. Use the arrow keys to move the target."
             tabIndex={0}
             onPointerDown={e => { if (refs.current.S?.phase === 'ready') setAimAt(...svgPoint(pitchRef.current, e)); }}
-            onPointerMove={e => { if (S.phase === 'ready' && e.buttons) setAimAt(...svgPoint(pitchRef.current, e)); }}
+            onPointerMove={e => { if (S.phase === 'ready' && e.buttons & 1) setAimAt(...svgPoint(pitchRef.current, e)); }}
           >
             <rect x="-1.5" y="-11" width="3" height="13.5" fill="#c3a878" />
             <path d="M-1.32-8.84H1.32M-1.32-10.06H1.32" stroke="#fff" strokeWidth=".06" />
@@ -938,7 +941,7 @@ export function GameApp() {
             aria-label="Where to hit. Use the arrow keys to aim and Space to swing."
             tabIndex={0}
             onPointerDown={e => { e.preventDefault(); if (!act?.out) setShotAt(...svgPoint(mapRef.current, e)); }}
-            onPointerMove={e => { e.preventDefault(); if (!act?.out && e.buttons) setShotAt(...svgPoint(mapRef.current, e)); }}
+            onPointerMove={e => { e.preventDefault(); if (!act?.out && e.buttons & 1) setShotAt(...svgPoint(mapRef.current, e)); }}
           >
             <circle r="69" fill="#1f5a26" />
             <circle r="66" fill="#2f7a34" stroke="#fff" strokeWidth=".8" />

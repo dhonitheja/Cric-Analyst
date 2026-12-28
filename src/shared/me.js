@@ -11,6 +11,19 @@ const count = n => Number.isInteger(n) && n >= 0;
 /** A finished match with everything the pages count. */
 const whole = m => !!m && typeof m.id === 'string' && typeof m.mode === 'string' && Object.hasOwn(GAMES, m.mode) && time(m.at) > 0 && [0, 1, null].includes(m.winner) && [0, 1].includes(m.first) && [0, 1].includes(m.seat) && Array.isArray(m.sides) && m.sides.length === 2
   && m.sides.every(s => s && typeof s.name === 'string' && TEAMS.includes(s.team) && ['runs', 'wickets', 'balls'].every(k => count(s[k])) && Array.isArray(s.balls_));
+const COUNTS = ['extras', 'fours', 'sixes', 'dots', 'ducks', 'golden', 'took', 'lbw', 'stray', 'yorkers', 'worstOver'], SHOWN = { fours: '4', sixes: '6', dots: '0' };
+/** Fills in what a damaged match lacks: from its own balls and scores where they tell, or else with nothing. Returns the match, and whether something wrong was replaced, so the original has to be kept. */
+function mend(m) {
+  let wrong = false; const fix = (v, ok, or) => { if (v != null && ok(v)) return v; wrong ||= v != null; return or; }, text = v => typeof v === 'string' && !!v, yes = v => typeof v === 'boolean', small = v => count(v) && v >= 1 && v <= 5;
+  const sides = m.sides.map(s => {
+    const balls_ = s.balls_.filter(b => /^(W|wd|nb|\d)$/.test(b)); wrong ||= balls_.length < s.balls_.length;
+    return { ...s, id: fix(s.id, v => typeof v === 'string', ''), balls_, ...Object.fromEntries(COUNTS.map(k => [k, fix(s[k], count, balls_.filter(b => b === SHOWN[k]).length)])), best: fix(s.best, b => text(b.name) && count(b.runs) && count(b.balls), null), shots: fix(s.shots, x => same(x, {}) && Object.values(x).every(count), {}) };
+  });
+  const by = sides[m.first].runs - sides[1 - m.first].runs, computer = fix(m.computer, yes, m.id.startsWith('solo')), chase = 1 - m.first;
+  wrong ||= !computer && !!m.level;
+  const said = m.winner === null ? 'Match tied' : m.winner !== m.first ? 'by wickets' : by > 0 ? `by ${by} ${by === 1 ? 'run' : 'runs'}` : 'by runs';
+  return [{ ...m, sides, computer, level: computer ? fix(m.level, text, 'level unknown') : '', lastBall: fix(m.lastBall, yes, false), tight: fix(m.tight, yes, sides[chase].balls_.length < m.sides[chase].balls_.length ? false : undefined), overs: fix(m.overs, small), wickets: fix(m.wickets, small), text: fix(m.text, v => (m.winner === null ? v === said : /^by (\d+ )?(run|wicket)s?$/.test(v)), said) }, wrong];
+}
 let kept = true;                                                               // false while a damaged record is stored that could not be copied
 const shelve = raw => { kept = putBy(KEY, raw); };
 const read = () => {
@@ -19,7 +32,7 @@ const read = () => {
     const raw = localStorage.getItem(KEY), name = localStorage.getItem('name') ?? '';
     let p = {}; try { p = JSON.parse(raw) ?? {}; } catch { shelve(raw); }
     const good = Object.fromEntries(Object.keys(START).filter(k => same(p[k], START[k]) || (k === 'number' && p[k] === '')).map(k => [k, p[k]]));
-    const matches = (good.matches ?? []).filter(whole); if (typeof p !== 'object' || Array.isArray(p) || (p.team && !TEAMS.includes(p.team)) || matches.length < (good.matches ?? []).length || Object.keys(START).some(k => p[k] != null && !Object.hasOwn(good, k))) shelve(raw);
+    const mended = (good.matches ?? []).filter(whole).map(mend), matches = mended.map(([m]) => m); if (mended.some(([, wrong]) => wrong) || typeof p !== 'object' || Array.isArray(p) || (p.team && !TEAMS.includes(p.team)) || matches.length < (good.matches ?? []).length || Object.keys(START).some(k => p[k] != null && !Object.hasOwn(good, k))) shelve(raw);
     const other = typeof p === 'object' && !Array.isArray(p) ? Object.fromEntries(Object.entries(p).filter(([k]) => !Object.hasOwn(START, k))) : {};   // written by another version of the site: carried along
     return { ...other, ...START, ...good, name: good.name || name, team: TEAMS.includes(p.team) ? p.team : '', matches };
   } catch { try { shelve(localStorage.getItem(KEY)); } catch { kept = false; } return START; }
