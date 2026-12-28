@@ -137,10 +137,10 @@ def test_the_opening_line_is_true_whatever_the_number_of_overs():
 def test_the_closing_line_follows_the_real_margin():
     r = js("""const end = (overs, first, second) => { const s = go({ mode: 'gully', overs, wickets: 3, house: { last: false } }), play = (s, balls) => balls.reduce((x, r) => { while (x.phase === 'bowler') x = C.next(x, { k: 'bowler', by: 1 - x.bat, id: 'b' + (x.score[x.bat].bowlers.length % 2) + x.bat }); return x.phase === 'over' ? x : ball(x, r); }, s);
           const e = play(play(s, first), second); return [e.phase, e.result.text, e.phase === 'over' && L.endOf(e.result, overs)]; }, r = l => l.map(runs => ({ runs })), W = { wicket: 'bowled' };
-        return [end(1, r([6, 6, 6, 6, 6, 0]), r([1, 1, 0, 0, 0, 0])), end(1, r([6, 1, 0, 0, 0, 0]), r([1, 0, 0, 0, 0, 0])), end(1, r([6, 0, 0, 0, 0, 0]), r([1, 0, 0, 0, 0, 0])), end(1, r([6, 0, 0, 0, 0, 0]), r([4, 0, 0, 0, 0, 0])),
+        return [end(1, r([6, 6, 6, 6, 6, 0]), r([1, 1, 0, 0, 0, 0])), end(1, r([6, 1, 0, 0, 0, 0]), r([1, 0, 0, 0, 0, 0])), end(1, r([6, 1, 0, 0, 0, 0]), r([0, 0, 0, 0, 0, 0])), end(1, r([1, 0, 0, 0, 0, 0]), [W, W, { runs: 2, wicket: 'run out' }]), end(1, r([6, 0, 0, 0, 0, 0]), r([1, 0, 0, 0, 0, 0])), end(1, r([6, 0, 0, 0, 0, 0]), r([4, 0, 0, 0, 0, 0])),
           end(1, r([2, 0, 0, 0, 0, 0]), r([1, 0, 0, 0, 0, 0])), end(1, r([2, 0, 0, 0, 0, 0]), r([0, 0, 0, 0, 0, 3])), end(1, r([6, 0, 0, 0, 0, 0]), [W, W, ...r([6, 1])]), end(1, r([2, 0, 0, 0, 0, 0]), r([2, 0, 0, 0, 0, 0])),
           end(1, r([6, 6, 0, 0, 0, 0]), [W, W, W]), end(2, r([6, 1, ...Array(10).fill(0)]), r(Array(12).fill(0))), end(2, r([6, 6, ...Array(10).fill(0)]), r(Array(12).fill(0)))];""")
-    assert r == [["over", "by 28 runs", "big"], ["over", "by 6 runs", "big"], ["over", "by 5 runs", "win"], ["over", "by 2 runs", "win"], ["over", "by 1 run", "close"], ["over", "by 3 wickets", "chase"], ["over", "by 1 wicket", "chase"],
+    assert r == [["over", "by 28 runs", "big"], ["over", "by 6 runs", "win"], ["over", "by 7 runs", "big"], ["over", "by 1 wicket", "chase"], ["over", "by 5 runs", "win"], ["over", "by 2 runs", "win"], ["over", "by 1 run", "close"], ["over", "by 3 wickets", "chase"], ["over", "by 1 wicket", "chase"],
                  ["over", "Match tied", "tie"], ["over", "by 12 runs", "big"], ["over", "by 7 runs", "win"], ["over", "by 12 runs", "big"]]
 
 

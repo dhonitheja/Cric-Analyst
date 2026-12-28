@@ -251,5 +251,5 @@ function result(s) {
   const chase = s.score[s.bat], set = s.score[1 - s.bat];
   if (chase.runs === set.runs) return { winner: null, text: 'Match tied' };
   if (chase.runs < set.runs) { const by = set.runs - chase.runs; return { winner: 1 - s.bat, text: `by ${by} ${by === 1 ? 'run' : 'runs'}` }; }
-  const by = allOut(s.rules) - chase.wickets; return { winner: s.bat, text: `by ${by} ${by === 1 ? 'wicket' : 'wickets'}` };
+  const by = Math.max(1, allOut(s.rules) - chase.wickets); return { winner: s.bat, text: `by ${by} ${by === 1 ? 'wicket' : 'wickets'}` };                    // the last one may be run out going for more after the winning run
 }

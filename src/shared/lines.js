@@ -51,7 +51,7 @@ const B = {
     last: ['Aakhri gend. Mummy bhi khidki se dekh rahi hain.'], win: ['{winner} jeet gaya! Samose {loser} ki taraf se.'], big: ['Itna bada antar? {loser} ko calculator nahi, doorbeen chahiye.'], chase: ['Target khatam, {loser} ke bahaane shuru.'], tie: ['Match tie! Samose aadhe-aadhe.'], close: ['Ek run se! Dil todne ka naya tareeka.'], beat: ['Dosti apni jagah, screenshot apni jagah.'], losing: ['Captain badlo, ya WhatsApp group ka naam badlo.'], away: ['Haarte hi network chala gaya. Wah.'],
   },
   'hinglish savage': { six: ['Bowler, thank you. Itni achhi feeding toh nani bhi nahi karti.'], dots: ['Isse tez toh sarkari file chalti hai.'], bowled: ['Bat tha haath mein ya chhatri?'], golden: ['Pad bandhne mein zyada time laga tha.'], wide: ['Yeh ball agle match ke liye thi kya?'], win: ['{winner} jeeta. {loser} bolega light kharab thi.'], big: ['{loser} khelne aaya tha ya match dekhne?'], chase: ['{loser} ne target diya tha ya discount?'] },
-  'telugu professional': { start: ['Swagatham. Chinna match, prathi banthi mukhyam.'], four: ['Gap lo nunchi vellindi, naalugu parugulu.'], six: ['Adbhutamaina shot, aaru parugulu.'], bowled: ['Banthi nera stumps ki thagilindi.'], win: ['{winner} ghana vijayam.'], big: ['Chala pedda theda. {winner} sulabha vijayam.'], chase: ['Lakshyam purthi. {winner} vijayam.'], close: ['Okka parugu theda matrame.'], tie: ['Scorelu samanam. Match tie.'], last: ['Chivari banthi. Antha deeni meede.'] },
+  'telugu professional': { start: ['Swagatham. Chinna match, prathi banthi mukhyam.'], four: ['Gap lo nunchi vellindi, naalugu parugulu.'], six: ['Adbhutamaina shot, aaru parugulu.'], bowled: ['Banthi nera stumps ki thagilindi.'], win: ['Match {winner} sontham.'], big: ['Chala pedda theda. {winner} sulabha vijayam.', '{winner} ghana vijayam.'], chase: ['Lakshyam purthi. {winner} vijayam.'], close: ['Okka parugu theda matrame.'], tie: ['Scorelu samanam. Match tie.'], last: ['Chivari banthi. Antha deeni meede.'] },
   'telugu funny': {
     start: ['Anna, cricket aaduthunnava leka time pass chesthunnava?', 'Konni overle, excuses matram pedda list.'], four: ['Boundary! Fielder inka google lo vethukuthunnadu.', 'Banthi velipoyindi, fielder nilabadipoyadu.'], six: ['Sixer! Banthi pakka veedhi lo dorukuthundi.', 'Antha dooram kottaka, banthi evaru thestharu anna?'],
     sixes3: ['Moodu sixlu! Bowler ki konchem majjiga ivvandi.'], dot: ['Bat teesukochav kada, konchem use cheyyi anna.', 'Gaali ki baaga kottav.'], dots: ['Anna, idi T20. Test match repu.', 'Score board nidra poyindi.'], bowled: ['Vicketlu egiripoyayi, nammakam kuda.'], caught: ['Chethilo pettesav kada anna.'],
@@ -92,11 +92,11 @@ export function eventOf(r, log, faced) {
   return r.runs === 1 ? 'one' : r.runs === 2 ? 'two' : 'three';                                      // nobody has a line for three
 }
 
-/** What a finished match was, for the commentator. result: from the match engine, 'by 3 runs' or 'by 1 wicket'. A win by a run a ball or more is a big one. */
+/** What a finished match was, for the commentator. result: from the match engine, 'by 3 runs' or 'by 1 wicket'. A win by a run a ball or more is a big one, unless one hit could still have changed it. */
 export function endOf({ winner, text }, overs) {
   if (winner === null) return 'tie';
   const [, by, how] = /^by (\d+) (run|wicket)/.exec(text);
-  return how === 'wicket' ? 'chase' : by === '1' ? 'close' : by >= overs * 6 ? 'big' : 'win';
+  return how === 'wicket' ? 'chase' : by === '1' ? 'close' : by > 6 && by >= overs * 6 ? 'big' : 'win';
 }
 /** Whether one hit can still win or tie it. The innings may be on its last ball with the match long gone. */
 export const alive = (set, runs) => set - runs <= 6;

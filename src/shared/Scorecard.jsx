@@ -41,7 +41,7 @@ export function Share({ m, box }) {
   useEffect(() => {
     let alive = true, url;
     const drawn = [...(box.current?.querySelectorAll('.jersey') ?? [])], shirts = m.first ? drawn.reverse() : drawn;
-    poster(m, { style, shape, shirts, tally: m.tally }).then(blob => { if (!alive || !blob) return; url = URL.createObjectURL(blob); setPic({ url, file: new File([blob], `two-overs-${shape}.png`, { type: 'image/png' }) }); }).catch(() => setSaid('This browser could not draw the picture. The link still works.'));
+    poster(m, { style, shape, shirts, tally: m.tally }).then(blob => { if (!alive || !blob) return; url = URL.createObjectURL(blob); setPic({ url, file: new File([blob], `scorecard-${shape}.png`, { type: 'image/png' }) }); }).catch(() => setSaid('This browser could not draw the picture. The link still works.'));
     return () => { alive = false; if (url) URL.revokeObjectURL(url); };
   }, [m, style, shape, box]);
   const pick = (list, value, set, label) => <div className="tabs" role="group" aria-label={label}>{Object.entries(list).map(([k, l]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => set(k)}>{l}</button>)}</div>;

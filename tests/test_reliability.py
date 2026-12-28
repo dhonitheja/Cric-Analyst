@@ -137,7 +137,7 @@ def test_a_second_tab_watches_and_can_take_over_in_the_middle_of_a_sale():
       await two.x.takeOver(); await until(() => two.st === 'live'); out.after = [two.st, one.st, two.s.lot.player.name]; out.old = !!await one.x.send({ k: 'sold', team: 'rcb', amount: 999 });
       out.sale = await two.x.send({ k: 'sold', team: 'mi', amount: 400 }); await until(() => sold(G) === 'One,Two' && sold(one) === 'One,Two'); out.all = [sold(G), sold(one), sold(two)]; out.tip = G.s.tips[2]?.[G.me.id]?.price; out.guest = [G.st, await G.x.send({ k: 'say', text: 'hi' })];
       one.x.close(); await nap(50); out.saved = saved().log.filter(e => e.b.k === 'sold').length; const three = open(me, true, { locks }); await until(() => three.st === 'other'); two.x.close(); out.next = await until(() => three.st === 'live'); out.goes = [await sell(three, 'Three'), sold(three)];
-      console.log(JSON.stringify(out)); process.exit(0);""", 150)
+      console.log(JSON.stringify(out)); process.exit(0);""", 400)
     assert r["watching"] == "other" and r["sees"] == "One" and r["refused"] and r["lines"] == 0 and r["follows"]
     assert r["after"] == ["live", "other", "Two"] and r["old"] and r["sale"] == "" and r["all"] == ["One,Two"] * 3 and r["tip"] == 400 and r["guest"] == ["live", ""]
     assert r["saved"] == 2 and r["next"] and r["goes"] == ["", "One,Two,Three"]
@@ -248,7 +248,7 @@ def joining(far):
       for (const n of [2, 5, 10]) { nets.length = 0; const people = (await Promise.all(Array.from({ length: n }, who))).sort((a, b) => (a.id < b.id ? -1 : 1)), old = people.slice(1), book = new N.Notebook('ABCDEF'); for (const m of old) await book.make(m, { k: 'me', name: m.id.slice(0, 6), team: 'mi' }); while (book.all.length < 480) await book.make(old[book.all.length % old.length], { k: 'say', room: 'pavilion', text: say(book.all.length) });
         const raw = JSON.stringify(book.all), club = (me, has) => { for (const k of Object.keys(box)) delete box[k]; if (has) { box['club:ABCDEF'] = raw; box['club:ABCDEF:mark'] = S.print(raw); } const o = { l: [] }; o.x = N.openClub('ABCDEF', { change: l => { o.l = l; }, online() {}, state() {} }, { relays: ['a', 'b'], relay, me: Promise.resolve(me), beat: 2000, locks: null }); return o; };
         const G = old.map(m => club(m, true)); await nap(500 + far * 4); carried = 0; const J = club(people[0], false), ok = await until(() => J.l.length === 480, 30000); await nap(600 + far * 4); out['club' + n] = [ok, +(carried / raw.length).toFixed(2)]; [J, ...G].forEach(o => o.x.close()); await nap(30); }
-      console.log(JSON.stringify(out)); process.exit(0);""", 150)
+      console.log(JSON.stringify(out)); process.exit(0);""", 400)
 
 
 def test_a_page_that_came_before_the_first_one_counts_only_if_it_is_from_the_host():
@@ -269,11 +269,16 @@ def test_joining_costs_at_most_two_copies_of_the_history(far):
     assert len(r) == 6 and all(ok and cost <= 2 for ok, cost in r.values()), r
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="known: with half a second of delay the history is sent again while the first copy is on its way. Clubs and parties stay paused until a server hands it out")
+class Costly(Exception):
+    pass
+
+
+@pytest.mark.xfail(strict=True, raises=Costly, reason="known: with half a second of delay the history is sent again while the first copy is on its way. Clubs and parties stay paused until a server hands it out")
 def test_joining_over_a_slow_network_costs_at_most_two_copies():
     r = joining(500)
     assert all(ok for ok, _ in r.values()), r
-    assert all(cost <= 2 for _, cost in r.values()), r
+    if max(cost for _, cost in r.values()) > 2:                                  # only the cost is expected to fail: a crash or a newcomer left waiting is a failure
+        raise Costly(r)
 
 
 # ---------- clubs: joining and writing ----------

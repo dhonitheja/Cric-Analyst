@@ -848,7 +848,7 @@ export function GameApp() {
             aria-label="Where the ball should land. Use the arrow keys to move the target."
             tabIndex={0}
             onPointerDown={e => { if (refs.current.S?.phase === 'ready') setAimAt(...svgPoint(pitchRef.current, e)); }}
-            onPointerMove={e => { if (S.phase === 'ready' && e.buttons) setAimAt(...svgPoint(pitchRef.current, e)); }}
+            onPointerMove={e => { if (S.phase === 'ready' && e.buttons & 1) setAimAt(...svgPoint(pitchRef.current, e)); }}
           >
             <rect x="-1.5" y="-11" width="3" height="13.5" fill="#c3a878" />
             <path d="M-1.32-8.84H1.32M-1.32-10.06H1.32" stroke="#fff" strokeWidth=".06" />
@@ -941,7 +941,7 @@ export function GameApp() {
             aria-label="Where to hit. Use the arrow keys to aim and Space to swing."
             tabIndex={0}
             onPointerDown={e => { e.preventDefault(); if (!act?.out) setShotAt(...svgPoint(mapRef.current, e)); }}
-            onPointerMove={e => { e.preventDefault(); if (!act?.out && e.buttons) setShotAt(...svgPoint(mapRef.current, e)); }}
+            onPointerMove={e => { e.preventDefault(); if (!act?.out && e.buttons & 1) setShotAt(...svgPoint(mapRef.current, e)); }}
           >
             <circle r="69" fill="#1f5a26" />
             <circle r="66" fill="#2f7a34" stroke="#fff" strokeWidth=".8" />
