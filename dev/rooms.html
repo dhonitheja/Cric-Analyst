@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex">
+<title>Rooms test page (not part of the site)</title>
+<style>body{font:16px/1.5 system-ui;max-width:640px;margin:2rem auto;padding:0 1rem}button,input{font:inherit;padding:.4rem .7rem;margin:.2rem .2rem .2rem 0}pre{background:#f3f3f3;padding:1rem;white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<h1>Rooms test page</h1>
+<p>Only for a test project, with <code>npm run dev</code>. Not part of the site.</p>
+<div id="human"></div>
+<p><label>Name <input id="name" maxlength="24" value="Tester"></label></p>
+<p><button id="make">New match</button><button id="join">Join with the link in the address</button><button id="here">Play here</button><button id="invite">New invitation</button><button id="leave">Leave</button></p>
+<p>State: <strong id="state" role="status">not in a room</strong></p>
+<pre id="log" aria-live="polite"></pre>
+<script type="module" src="./rooms.js"></script>
+</html>

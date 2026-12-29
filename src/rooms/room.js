@@ -1,0 +1,87 @@
+/* One room kept by the server, as one window sees it. Not used by any page yet: playing with friends is paused.
+   The server's list is the truth. A live message is only a hint that saves a question: if one is lost, doubled or late, the list still comes out right,
+   because entries are numbered and the window asks for what is missing. Kinds of message it does not know are ignored, so new ones can be added.
+
+   openRoom(db, room, on, options)
+     db       a signed-in Supabase client
+     on       entry(e): the next entry, each once and in order. state('live' | 'connecting' | 'elsewhere' | 'closed'). members(): somebody came or went.
+     post     (request, body, tab) => { how }: hands an action to the server function for this kind of room. It throws when there was no answer.
+   Returns send(body), here() to play in this window after all, sync() and close(). */
+export const PAGE = 200;
+
+export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), retry = 1000, most = 30000, look = 5000, lookLive = 20000 } = {}) {
+  const later = new Map(), unsent = []; let last = 0, topic, channel, live = false, mine = false, known, fails = 0, missed = 0, busy, more = null, timer, stopped = false, sending = false;
+
+  const tell = () => { const now = stopped ? 'closed' : known && !mine ? 'elsewhere' : live && !fails ? 'live' : 'connecting'; if (now !== tell.was) on.state?.(tell.was = now); };
+  const refuse = how => unsent.splice(0).forEach(a => a.done({ how }));
+  const lose = () => { mine = false; refuse('elsewhere'); };                       // what was meant for a moment ago is not sent later from another window
+  const take = e => { if (e?.seq > last) later.set(e.seq, e); while (later.has(last + 1)) { const next = later.get(++last); later.delete(last); on.entry?.(next); } };
+
+  function listen(to) {
+    const old = channel; topic = to; live = false;
+    const mineNow = channel = db.channel(`room:${to}`, { config: { private: true } }), current = f => (...a) => { if (channel === mineNow && !stopped) f(...a); };
+    channel.on('broadcast', { event: 'entry' }, current(({ payload }) => { take(payload); if (later.size) sync(); }))
+      .on('broadcast', { event: 'members' }, current(() => on.members?.()))
+      .on('broadcast', { event: 'moved' }, current(() => { on.members?.(); sync(); }))
+      .on('broadcast', { event: 'tab' }, current(({ payload }) => { if (payload?.who === me && payload.tab !== tab && mine) { lose(); tell(); } }));
+    // On a lost connection the client joins again by itself. After "closed" it does not, so the next look opens a new one.
+    const heard = current(s => { live = s === 'SUBSCRIBED'; if (s === 'CLOSED') topic = null; tell(); sync(); });
+    Promise.resolve(db.realtime?.setAuth?.()).catch(() => {}).then(() => { if (channel === mineNow && !stopped) mineNow.subscribe(heard); });      // a private channel wants the sign-in first
+    if (old) db.removeChannel(old);
+  }
+
+  async function read() {
+    for (;;) {
+      const { data, error } = await db.from('events').select('seq, who, at, body').eq('room', room).gt('seq', last).order('seq').limit(PAGE);
+      if (error) throw error; if (stopped) return;
+      data.forEach(take); if (data.length < PAGE) return;
+    }
+  }
+
+  /** Asks where things stand and puts right what is not. One at a time; asked again meanwhile, it runs once more. */
+  function sync(play = false) {
+    play = play === true; if (stopped) return busy; if (busy) { more = more || play; return busy; }
+    clearTimeout(timer);
+    return busy = (async () => {
+      try {
+        const { data, error } = await db.rpc('enter_room', { in_room: room, this_tab: tab, take: play });
+        if (error || data.why === 'slow') throw error ?? new Error('slow'); if (stopped) return;
+        if (data.why) { close(); return; }                                          // not a member any more, or the room is gone
+        known = true; if (data.mine) mine = true; else lose();
+        if (data.topic !== topic) listen(data.topic);
+        if (data.last > last) await read();
+        fails = 0;
+      } catch { fails++; if (play) more = true; }
+    })().finally(() => {
+      busy = null; if (stopped) return; tell(); if (!fails) push();
+      const next = more; more = null;
+      if (next !== null && !fails) sync(next);
+      else timer = setTimeout(() => sync(next === true), fails ? Math.min(most, retry * 2 ** (fails - 1)) * (0.5 + Math.random() / 2) : live ? lookLive : look);   // uneven, so that not everybody returns at the same moment
+    });
+  }
+
+  /** Actions go out one after the other. Without an answer the same action is sent again with the same number, so it counts once. */
+  async function push() {
+    if (sending) return; sending = true;
+    try {
+      while (unsent.length && mine && !stopped) {
+        const a = unsent[0], got = await post(a.request, a.body, tab); missed = 0;
+        if (got.how === 'slow') { setTimeout(push, retry * 2); return; }
+        if (got.how === 'elsewhere') { lose(); tell(); return; }
+        if (unsent[0] === a) unsent.shift(); a.done(got); if (got.seq > last) sync();
+      }
+    } catch { missed++; clearTimeout(timer); timer = setTimeout(sync, Math.min(most, retry * 2 ** (missed - 1))); } finally { sending = false; }
+  }
+
+  const wake = () => { if (globalThis.document?.visibilityState !== 'hidden') sync(); };
+  globalThis.addEventListener?.('online', wake); globalThis.document?.addEventListener('visibilitychange', wake);
+  function close() {
+    if (stopped) return; stopped = true; clearTimeout(timer); refuse('closed'); if (channel) db.removeChannel(channel);
+    globalThis.removeEventListener?.('online', wake); globalThis.document?.removeEventListener('visibilitychange', wake); tell();
+  }
+  tell(); sync(true);
+  return {
+    send: body => new Promise(done => { if (stopped || (known && !mine)) return done({ how: stopped ? 'closed' : 'elsewhere' }); unsent.push({ request: crypto.randomUUID(), body, done }); push(); }),
+    here: () => sync(true), sync, close,
+  };
+}

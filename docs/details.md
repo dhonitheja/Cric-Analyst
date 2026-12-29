@@ -127,7 +127,11 @@ Friends' matches, clubs and auction parties are paused. They will return on a se
 
 - `supabase/migrations`: rooms, members, invitations and entries. Browsers can read the rooms they are in and write nothing. A match has 2 people, a club 10 and an auction party 20, and the database itself refuses more. Invitations expire, run out and can be cancelled. Matches and parties are deleted 30 days after their last activity, clubs after 12 months.
 - `supabase/functions/tidy`: deletes those rooms and their pictures.
-- `scripts/seat_race.mjs`: 50 people join one room at the same moment, on a test project.
+- `supabase/schedule.sql`: runs that once a day.
+- `src/rooms`: the browser's side: guest sign-in, invitation links, and one room that stays right when the connection drops or a second window opens. No page uses it yet.
+- `dev/rooms.html`: a page to try it with `npm run dev` on a test project. It is not part of the site.
+- `scripts/seat_race.mjs`: 50 people join one room at the same moment, and more, on a test project.
+- `tests/rooms_later.sql`: shows that people watching, reactions and banter can be added without changing what is there. An entry is only what changes the game; talk gets its own table, watchers their own channel.
 - `supabase/old`: the first design. Do not set it up on any project. It stays only because its tests check match and auction rules that are still used.
 
 Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` empty: the pages do not use the new rooms yet.

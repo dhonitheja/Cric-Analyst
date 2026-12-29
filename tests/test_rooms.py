@@ -18,7 +18,7 @@ SQL = Path(os.environ.get("ROOMS_SQL", ROOT / "supabase/migrations/2026122900000
 def r(tmp_path_factory):
     if not (MODULES / "embedded-postgres").exists():
         pytest.skip("embedded-postgres is not installed")
-    x = subprocess.run(["node", ROOT / "tests/rooms.mjs", MODULES.as_posix(), SQL, tmp_path_factory.mktemp("pg") / "data", ROOT / "scripts/seat_race.mjs"], capture_output=True, text=True, encoding="utf-8", timeout=180)
+    x = subprocess.run(["node", ROOT / "tests/rooms.mjs", MODULES.as_posix(), SQL, tmp_path_factory.mktemp("pg") / "data", ROOT.as_posix()], capture_output=True, text=True, encoding="utf-8", timeout=180)
     assert x.returncode == 0, x.stderr
     return json.loads(x.stdout)
 
@@ -48,7 +48,7 @@ def test_outsiders_read_nothing_and_no_browser_writes(r):
     assert x["member"][:2] + x["member"][3:4] == [1, 2, 1] and all(x["member"][i].startswith(no) for i in (2, 4, 5))
     assert x["outsider"][:2] + x["outsider"][3:4] == [0, 0, 0] and all(x["outsider"][i].startswith(no) for i in (2, 4, 5))
     assert all(y.startswith(no) for y in x["anon"]) and all(x["writes"]) and x["untouched"] and x["pictures"] == [1, 0]
-    assert x["noRls"] == x["writable"] == x["loose"] == [] and x["calls"] == {"anon": [], "guest": ["change_invite", "create_room", "hears", "here", "join_room", "leave_room", "remove_member"]}
+    assert x["noRls"] == x["writable"] == x["loose"] == [] and x["calls"] == {"anon": [], "guest": ["change_invite", "create_room", "enter_room", "hears", "here", "join_room", "leave_room", "remove_member"]}
 
 
 def test_only_members_hear_a_room_and_a_removed_person_hears_nothing(r):
@@ -74,6 +74,60 @@ def test_rooms_are_deleted_in_time_with_everything_in_them(r):
 def test_the_script_for_the_real_project_waits_for_limits_and_cleans_up(r):
     x = r["script"]
     assert x["wrong"] == [1, True] and x["code"] == 0 and x["said"].count("PASS") == 2 and x["waited"] and x["left"] == 0
+
+
+def test_limits_count_the_network_too_and_never_keep_an_address(r):
+    x = r["limits"]
+    assert x["college"] == ["gone", "slow", "slow", "gone"], "the 200th try, one too many, the same with a made-up address, and somebody on another network"
+    assert x["ipv6"] == [True, True] and x["unknown"] and x["address"] == 0 and x["forgotten"] == 0
+    assert x["pace"] == [40, "slow"] and x["day"] == ["slow", "ok"]
+    assert x["name"] == "Asha" and x["names"] == ["Guest", "Guest", "Guest", "x" * 24, "నేను రవి"]
+
+
+def test_a_lost_connection_loses_and_doubles_nothing(r):
+    x = r["windows"]
+    assert x["cut"] == "connecting" and x["held"] == 1 and x["sentLater"] == "ok" and x["caughtUp"] == [452, 452]
+    assert x["noAnswer"] == "ok" and x["once"] == 1, "two answers were lost, and the action still counts once"
+    assert x["jumbled"], "live messages lost, doubled and out of order"
+
+
+def test_only_one_window_of_a_person_plays(r):
+    x = r["windows"]
+    assert x["older"] == "elsewhere" and x["newer"] == "ok" and x["asleep"] == ["live", "ok", "elsewhere"] and x["ghosts"] == 0
+    assert x["oneOfMany"] == 1 and x["seats"] == [0, 1]
+    assert x["removed"] == [1, "closed"] and x["closed"]
+
+
+def test_joining_over_a_slow_line_costs_at_most_two_copies(r):
+    """The same limit as test_joining_over_a_slow_network_costs_at_most_two_copies, for the new rooms. That one stays until clubs and parties use them."""
+    assert 1 <= r["windows"]["copies"] <= 2.00
+
+
+def test_watching_reactions_and_banter_can_be_added_later(r):
+    x = r["later"]
+    assert x["same"] and x["next"] == "ok" and x["untouched"] == [2, [0, 1], "ok"], "the players notice nothing"
+    assert x["fanReads"] == 2 and x["fanActs"] == ["no", "no", "full"], "watchers see the match and cannot touch it"
+    assert x["cheer"] == [True, True, "no", "no"] and x["banter"] == [1, 1, 0] and x["hear"] == [True, 0, 0, True] and x["said"] == ["banter", "entry", "reaction"] and x["gone"] == 0
+
+
+def test_guests_and_invitation_links():
+    code = f"import {{ guest, invitationIn, invitationLink }} from {json.dumps((ROOT / 'src/rooms/guest.js').as_uri())};" + """
+      let session = null, made = 0, line = Promise.resolve(); Object.defineProperty(globalThis, 'navigator', { value: { locks: { request: (_, f) => (line = line.then(f)) } }, configurable: true });
+      const db = { auth: { getSession: async () => ({ data: { session } }), signInAnonymously: async ({ options }) => { await new Promise(r => setTimeout(r, 20)); if (options.captchaToken !== 'token') return { error: new Error('captcha') }; const user = { id: `g${++made}` }; session = { user }; return { data: { user } }; } } };
+      const both = await Promise.all([guest(db, async () => 'token'), guest(db, async () => 'token')]), i = 'ab'.repeat(16); session = null; const refused = await guest(db, async () => 'wrong').then(() => 'in', e => e.message);
+      const link = invitationLink('https://x.test/game.html?a=1#old', i); console.log(JSON.stringify([both, made, refused, link, invitationIn(new URL(link).hash), ['#invite=QWERTY', '#room=QWERTY', '', `#invite=${i}x`].map(invitationIn)]));"""
+    x = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert x.returncode == 0, x.stderr
+    i = "ab" * 16
+    assert json.loads(x.stdout) == [["g1", "g1"], 1, "captcha", f"https://x.test/game.html?a=1#invite={i}", i, [None] * 4]
+
+
+def test_the_site_does_not_contain_the_new_rooms_yet():
+    config = (ROOT / "vite.config.js").read_text(encoding="utf-8")
+    assert "dev/" not in config and "rooms" not in config
+    used = [p for p in (ROOT / "src").rglob("*.js*") if p.parent.name != "rooms" and re.search(r"rooms/(room|guest)", p.read_text(encoding="utf-8"))]
+    assert used == [] and "PAUSED = true" in (ROOT / "src/shared/paused.js").read_text(encoding="utf-8")
+    assert [p.name for p in (ROOT / "dist").rglob("*.js") if re.search(rb"enter_room|turnstile", p.read_bytes())] == []
 
 
 def test_pictures_go_before_their_room_and_a_failure_keeps_the_room():
