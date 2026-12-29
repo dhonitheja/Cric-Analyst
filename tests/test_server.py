@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SQL = next((ROOT / "supabase" / "migrations").glob("*_matches.sql"))
+SQL = ROOT / "supabase" / "old" / "matches.sql"
 # npm install --no-save @electric-sql/pglite, or point PGLITE at a node_modules folder that has it.
 PG = Path(os.environ.get("PGLITE", ROOT / "node_modules")) / "@electric-sql" / "pglite" / "dist" / "index.js"
 

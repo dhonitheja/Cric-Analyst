@@ -1,0 +1,253 @@
+-- Rooms kept by the server: friends' matches, clubs and Auction Adda parties. One rule: a browser asks, the server decides, everybody hears
+-- the same numbered list. Browsers can read the rooms they are in and write nothing. Tested in tests/test_rooms.py on a real PostgreSQL.
+
+create schema private;                       -- not reachable through the site's API
+revoke all on schema private from public;
+grant usage on schema private to authenticated, service_role;
+
+/* ---------- tables ---------- */
+create table private.kinds (
+  kind text primary key,
+  size smallint not null,                    -- people
+  keep interval not null,                    -- a room is deleted this long after its last entry or newcomer
+  invited interval not null,                 -- how long an invitation works
+  unique (kind, size)
+);
+insert into private.kinds values
+  ('match', 2, '30 days', '24 hours'),
+  ('club', 10, '12 months', '7 days'),
+  ('party', 20, '30 days', '24 hours');
+
+create table public.rooms (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null,
+  size smallint not null,
+  host uuid references auth.users (id) on delete set null,
+  topic uuid not null unique default gen_random_uuid(),         -- the live channel's name. A new one whenever somebody goes
+  last_seq integer not null default 0,
+  made timestamptz not null default now(),
+  dies_at timestamptz not null,
+  unique (id, size),
+  foreign key (kind, size) references private.kinds (kind, size)
+);
+create index rooms_dies on public.rooms (dies_at);
+
+-- A seat is a place in the room. Too many people cannot be stored, whatever a function does wrong: seats are unique and below the size.
+create table public.members (
+  room uuid not null,
+  who uuid not null references auth.users (id) on delete cascade,
+  size smallint not null,
+  seat smallint check (seat >= 0 and seat < size),              -- null: not here now
+  banned boolean not null default false,
+  joined timestamptz not null default now(),
+  primary key (room, who),
+  unique (room, seat),
+  check (not banned or seat is null),
+  foreign key (room, size) references public.rooms (id, size) on delete cascade
+);
+create index members_who on public.members (who);
+
+create table public.invites (
+  hash bytea primary key,                                       -- the invitation itself is shown once and never stored
+  room uuid not null references public.rooms (id) on delete cascade,
+  expires_at timestamptz not null,
+  uses_left smallint not null check (uses_left >= 0),
+  cancelled_at timestamptz
+);
+create index invites_room on public.invites (room);
+
+create table public.events (
+  room uuid not null references public.rooms (id) on delete cascade,
+  seq integer not null check (seq > 0),
+  who uuid references auth.users (id) on delete set null,
+  request uuid not null,
+  at timestamptz not null default clock_timestamp(),
+  body jsonb not null check (jsonb_typeof(body) = 'object' and octet_length(body::text) <= 8000),
+  primary key (room, seq),
+  unique (room, who, request)                                   -- the same action sent twice counts once
+);
+create index events_pace on public.events (room, who, at);
+
+-- What nobody may know yet: the match's randomness and sealed predictions. No browser can read it.
+create table public.secrets (room uuid primary key references public.rooms (id) on delete cascade, body jsonb not null);
+
+create table public.tries (who uuid not null, what text not null, at timestamptz not null default clock_timestamp());
+create index tries_who on public.tries (who, what, at);
+
+/* ---------- who may read what ---------- */
+create function private.here(in_room uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.members m join public.rooms r on r.id = m.room where m.room = in_room and m.who = auth.uid() and m.seat is not null and r.dies_at > now())
+$$;
+create function private.hears(channel text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.rooms r where 'room:' || r.topic = channel and private.here(r.id))
+$$;
+
+alter table public.rooms enable row level security;
+alter table public.members enable row level security;
+alter table public.invites enable row level security;            -- no policy: nobody reads it
+alter table public.events enable row level security;
+alter table public.secrets enable row level security;            -- no policy: nobody reads it
+alter table public.tries enable row level security;              -- no policy: nobody reads it
+alter table private.kinds enable row level security;             -- no policy: nobody reads it
+create policy "members read their room" on public.rooms for select to authenticated using (private.here(id));
+create policy "members see each other" on public.members for select to authenticated using (private.here(room));
+create policy "members read the entries" on public.events for select to authenticated using (private.here(room));
+
+revoke all on public.rooms, public.members, public.invites, public.events, public.secrets, public.tries from public, anon, authenticated;
+grant select on public.rooms, public.members, public.events to authenticated;
+grant select, delete on public.rooms to service_role;
+grant select on public.members, public.events, public.secrets to service_role;
+
+-- Listening only. There is no policy for sending, so nobody can speak on a channel except the database.
+create policy "members hear their room" on realtime.messages for select to authenticated using (extension = 'broadcast' and private.hears(realtime.topic()));
+
+-- Pictures: a private place, <room>/<hash>.jpg. Members may look. Only server functions put anything there.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('rooms', 'rooms', false, 120000, array['image/jpeg']) on conflict (id) do nothing;
+create policy "members see their room's pictures" on storage.objects for select to authenticated
+  using (case when bucket_id = 'rooms' and name ~ '^[0-9a-f-]{36}/' then private.here(split_part(name, '/', 1)::uuid) else false end);
+
+/* ---------- parts used below ---------- */
+create function private.tell(topic uuid, what text, body jsonb) returns void language sql security definer set search_path = '' as $$
+  select realtime.send(body, what, 'room:' || topic, true)
+$$;
+
+-- Counts an attempt and says whether there were too many.
+create function private.too_many(what_for text, most integer, inside interval) returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text || what_for, 0));
+  delete from public.tries where who = auth.uid() and what = what_for and at < clock_timestamp() - inside;
+  if (select count(*) from public.tries where who = auth.uid() and what = what_for) >= most then return true; end if;
+  insert into public.tries (who, what) values (auth.uid(), what_for);
+  return false;
+end $$;
+
+-- 128 random bits, shown once. An earlier invitation to the same room stops working.
+create function private.invite(to_room uuid) returns text language plpgsql security definer set search_path = '' as $$
+declare token text := encode(substr(sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())), 1, 16), 'hex');
+begin
+  update public.invites set cancelled_at = clock_timestamp() where room = to_room and cancelled_at is null;
+  insert into public.invites (hash, room, expires_at, uses_left)
+    select sha256(convert_to(token, 'UTF8')), r.id, clock_timestamp() + k.invited, r.size - 1 from public.rooms r join private.kinds k using (kind) where r.id = to_room;
+  return token;
+end $$;
+
+-- Whenever somebody comes or goes, however that happened (leaving, removal, a deleted account). When somebody goes, the live channel gets a new
+-- name: permission is checked only on connecting, so the old name could still be heard. Those who stay read the new name from their room.
+create function private.moved() returns trigger language plpgsql security definer set search_path = '' as $$
+declare r public.rooms; old_topic uuid; gone uuid;
+begin
+  if tg_op = 'INSERT' or (tg_op = 'UPDATE' and old.seat is null) then
+    if new.seat is not null then select * into r from public.rooms where id = new.room; perform private.tell(r.topic, 'members', '{}'); end if;
+    return null;
+  end if;
+  if old.seat is null or (tg_op = 'UPDATE' and new.seat is not null) then return null; end if;
+  select * into r from public.rooms where id = old.room for update;
+  if not found then return null; end if;                        -- the whole room is being deleted
+  old_topic := r.topic; gone := old.who;
+  update public.rooms set topic = gen_random_uuid(),
+    host = case when r.host is null or r.host = gone then (select who from public.members where room = r.id and seat is not null order by seat limit 1) else r.host end
+    where id = r.id;
+  perform private.tell(old_topic, 'moved', '{}');
+  return null;
+end $$;
+create trigger moved after insert or delete or update of seat on public.members for each row execute function private.moved();
+
+/* ---------- what a signed-in guest may ask for ---------- */
+-- Refusals come back as "why", not as errors: an error would undo the count of attempts.
+create function public.create_room(what_kind text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r public.rooms;
+begin
+  if auth.uid() is null or not exists (select 1 from private.kinds where kind = what_kind) then return jsonb_build_object('why', 'bad'); end if;
+  if private.too_many('create', 10, '1 hour') then return jsonb_build_object('why', 'slow'); end if;
+  insert into public.rooms (kind, size, host, dies_at) select kind, size, auth.uid(), now() + keep from private.kinds where kind = what_kind returning * into r;
+  insert into public.members (room, who, size, seat) values (r.id, auth.uid(), r.size, 0);
+  return jsonb_build_object('room', r.id, 'seat', 0, 'topic', r.topic, 'invite', private.invite(r.id));
+end $$;
+
+create function public.join_room(invitation text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r public.rooms; m public.members; i public.invites; free smallint;
+begin
+  if auth.uid() is null then return jsonb_build_object('why', 'bad'); end if;
+  if private.too_many('join', 30, '10 minutes') then return jsonb_build_object('why', 'slow'); end if;
+  if invitation is null or invitation !~ '^[0-9a-f]{32}$' then return jsonb_build_object('why', 'gone'); end if;
+  -- Everybody who wants a seat waits here, one behind the other. Everything below is read after the wait.
+  select * into r from public.rooms where id = (select room from public.invites where hash = sha256(convert_to(invitation, 'UTF8'))) for update;
+  if not found or r.dies_at <= clock_timestamp() then return jsonb_build_object('why', 'gone'); end if;
+  select * into m from public.members where room = r.id and who = auth.uid();
+  if m.banned then return jsonb_build_object('why', 'removed'); end if;
+  if m.seat is not null then return jsonb_build_object('room', r.id, 'seat', m.seat, 'topic', r.topic); end if;
+  select * into i from public.invites where hash = sha256(convert_to(invitation, 'UTF8'));
+  if i.cancelled_at is not null or i.expires_at <= clock_timestamp() then return jsonb_build_object('why', 'gone'); end if;
+  select s into free from generate_series(0, r.size - 1) s where not exists (select 1 from public.members where room = r.id and seat = s) order by s limit 1;
+  if free is null then return jsonb_build_object('why', 'full'); end if;
+  if i.uses_left < 1 then return jsonb_build_object('why', 'gone'); end if;
+  update public.invites set uses_left = uses_left - 1 where hash = i.hash;
+  update public.rooms set dies_at = now() + (select keep from private.kinds where kind = r.kind), host = coalesce(host, auth.uid()) where id = r.id;
+  insert into public.members (room, who, size, seat) values (r.id, auth.uid(), r.size, free) on conflict (room, who) do update set seat = excluded.seat, joined = now();
+  return jsonb_build_object('room', r.id, 'seat', free, 'topic', r.topic);
+end $$;
+
+create function public.leave_room(from_room uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.rooms where id = from_room for update;
+  update public.members set seat = null where room = from_room and who = auth.uid() and seat is not null;
+  return jsonb_build_object('ok', found);
+end $$;
+
+-- The host removes somebody. The invitation ends too: with it, the same person could come back as a new guest.
+create function public.remove_member(from_room uuid, person uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.rooms where id = from_room and host = auth.uid() and dies_at > clock_timestamp() for update;
+  if not found or person = auth.uid() then return jsonb_build_object('why', 'no'); end if;
+  update public.members set seat = null, banned = true where room = from_room and who = person;
+  if not found then return jsonb_build_object('why', 'no'); end if;
+  update public.invites set cancelled_at = clock_timestamp() where room = from_room and cancelled_at is null;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- A new invitation in place of the last one, or none at all.
+create function public.change_invite(to_room uuid, cancel_only boolean default false) returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then return jsonb_build_object('why', 'bad'); end if;
+  if private.too_many('invite', 20, '1 hour') and not cancel_only then return jsonb_build_object('why', 'slow'); end if;
+  perform 1 from public.rooms where id = to_room and host = auth.uid() and dies_at > clock_timestamp() for update;
+  if not found then return jsonb_build_object('why', 'no'); end if;
+  if not cancel_only then return jsonb_build_object('invite', private.invite(to_room)); end if;
+  update public.invites set cancelled_at = clock_timestamp() where room = to_room and cancelled_at is null;
+  return jsonb_build_object('ok', true);
+end $$;
+
+/* ---------- what only server functions may do ---------- */
+-- One entry, judged beforehand by the server function for this kind of room. "at_seq" is the number it judged for.
+-- how: 'ok', 'again' (this action is already in, with its number), 'late' (something else got in first: judge again), 'slow', or 'no' (not a member).
+create function public.add_event(in_room uuid, person uuid, action uuid, at_seq integer, what jsonb, hidden jsonb default null) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r public.rooms; n integer; t timestamptz := clock_timestamp();
+begin
+  select * into r from public.rooms where id = in_room for update;
+  if not found or r.dies_at <= t or not exists (select 1 from public.members where room = r.id and who = person and seat is not null) then return jsonb_build_object('how', 'no'); end if;
+  select seq into n from public.events where room = r.id and who = person and request = action;
+  if found then return jsonb_build_object('how', 'again', 'seq', n); end if;
+  if at_seq <> r.last_seq + 1 then return jsonb_build_object('how', 'late', 'seq', r.last_seq); end if;
+  if (select count(*) from public.events where room = r.id and who = person and at > t - interval '10 seconds') >= 20 then return jsonb_build_object('how', 'slow'); end if;
+  insert into public.events (room, seq, who, request, at, body) values (r.id, at_seq, person, action, t, what);
+  update public.rooms set last_seq = at_seq, dies_at = now() + (select keep from private.kinds where kind = r.kind) where id = r.id;
+  if hidden is not null then insert into public.secrets (room, body) values (r.id, hidden) on conflict (room) do update set body = excluded.body; end if;
+  perform private.tell(r.topic, 'entry', jsonb_build_object('seq', at_seq, 'who', person, 'at', t, 'body', what));
+  return jsonb_build_object('how', 'ok', 'seq', at_seq);
+end $$;
+
+-- Rooms whose time is up. The function "tidy" deletes their pictures first, then the rooms: everything else goes with them.
+create function public.rooms_to_delete(most integer default 100) returns setof uuid language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.tries where at < clock_timestamp() - interval '1 day';
+  delete from public.invites where expires_at < clock_timestamp() - interval '1 day';
+  return query select id from public.rooms where dies_at <= clock_timestamp() order by dies_at limit most;
+end $$;
+
+/* ---------- who may call what ---------- */
+revoke execute on all functions in schema private from public, anon, authenticated;
+revoke execute on function public.create_room(text), public.join_room(text), public.leave_room(uuid), public.remove_member(uuid, uuid), public.change_invite(uuid, boolean),
+  public.add_event(uuid, uuid, uuid, integer, jsonb, jsonb), public.rooms_to_delete(integer) from public, anon, authenticated;
+grant execute on function private.here(uuid), private.hears(text) to authenticated;
+grant execute on function public.create_room(text), public.join_room(text), public.leave_room(uuid), public.remove_member(uuid, uuid), public.change_invite(uuid, boolean) to authenticated;
+grant execute on function public.add_event(uuid, uuid, uuid, integer, jsonb, jsonb), public.rooms_to_delete(integer) to service_role;

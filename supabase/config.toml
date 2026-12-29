@@ -1,0 +1,5 @@
+project_id = "cric-analyst-test"
+
+# Called by the project's scheduler with a secret key, not by a signed-in person. The function checks the key itself.
+[functions.tidy]
+verify_jwt = false

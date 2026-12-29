@@ -1,6 +1,6 @@
 /* Scores a match. The players send only what they did: a ball and a tap, a shot and its timing, when they called a run.
    Everything that counts (where the ball went, runs, wickets) is worked out here, in one place: the starter's browser in a match
-   through the free relays, or the server function when Supabase is connected (see supabase/functions/referee). */
+   through the free relays, or the server function when Supabase is connected (see supabase/old/referee). */
 import * as C from './sim.js';
 import { MODES, spotsFor } from './fields.js';
 

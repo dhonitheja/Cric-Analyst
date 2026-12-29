@@ -61,7 +61,7 @@ The website works without any of these. Add them to the site's environment varia
 | Setting | What it adds |
 | --- | --- |
 | `SPORTMONKS_TOKEN` | Real toss and playing XI on match day |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Matches and Auction Adda parties run by a server, once the files in `supabase/` are set up |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Leave empty for now. The server for playing with friends is still being built |
 | `AUCTION_FEED_URL`, `AUCTION_FEED_TOKEN` | Live auction sales from a feed you hold a licence for |
 
 Never put a Supabase service role key in a `VITE_` setting: those are visible to everyone.

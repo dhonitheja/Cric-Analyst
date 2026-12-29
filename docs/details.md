@@ -121,16 +121,18 @@ The computer has four levels. `src/engine/judge.js` works out every ball from wh
 
 Profile, badges, rivalries and leaderboards are counted from finished matches kept in the browser. They are never mixed with IPL statistics.
 
-## Optional match server (Supabase)
+## Server for playing with friends (Supabase, being built)
 
-Off unless configured. With it, the server judges every ball with the same `judge.js`, keeps results, limits how fast people can act, and players cannot write anything directly. Clubs keep using the relays.
+Friends' matches, clubs and auction parties are paused. They will return on a server that decides who is in a room and in which order things happen. Nothing is connected yet.
 
-1. Create a Supabase project and switch on anonymous sign-ins (Authentication, Sign in / Providers).
-2. `npx supabase link`, then `npx supabase db push` to run `supabase/migrations`.
-3. `npx supabase functions deploy referee --no-verify-jwt`. The function checks the player's session itself.
-4. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`) in Netlify and build again.
+- `supabase/migrations`: rooms, members, invitations and entries. Browsers can read the rooms they are in and write nothing. A match has 2 people, a club 10 and an auction party 20, and the database itself refuses more. Invitations expire, run out and can be cancelled. Matches and parties are deleted 30 days after their last activity, clubs after 12 months.
+- `supabase/functions/tidy`: deletes those rooms and their pictures.
+- `scripts/seat_race.mjs`: 50 people join one room at the same moment, on a test project.
+- `supabase/old`: the first design. Do not set it up on any project. It stays only because its tests check match and auction rules that are still used.
 
-The database rules and the referee's scoring are tested (`tests/test_server.py`), but this has not been run against a live Supabase project. For the database test: `npm install --no-save @electric-sql/pglite`.
+Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` empty: the pages do not use the new rooms yet.
+
+Database tests: `npm install --no-save embedded-postgres@17.12.0-beta.19 @electric-sql/pglite`, then `python -m pytest -q tests/test_rooms.py tests/test_server.py tests/test_adda.py`.
 
 ## Backtest: IPL 2025 and 2026
 
@@ -318,7 +320,7 @@ A watch party for the real IPL auction. Code in `src/adda/`, its own page, nothi
 - `engine.js` and `meme.js` are the rules. A party is one ordered list of events; an authority checks each action and adds to the list, and every screen folds the same list. Predictions stay with the authority until they lock.
 - `score.js` works out points, receipts, moods, report cards and awards from that list. `lines.js` holds the roasts.
 - **Without Supabase** (`room.js`) the host's browser is the authority. The host's page has to stay open; actions wait and are sent again when it comes back. Actions are signed, everything is encrypted with a key made from the party code, and predictions are encrypted to the host alone. Two limits: a host with developer tools could read sealed predictions, and somebody removed from a party still knows its code, so start a new party to shut them out completely.
-- **With Supabase** (`cloud.js`) the edge function `adda` is the authority, so neither limit applies. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, turn on anonymous sign-ins, run the migrations and deploy the function.
+- **With Supabase** (`cloud.js`) the edge function `adda` is the authority, so neither limit applies. This first version is kept in `supabase/old` and must not be set up; see "Server for playing with friends".
 - **Sales** are typed in by the host, or come from a licensed feed through `netlify/functions/auction-live.mjs`. The rehearsal uses made-up players and is labelled on every screen.
 
 ### Meme Dugout
