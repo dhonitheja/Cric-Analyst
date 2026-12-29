@@ -6,7 +6,7 @@
      db       a signed-in Supabase client
      on       entry(e): the next entry, each once and in order. state('live' | 'connecting' | 'elsewhere' | 'closed'). members(): somebody came or went.
      post     (request, body, tab) => { how }: hands an action to the server function for this kind of room. It throws when there was no answer.
-   Returns send(body), here() to play in this window after all, sync() and close(). */
+   Returns send(body), which ends in { how, maybe }. maybe: it went out and nobody answered, so it may have counted: look at the list before offering it again. Also here() to play in this window after all, sync() and close(). */
 export const PAGE = 200;
 
 export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), retry = 1000, most = 30000, look = 5000, lookLive = 20000, patience = 10000, fresh = 15000 } = {}) {
@@ -19,7 +19,7 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
   const soon = asked => { let t; return Promise.race([asked, new Promise((_, no) => { t = setTimeout(no, patience, new Error('no answer')); })]).finally(() => clearTimeout(t)); };
   const other = () => known && !mine && !want;
   const tell = () => { const now = stopped ? 'closed' : other() ? 'elsewhere' : live && mine && !fails ? 'live' : 'connecting'; if (now !== tell.was) on.state?.(tell.was = now); };
-  const refuse = how => unsent.splice(0).forEach(a => a.done({ how }));
+  const refuse = how => unsent.splice(0).forEach(a => a.done({ how, maybe: !!a.maybe }));
   const lose = () => { mine = false; if (!want) refuse('elsewhere'); };             // what was meant for a moment ago is not sent later from another window
   const take = e => { if (e?.seq > last) later.set(e.seq, e); while (later.has(last + 1)) { const next = later.get(++last); later.delete(last); on.entry?.(next); } };
 
@@ -78,7 +78,7 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
     if (sending) return; sending = true;
     try {
       while (unsent.length && mine && !stopped) {
-        const a = unsent[0], got = await soon(post(a.request, a.body, tab)); missed = 0;
+        const a = unsent[0]; a.maybe = true; const got = await soon(post(a.request, a.body, tab)); a.maybe = false; missed = 0;
         if (got.how === 'slow') { setTimeout(push, retry * 2); return; }
         if (got.how === 'elsewhere') { lose(); tell(); sync(); return; }
         if (unsent[0] === a) unsent.shift(); a.done(got); if (got.seq > last) sync();
@@ -94,7 +94,7 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
   }
   tell(); sync();
   return {
-    send: body => new Promise(done => { if (stopped || other()) return done({ how: stopped ? 'closed' : 'elsewhere' }); unsent.push({ request: crypto.randomUUID(), body, done }); push(); }),
+    send: body => new Promise(done => { if (stopped || other()) return done({ how: stopped ? 'closed' : 'elsewhere', maybe: false }); unsent.push({ request: crypto.randomUUID(), body, done }); push(); }),
     here: () => { want = true; turn = null; wish = Date.now() + fresh; return sync(); }, sync, close,
   };
 }

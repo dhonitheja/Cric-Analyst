@@ -26,6 +26,9 @@ function place({ shut } = {}) {
 }
 
 await Promise.all([
+  (async () => {                                                                   // the answer to an action is lost, and then another window takes over: it may have counted, the one behind it has not
+    const s = place(), w = s.open({ tab: 'A', post: () => new Promise(() => {}) }); await nap(200); const sent = [w.room.send({}), w.room.send({})]; await nap(20); s.tab = 'B'; s.turn++; s.hear('tab', { who: 'me', tab: 'B' }); out.maybe = await Promise.all(sent); w.room.close();
+  })(),
   (async () => {                                                                   // A opens without a line, B opens later and plays, and only then A's line is back
     const s = place(); s.cut = true; const a = s.open({ tab: 'A', fresh: 100 }); await nap(150); s.cut = false; s.tab = 'B'; s.turn = 1; await nap(900); out.opened = [a.states.at(-1), s.tab]; a.room.close();
   })(),

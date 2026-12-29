@@ -109,6 +109,7 @@ def test_the_real_client_on_a_bad_line(client):
     assert x["offline"] == [False, "live", "ok"], "opened without a line, it still plays when the line is back"
     assert x["closedOnce"] == ["live", 1, True, True] and x["oldNews"] == [False, "ok"]
     assert x["opened"] == ["elsewhere", "B"] and x["hanging"] == ["live", "ok"], "a window opened long ago does not push a newer one aside, and a request that hangs is given up"
+    assert x["maybe"] == [{"how": "elsewhere", "maybe": True}, {"how": "elsewhere", "maybe": False}], "an action that went out without an answer is not called undone"
     assert x["closing"][0] <= 8 and x["closing"][1] <= 3, "a server that closes the channel again and again is not flooded"
     assert x["account"] == ["try again", "old", "new"], "a bad line never replaces somebody's account"
     assert x["loud"] == []

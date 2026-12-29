@@ -5,7 +5,7 @@ import { openRoom } from '../src/rooms/room.js';
 
 const { VITE_ROOMS_URL: url, VITE_ROOMS_KEY: key, VITE_TURNSTILE_SITEKEY: sitekey } = import.meta.env, $ = id => document.getElementById(id);
 const log = x => { $('log').textContent += `${new Date().toLocaleTimeString()}  ${typeof x === 'string' ? x : JSON.stringify(x)}\n`; };
-if (!url || !key || !sitekey) log('Fill in VITE_ROOMS_URL, VITE_ROOMS_KEY and VITE_TURNSTILE_SITEKEY in .env.development.local and start again.');
+if (!url || !key || !sitekey) { document.querySelectorAll('button').forEach(b => { b.disabled = true; }); log('Fill in VITE_ROOMS_URL, VITE_ROOMS_KEY and VITE_TURNSTILE_SITEKEY in .env.development.local and start again.'); }
 else {
   const db = createClient(url, key); let me, room, id;
   const ask = async (name, args) => { const { data, error } = await db.rpc(name, args); if (error) throw error; log({ [name]: { ...data, invite: data.invite && 'made' } }); return data; };
