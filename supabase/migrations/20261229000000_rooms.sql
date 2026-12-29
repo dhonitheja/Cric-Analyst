@@ -11,12 +11,13 @@ create table private.kinds (
   size smallint not null,                    -- people
   keep interval not null,                    -- a room is deleted this long after its last entry or newcomer
   invited interval not null,                 -- how long an invitation works
+  most integer not null,                     -- bytes of entries. The Free plan's whole database holds 500 MB
   unique (kind, size)
 );
 insert into private.kinds values
-  ('match', 2, '30 days', '24 hours'),
-  ('club', 10, '12 months', '7 days'),
-  ('party', 20, '30 days', '24 hours');
+  ('match', 2, '30 days', '24 hours', 2000000),
+  ('club', 10, '12 months', '7 days', 10000000),
+  ('party', 20, '30 days', '24 hours', 5000000);
 
 create table public.rooms (
   id uuid primary key default gen_random_uuid(),
@@ -25,6 +26,7 @@ create table public.rooms (
   host uuid references auth.users (id) on delete set null,
   topic uuid not null unique default gen_random_uuid(),         -- the live channel's name. A new one whenever somebody goes
   last_seq integer not null default 0,
+  bytes integer not null default 0,                             -- of entries, for the limit of its kind
   made timestamptz not null default now(),
   dies_at timestamptz not null,
   unique (id, size),
@@ -64,25 +66,35 @@ create table public.events (
   who uuid references auth.users (id) on delete set null,
   request uuid not null,
   at timestamptz not null default clock_timestamp(),
-  body jsonb not null check (jsonb_typeof(body) = 'object' and octet_length(body::text) <= 8000),
+  body jsonb not null check (jsonb_typeof(body) = 'object' and octet_length(body::text) <= 4000),
   primary key (room, seq),
   unique (room, who, request)                                   -- the same action sent twice counts once
 );
 create index events_pace on public.events (who, at);
 
 -- What nobody may know yet: the match's randomness and sealed predictions. No browser can read it.
-create table public.secrets (room uuid primary key references public.rooms (id) on delete cascade, body jsonb not null);
+create table public.secrets (room uuid primary key references public.rooms (id) on delete cascade, body jsonb not null check (octet_length(body::text) <= 8000));
+
+-- What one person wrote in a day, for the limit.
+create table private.days (who uuid not null, day date not null, entries integer not null, bytes integer not null, primary key (who, day));
 
 -- Attempts, for the limits. "net" stands for the caller's network: a salted hash, never the address. Deleted after a day.
 create table public.tries (who uuid not null, net bytea not null, what text not null, at timestamptz not null default clock_timestamp());
 create index tries_who on public.tries (who, what, at);
 create index tries_net on public.tries (net, what, at);
-create table private.salt (salt bytea not null default uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid()));
-insert into private.salt default values;
+create table private.settings (
+  salt bytea not null default uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid()),
+  most_bytes bigint not null default 350000000                  -- a brake: above this the database takes no new rooms, so that those there keep working. Raise it with a larger plan
+);
+insert into private.settings default values;
 
 /* ---------- who may read what ---------- */
 create function private.here(in_room uuid) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.members m join public.rooms r on r.id = m.room where m.room = in_room and m.who = auth.uid() and m.seat is not null and r.dies_at > now())
+$$;
+-- For the rules on tables: asked once for each request, not once for each row. Otherwise any guest could keep the server busy by asking for everything.
+create function private.my_rooms() returns setof uuid language sql stable security definer set search_path = '' as $$
+  select m.room from public.members m join public.rooms r on r.id = m.room where m.who = auth.uid() and m.seat is not null and r.dies_at > now()
 $$;
 create function private.hears(channel text) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.rooms r where 'room:' || r.topic = channel and private.here(r.id))
@@ -95,10 +107,11 @@ alter table public.events enable row level security;
 alter table public.secrets enable row level security;            -- no policy: nobody reads it
 alter table public.tries enable row level security;              -- no policy: nobody reads it
 alter table private.kinds enable row level security;             -- no policy: nobody reads it
-alter table private.salt enable row level security;              -- no policy: nobody reads it
-create policy "members read their room" on public.rooms for select to authenticated using (private.here(id));
-create policy "members see each other" on public.members for select to authenticated using (private.here(room));
-create policy "members read the entries" on public.events for select to authenticated using (private.here(room));
+alter table private.settings enable row level security;          -- no policy: nobody reads it
+alter table private.days enable row level security;              -- no policy: nobody reads it
+create policy "members read their room" on public.rooms for select to authenticated using (id = any (array(select private.my_rooms())));
+create policy "members see each other" on public.members for select to authenticated using (room = any (array(select private.my_rooms())));
+create policy "members read the entries" on public.events for select to authenticated using (room = any (array(select private.my_rooms())));
 
 revoke all on public.rooms, public.members, public.invites, public.events, public.secrets, public.tries from public, anon, authenticated;
 grant select on public.rooms, public.events to authenticated;
@@ -107,12 +120,12 @@ grant select, delete on public.rooms to service_role;
 grant select on public.members, public.events, public.secrets, public.tries to service_role;
 
 -- Listening only. There is no policy for sending, so nobody can speak on a channel except the database.
-create policy "members hear their room" on realtime.messages for select to authenticated using (extension = 'broadcast' and private.hears(realtime.topic()));
+create policy "members hear their room" on realtime.messages for select to authenticated using (extension = 'broadcast' and (select private.hears(realtime.topic())));
 
 -- Pictures: a private place, <room>/<hash>.jpg. Members may look. Only server functions put anything there.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('rooms', 'rooms', false, 120000, array['image/jpeg']) on conflict (id) do nothing;
 create policy "members see their room's pictures" on storage.objects for select to authenticated
-  using (case when bucket_id = 'rooms' and name ~ '^[0-9a-f-]{36}/' then private.here(split_part(name, '/', 1)::uuid) else false end);
+  using (bucket_id = 'rooms' and split_part(name, '/', 1) = any (array(select r::text from private.my_rooms() r)));
 
 /* ---------- parts used below ---------- */
 -- The only way anything is said aloud. Later listeners, such as people watching, are added here and nowhere else.
@@ -128,7 +141,7 @@ begin
   begin a := (nullif(current_setting('request.headers', true), '')::jsonb ->> 'cf-connecting-ip')::inet; exception when others then a := null; end;
   if family(a) = 6 then a := network(set_masklen(a, 64)); end if;
   if a is null then return '\x00'; end if;
-  return (select sha256(salt || convert_to(host(a), 'UTF8')) from private.salt);
+  return (select sha256(salt || convert_to(host(a), 'UTF8')) from private.settings);
 end $$;
 
 -- Counts an attempt and says whether there were too many, by this person or from this network: new guest accounts are easy to make.
@@ -143,9 +156,12 @@ begin
   return false;
 end $$;
 
--- A name as others may see it: without line breaks, invisible signs or signs that turn the text around.
+-- A name as others may see it: without line breaks, invisible signs or signs that turn the text around. Two joining signs that Telugu and Hindi need may stay,
+-- but not alone.
 create function private.name(given text) returns text language sql immutable set search_path = '' as $$
-  select coalesce(nullif(btrim(left(btrim(regexp_replace(coalesce(given, ''), '[\u0001-\u001f\u007f-\u009f\u00ad\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]', '', 'g')), 24)), ''), 'Guest')
+  select case when n ~ '[^ \u200c\u200d\ufe00-\ufe0f]' then n else 'Guest' end from (select btrim(left(btrim(regexp_replace(regexp_replace(coalesce(given, ''),
+    '[\u0001-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0\U000e0000-\U000e0fff]', '', 'g'),
+    '[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]', ' ', 'g')), 24)) n) x
 $$;
 
 -- 128 random bits, shown once. An earlier invitation to the same room stops working.
@@ -186,6 +202,7 @@ declare r public.rooms;
 begin
   if auth.uid() is null or not exists (select 1 from private.kinds where kind = what_kind) then return jsonb_build_object('why', 'bad'); end if;
   if private.too_many('create', 10, 60, '1 hour') then return jsonb_build_object('why', 'slow'); end if;
+  if pg_database_size(current_database()) > (select most_bytes from private.settings) then return jsonb_build_object('why', 'busy'); end if;
   insert into public.rooms (kind, size, host, dies_at) select kind, size, auth.uid(), now() + keep from private.kinds where kind = what_kind returning * into r;
   insert into public.members (room, who, size, seat, name) values (r.id, auth.uid(), r.size, 0, private.name(my_name));
   return jsonb_build_object('room', r.id, 'seat', 0, 'topic', r.topic, 'invite', private.invite(r.id));
@@ -207,8 +224,10 @@ begin
   if i.cancelled_at is not null or i.expires_at <= clock_timestamp() then return jsonb_build_object('why', 'gone'); end if;
   select s into free from generate_series(0, r.size - 1) s where not exists (select 1 from public.members where room = r.id and seat = s) order by s limit 1;
   if free is null then return jsonb_build_object('why', 'full'); end if;
-  if i.uses_left < 1 then return jsonb_build_object('why', 'gone'); end if;
-  update public.invites set uses_left = uses_left - 1 where hash = i.hash;
+  if m.who is null then                                         -- somebody new. Who was here before and left comes back without taking a use from the others
+    if i.uses_left < 1 then return jsonb_build_object('why', 'gone'); end if;
+    update public.invites set uses_left = uses_left - 1 where hash = i.hash;
+  end if;
   update public.rooms set dies_at = now() + (select keep from private.kinds where kind = r.kind), host = coalesce(host, auth.uid()) where id = r.id;
   insert into public.members (room, who, size, seat, name) values (r.id, auth.uid(), r.size, free, private.name(my_name))
     on conflict (room, who) do update set seat = excluded.seat, name = excluded.name, tab = null, joined = now();
@@ -265,9 +284,10 @@ end $$;
 /* ---------- what only server functions may do ---------- */
 -- One entry, judged beforehand by the server function for this kind of room. "at_seq" is the number it judged for.
 -- how: 'ok', 'again' (this action is already in, with its number), 'late' (something else got in first: judge again), 'elsewhere' (another window of
--- this person plays now), 'slow', or 'no' (not a member).
+-- this person plays now), 'slow', 'full' (this room has no space for more entries), or 'no' (not a member).
+-- An account must be deleted with its rooms locked first, or by trying again: the deletion and an entry by the same person can wait for each other.
 create function public.add_event(in_room uuid, person uuid, from_tab uuid, action uuid, at_seq integer, what jsonb, hidden jsonb default null) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare r public.rooms; m public.members; n integer; t timestamptz;
+declare r public.rooms; m public.members; n integer; t timestamptz; big integer := octet_length(what::text);
 begin
   select * into r from public.rooms where id = in_room for update;
   t := clock_timestamp();                                       -- after the wait, so times never run backwards in a room
@@ -278,31 +298,45 @@ begin
   if found then return jsonb_build_object('how', 'again', 'seq', n); end if;
   if from_tab is null or m.tab is distinct from from_tab then return jsonb_build_object('how', 'elsewhere'); end if;
   if at_seq <> r.last_seq + 1 then return jsonb_build_object('how', 'late', 'seq', r.last_seq); end if;
-  if (select count(*) from public.events where who = person and at > t - interval '10 seconds') >= 20              -- a person: a burst,
-    or (select count(*) from public.events where who = person and at > t - interval '1 day') >= 3000              -- a person: a day,
-    or exists (select 1 from public.events where room = r.id and seq = r.last_seq - 39 and at > t - interval '10 seconds')   -- and a room: 40 in 10 seconds
+  if (select count(*) from public.events where who = person and at > t - interval '10 seconds') >= 12              -- a person: a burst. A quarter of what the room may, so that two cannot silence the others
+    or exists (select 1 from public.events where room = r.id and seq = r.last_seq - 47 and at > t - interval '10 seconds')   -- a room: 48 in 10 seconds. With 20 people that is 96 live messages a second, and Free allows 100
+    or exists (select 1 from private.days where who = person and day = (t at time zone 'utc')::date and (entries >= 3000 or bytes + big > 2000000))   -- a person: a day
     then return jsonb_build_object('how', 'slow'); end if;
+  if r.bytes + big > (select most from private.kinds where kind = r.kind) then return jsonb_build_object('how', 'full'); end if;
   insert into public.events (room, seq, who, request, at, body) values (r.id, at_seq, person, action, t, what);
-  update public.rooms set last_seq = at_seq, dies_at = now() + (select keep from private.kinds where kind = r.kind) where id = r.id;
+  insert into private.days as d values (person, (t at time zone 'utc')::date, 1, big) on conflict (who, day) do update set entries = d.entries + 1, bytes = d.bytes + big;
+  update public.rooms set last_seq = at_seq, bytes = r.bytes + big, dies_at = now() + (select keep from private.kinds where kind = r.kind) where id = r.id;
   if hidden is not null then insert into public.secrets (room, body) values (r.id, hidden) on conflict (room) do update set body = excluded.body; end if;
   perform private.tell(r, 'entry', jsonb_build_object('seq', at_seq, 'who', person, 'at', t, 'body', what));
   return jsonb_build_object('how', 'ok', 'seq', at_seq);
 end $$;
 
 -- Rooms whose time is up. The function "tidy" deletes their pictures first, then the rooms: everything else goes with them.
-create function public.rooms_to_delete(most integer default 100) returns setof uuid language plpgsql security definer set search_path = '' as $$
+-- but: rooms it has already dealt with, so that one that cannot be deleted does not hold up the others.
+create function public.rooms_to_delete(but uuid[] default '{}', most integer default 100) returns setof uuid language plpgsql security definer set search_path = '' as $$
 begin
   delete from public.tries where at < clock_timestamp() - interval '1 day';
   delete from public.invites where expires_at < clock_timestamp() - interval '1 day';
-  return query select id from public.rooms where dies_at <= clock_timestamp() order by dies_at limit most;
+  delete from private.days where day < current_date - 1;
+  return query select id from public.rooms where dies_at <= clock_timestamp() and id <> all (but) order by dies_at limit most;
+end $$;
+
+-- Guest accounts that belong to no room any more, 30 days after they were made. Supabase keeps them for ever otherwise, with the network address of each
+-- sign-in. Nobody loses anything by it: there is nothing on such an account, and the browser gets a new one when it needs it.
+create function public.forget_guests(most integer default 1000) returns integer language plpgsql security definer set search_path = '' as $$
+declare n integer;
+begin
+  delete from auth.users where id in (select u.id from auth.users u where u.is_anonymous and u.created_at < now() - interval '30 days'
+    and not exists (select 1 from public.members m where m.who = u.id) order by u.created_at limit most);
+  get diagnostics n = row_count; return n;
 end $$;
 
 /* ---------- who may call what ---------- */
 revoke execute on all functions in schema private from public, anon, authenticated;
 revoke execute on function public.create_room(text, text), public.join_room(text, text), public.enter_room(uuid, uuid, boolean), public.leave_room(uuid),
-  public.remove_member(uuid, uuid), public.change_invite(uuid, boolean), public.add_event(uuid, uuid, uuid, uuid, integer, jsonb, jsonb), public.rooms_to_delete(integer)
+  public.remove_member(uuid, uuid), public.change_invite(uuid, boolean), public.add_event(uuid, uuid, uuid, uuid, integer, jsonb, jsonb), public.rooms_to_delete(uuid[], integer), public.forget_guests(integer)
   from public, anon, authenticated;
-grant execute on function private.here(uuid), private.hears(text) to authenticated;
+grant execute on function private.here(uuid), private.hears(text), private.my_rooms() to authenticated;
 grant execute on function public.create_room(text, text), public.join_room(text, text), public.enter_room(uuid, uuid, boolean), public.leave_room(uuid),
   public.remove_member(uuid, uuid), public.change_invite(uuid, boolean) to authenticated;
-grant execute on function public.add_event(uuid, uuid, uuid, uuid, integer, jsonb, jsonb), public.rooms_to_delete(integer) to service_role;
+grant execute on function public.add_event(uuid, uuid, uuid, uuid, integer, jsonb, jsonb), public.rooms_to_delete(uuid[], integer), public.forget_guests(integer) to service_role;

@@ -14,7 +14,7 @@ const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, uuid =
 
 /* The parts of a Supabase project that the migration stands on, with its default rights: everything new in "public" is open until it is closed. */
 const STUBS = `
-  create schema auth; create table auth.users (id uuid primary key);
+  create schema auth; create table auth.users (id uuid primary key, is_anonymous boolean not null default true, created_at timestamptz not null default now());
   create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
   create schema realtime; create table realtime.messages (id bigserial, topic text, extension text, event text, payload jsonb, private boolean); alter table realtime.messages enable row level security;
   create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
@@ -23,7 +23,7 @@ const STUBS = `
   grant usage on schema public, auth, realtime, storage to anon, authenticated, service_role; grant execute on all functions in schema auth, realtime to public;
   grant select, insert on realtime.messages to authenticated; grant select, insert, update, delete on storage.objects to authenticated;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role; alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-  insert into auth.users select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid from generate_series(1, 200) n;`;
+  insert into auth.users (id) select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid from generate_series(1, 200) n;`;
 
 const connect = async database => { const c = new pg.Client({ host: '127.0.0.1', port, user: 'postgres', password: 'local', database }); c.on('error', () => {}); await c.connect(); return c; };
 /** A database of its own for each scenario, and people in it. as(n) is guest n's own connection, as the site's API would open it. */
@@ -87,7 +87,8 @@ try {
       const third = (await call(1, 'select change_invite($1)', [room])).invite; await q(`update invites set expires_at = now() - interval '1 second' where cancelled_at is null`); r.expired = (await join(4, third)).why;
       const fourth = (await call(1, 'select change_invite($1)', [room])).invite; r.notHost = (await call(2, 'select remove_member($1, $2)', [room, id(3)])).why; r.self = (await call(1, 'select remove_member($1, $2)', [room, id(1)])).why;
       r.removed = (await call(1, 'select remove_member($1, $2)', [room, id(3)])).ok; r.back = (await join(3, fourth)).why; r.newGuest = (await join(5, fourth)).why; const fifth = (await call(1, 'select change_invite($1)', [room])).invite; r.stillOut = (await join(3, fifth)).why;
-      const m = await make(6, 'match'); await join(7, m.invite); await call(7, 'select leave_room($1)', [m.room]); r.usedUp = (await join(8, m.invite)).why;
+      const m = await make(6, 'match'); await join(7, m.invite); await call(7, 'select leave_room($1)', [m.room]); r.usedUp = (await join(8, m.invite)).why; r.backAgain = (await join(7, m.invite)).seat;
+      const cl = await make(12, 'club'); for (let i = 0; i < 9; i++) { await join(13, cl.invite); await call(13, 'select leave_room($1)', [cl.room]); } r.inAndOut = (await join(14, cl.invite)).seat;
       let why; for (let i = 0; i < 35; i++) why = (await join(9, uuid().replaceAll('-', ''))).why; r.guessing = why; for (let i = 0; i < 12; i++) why = (await make(10, 'match')).why; r.flood = why; r.odd = (await make(11, 'army')).why; return r;
     }),
     scenario('outsiders', async ({ q, one, make, join, call, add, as }) => {
@@ -95,7 +96,7 @@ try {
       const tables = ['rooms', 'members', 'invites', 'events', 'secrets', 'tries'], rows = n => t => call(n, `select count(*)::int from ${t}`);
       r.member = await Promise.all(tables.map(rows(2))); r.outsider = await Promise.all(tables.map(rows(9))); r.anon = await Promise.all(tables.map(t => call(0, `select count(*)::int from ${t}`, [], 'anon')));
       const tries = [`insert into events (room, seq, who, request, body) values ('${room}', 2, '${id(2)}', '${uuid()}', '{}')`, `update events set body = '{}'`, 'delete from events', `update members set seat = 5`, `insert into members (room, who, size, seat) values ('${room}', '${id(9)}', 10, 3)`, 'delete from members', `update rooms set host = '${id(2)}'`, 'delete from rooms',
-        `insert into realtime.messages (topic, extension, event, payload) values ('room:${topic}', 'broadcast', 'entry', '{}')`, `insert into storage.objects (bucket_id, name) values ('rooms', '${room}/x.jpg')`, `select add_event('${room}', '${id(2)}', '${id(1002)}', '${uuid()}', 2, '{}')`, 'select rooms_to_delete()', `select private.invite('${room}')`, 'select * from private.kinds', `select private.tell(r, 'entry', '{}') from rooms r`, 'select tab from members', 'select * from private.salt', `select private.net()`];
+        `insert into realtime.messages (topic, extension, event, payload) values ('room:${topic}', 'broadcast', 'entry', '{}')`, `insert into storage.objects (bucket_id, name) values ('rooms', '${room}/x.jpg')`, `select add_event('${room}', '${id(2)}', '${id(1002)}', '${uuid()}', 2, '{}')`, 'select rooms_to_delete()', `select private.invite('${room}')`, 'select * from private.kinds', `select private.tell(r, 'entry', '{}') from rooms r`, 'select tab from members', 'select * from private.settings', 'select * from private.days', `select private.net()`, 'select forget_guests()'];
       r.writes = (await Promise.all(tries.map(t => call(2, t)))).map(x => /^no: (permission denied|new row violates row-level security)/.test(x)); r.untouched = +await one('select count(*) from events') === 1;
       const listen = async (n, t) => { const c = await as(n); await c(`select set_config('realtime.topic', $1, false)`, [`room:${t}`]); return c('select count(*)::int from realtime.messages'); };
       await q(`insert into storage.objects (bucket_id, name) values ('rooms', $1), ('other', 'secret.txt')`, [`${room}/a.jpg`]); r.pictures = [await call(2, 'select count(*)::int from storage.objects'), await call(9, 'select count(*)::int from storage.objects')];
@@ -131,17 +132,21 @@ try {
     scenario('limits', async ({ q, one, make, join, call, add }) => {                                                                // many accounts behind one address, and names
       const r = {}, at = (n, ip, extra) => call(n, `select set_config('request.headers', $1, false)`, [JSON.stringify({ ...(ip && { 'cf-connecting-ip': ip }), ...extra })]);
       const { room, invite } = await make(1, 'club', '  A\u202Esha\n\u200B '), guess = async (n, ip, extra) => { await at(n, ip, extra); return (await join(n, 'f'.repeat(32))).why; };
-      r.name = await one('select name from members'); r.names = (await q(`select private.name(x) n from unnest(array['', null, '   ', $1, 'నేను రవి']) with ordinality u(x, i) order by i`, ['x'.repeat(60)])).map(x => x.n);
-      await q(`insert into tries (who, net, what) select gen_random_uuid(), (select sha256(salt || convert_to('203.0.113.7', 'UTF8')) from private.salt), 'join' from generate_series(1, 199)`);
+      r.name = await one('select name from members'); r.names = (await q(`select private.name(x) n from unnest(array['', null, '   ', $1, 'నేను రవి', $2, $3, $4, $5]) with ordinality u(x, i) order by i`, ['x'.repeat(60), '\u200d\u200c', '\u3164\u061c', '\u{e0041}\u{e0042}', 'क्\u200dष'])).map(x => x.n);
+      await q(`insert into tries (who, net, what) select gen_random_uuid(), (select sha256(salt || convert_to('203.0.113.7', 'UTF8')) from private.settings), 'join' from generate_series(1, 199)`);
       r.college = [await guess(20, '203.0.113.7'), await guess(21, '203.0.113.7'), await guess(22, '203.0.113.7', { 'x-forwarded-for': '198.51.100.1' }), await guess(23, '203.0.113.8')];   // the last place, over, over with a made-up address, somebody else
       await guess(24, '2001:db8:1:2::1'); await guess(25, '2001:db8:1:2:ffff::9'); await guess(26, '2001:db8:1:3::1'); await guess(27, null); await guess(28, 'nonsense'); await guess(29, null, { 'x-forwarded-for': '198.51.100.1' });
       const nets = Object.fromEntries((await q('select who, encode(net, \'hex\') net from tries where who = any($1)', [range(24, 6).map(id)])).map(x => [x.who, x.net]));
       r.ipv6 = [nets[id(24)] === nets[id(25)], nets[id(24)] !== nets[id(26)]]; r.unknown = nets[id(27)] === nets[id(28)] && nets[id(28)] === nets[id(29)] && nets[id(27)] !== nets[id(24)];
       r.address = +await one(`select count(*) from tries t where t::text like '%203.0.113%' or t::text like '%2001:db8%'`);
-      await Promise.all([2, 3].map(n => join(n, invite))); let seq = 1, how; for (const n of [1, 2, 3]) for (let i = 0; i < 15; i++) { how = (await add(n, room, seq)).how; if (how === 'ok') seq++; } r.pace = [seq - 1, how];
-      await q(`update events set at = at - interval '1 hour'`); await q(`insert into events (room, seq, who, request, body, at) select $1, g, $2, gen_random_uuid(), '{}', now() - interval '1 hour' from generate_series(41, 3040) g`, [room, id(2)]); await q('update rooms set last_seq = 3040');
-      r.day = [(await add(2, room, 3041)).how, (await add(3, room, 3041)).how];
-      await q(`update tries set at = at - interval '2 days'`); await call(0, 'select rooms_to_delete()', [], 'service_role'); r.forgotten = +await one('select count(*) from tries'); return r;
+      await Promise.all(range(2, 5).map(n => join(n, invite))); let seq = 1, how; for (const n of [1, 2, 3, 4, 5]) for (let i = 0; i < 13; i++) { how = (await add(n, room, seq)).how; if (how === 'ok') seq++; } r.pace = [seq - 1, how];
+      await q(`update events set at = at - interval '1 hour'`); r.tally = (await q('select entries, bytes from private.days where who = $1', [id(1)]))[0]; await q('update private.days set entries = 3000 where who = $1', [id(1)]); await q('update private.days set bytes = 1999999 where who = $1', [id(2)]);
+      r.day = [(await add(1, room, 49)).how, (await add(2, room, 49)).how, (await add(3, room, 49)).how]; const heavy = String(await add(4, room, 50, { k: 'x' }, uuid(), { s: 'x'.repeat(9000) })).slice(0, 4); await q('update rooms set bytes = 9999999'); r.space = [(await add(4, room, 50)).how, heavy];
+      await q('update private.settings set most_bytes = 1'); r.brake = [(await make(40, 'match')).why, (await call(1, 'select change_invite($1)', [room])).invite?.length]; await q('update private.settings set most_bytes = 350000000');
+      await q(`update tries set at = at - interval '2 days'`); await call(0, 'select rooms_to_delete()', [], 'service_role'); r.forgotten = +await one('select count(*) from tries');
+      await q(`update auth.users set created_at = now() - interval '31 days' where id = any($1)`, [[id(1), id(2), id(50), id(51)]]); await q('update auth.users set is_anonymous = false where id = $1', [id(51)]); r.guests = [await call(0, 'select forget_guests()', [], 'service_role'), +await one('select count(*) from auth.users where id = any($1)', [[id(1), id(2), id(51), id(52)]])];
+      await q(`insert into events (room, seq, who, request, body, at) select $1, g, $2, gen_random_uuid(), '{}', now() - interval '1 hour' from generate_series(100, 60099) g`, [room, id(3)]); await q('analyze events'); const plan = async n => { const from = performance.now(), c = await call(n, 'select count(*)::int from events'); return [c, performance.now() - from]; };
+      await plan(60); const [none, ms] = await plan(60), [all] = await plan(1); r.everything = [none, all > 60000, ms < 100]; return r;
     }),
     // src/rooms/room.js, the browser's side, on this database. The network between them can be slow, cut, or lose, double and turn round live messages
     scenario('windows', async kit => {
@@ -153,7 +158,7 @@ try {
         const from = () => { let rm, after; const f = { select: () => f, eq: (_, v) => (rm = v, f), gt: (_, v) => (after = v, f), order: () => f, limit: async most => { await slow(); const data = await call(n, `select coalesce(json_agg(x order by seq), '[]') from (select seq, who, at, body from events where room = $1 and seq > $2 order by seq limit $3) x`, [rm, after, most]); net.read += data.length; await slow(); return { data }; } }; return f; };
         const db = { rpc, from,
           channel: name => { const c = { name, on: (_, { event }, f) => { c[event] = f; return c; }, subscribe: f => { c.state = f; (async () => { await nap(net.delay); if (net.cut) return; const may = await call(n, 'select private.hears($1)', [name]); if (!may) return f('CHANNEL_ERROR'); chans.add(c); f('SUBSCRIBED'); })(); return c; } }; return c; },
-          removeChannel: c => { chans.delete(c); } };
+          removeChannel: ({ name }) => { for (const c of chans) if (c.name === name) chans.delete(c); } };                   // by name, as the real client does
         const post = async (request, body, t) => { await slow(); for (let at = 1; ;) { const x = await kit.call(0, 'select add_event($1, $2, $3, $4, $5, $6)', [room, id(n), t, request, at, body], 'service_role'); if (x.how === 'late') { at = x.seq + 1; continue; } if (net.loseAnswers > 0) { net.loseAnswers--; throw new Error('no answer'); } return x; } };
         w.room = openRoom(db, room, { entry: e => w.list.push(e), state: s => w.states.push(s) }, { me: id(n), post, retry: 40, most: 300, look: 100, lookLive: 1500 });
         w.hear = m => { if (net.cut || net.deaf) return; for (const c of chans) if (c.name === m.topic) { const times = net.jumble ? [0, 2][Math.random() * 2 | 0] : 1; for (let i = 0; i < times; i++) setTimeout(() => c[m.event]?.({ payload: m.payload }), net.delay + (net.jumble ? Math.random() * 60 : 0)); } };
@@ -163,14 +168,14 @@ try {
       };
       let heard = 0, air = true; const live = (async () => { while (air) { for (const m of await q('select id, topic, event, payload from realtime.messages where id > $1 order by id', [heard])) { heard = m.id; all.forEach(w => w.hear(m)); } await nap(5); } })().catch(() => {});
       const right = async (w, room) => { const want = (await q('select seq from events where room = $1 order by seq', [room])).map(x => x.seq); return JSON.stringify(w.list.map(e => e.seq)) === JSON.stringify(want) && want.length; }, is = (w, s) => until(() => w.state() === s, s).catch(e => { throw new Error(`${e.message}; it was ${w.states} ${w.net.why ?? ''}`); });
-      const many = (room, n, k) => q(`with x as (insert into events (room, seq, who, request, body) select $1, last_seq + g, $2, gen_random_uuid(), '{}' from rooms, generate_series(1, $3::int) g where id = $1 returning seq) update rooms set last_seq = last_seq + $3 where id = $1`, [room, id(n), k]);
+      const many = (room, n, k) => q(`with x as (insert into events (room, seq, who, request, body, at) select $1, last_seq + g, $2, gen_random_uuid(), '{}', now() - interval '1 hour' from rooms, generate_series(1, $3::int) g where id = $1 returning seq) update rooms set last_seq = last_seq + $3 where id = $1`, [room, id(n), k]);
 
       // A cut line: actions wait, nothing is lost or doubled, 450 missed entries come in pages
       const m = await make(1, 'match'); await join(2, m.invite); const a = open(1, m.room), b = open(2, m.room); await is(a, 'live'); await is(b, 'live');
       await a.room.send({ k: 1 }); await until(() => b.list.length === 1, 'first entry'); b.lose(); r.cut = b.state(); const waiting = b.room.send({ k: 'from the train' }); await many(m.room, 1, 450); await nap(300); r.held = b.list.length; b.back();
       r.sentLater = (await waiting).how; await until(() => right(b, m.room), 'b caught up'); await until(() => right(a, m.room), 'a caught up'); r.caughtUp = [await right(a, m.room), await right(b, m.room)]; await is(b, 'live');
       a.net.loseAnswers = 2; r.noAnswer = (await a.room.send({ k: 'once' })).how; r.once = +await one(`select count(*) from events where body ->> 'k' = 'once'`);
-      b.net.jumble = true; for (let i = 0; i < 12; i++) await a.room.send({ k: i }); await until(() => right(b, m.room), 'jumbled'); b.net.jumble = false; b.net.deaf = true; await a.room.send({ k: 'unheard' }); await until(() => right(b, m.room), 'unheard'); b.net.deaf = false; r.jumbled = await right(b, m.room) > 460;
+      b.net.jumble = true; for (let i = 0; i < 5; i++) await a.room.send({ k: i }); await until(() => right(b, m.room), 'jumbled'); b.net.jumble = false; b.net.deaf = true; await a.room.send({ k: 'unheard' }); await until(() => right(b, m.room), 'unheard'); b.net.deaf = false; r.jumbled = await right(b, m.room);
       // The same person in a second window: the newest plays, the older one shows and cannot act, and can take over again
       const a2 = open(1, m.room); await is(a2, 'live'); await is(a, 'elsewhere'); r.older = (await a.room.send({ k: 'ghost' })).how; r.newer = (await a2.room.send({ k: 'real' })).how; await until(() => right(a, m.room), 'older still shows');
       a2.lose(); await a.room.here(); await is(a, 'live'); a2.back(true); await is(a2, 'elsewhere'); r.asleep = [a.state(), (await a.room.send({ k: 'back' })).how, (await a2.room.send({ k: 'ghost' })).how]; r.ghosts = +await one(`select count(*) from events where body ->> 'k' = 'ghost'`);

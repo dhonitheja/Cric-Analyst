@@ -10,23 +10,32 @@
 export const PAGE = 200;
 
 export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), retry = 1000, most = 30000, look = 5000, lookLive = 20000 } = {}) {
-  const later = new Map(), unsent = []; let last = 0, topic, channel, live = false, mine = false, known, fails = 0, missed = 0, busy, more = null, timer, stopped = false, sending = false;
+  const later = new Map(), unsent = [];
+  let last = 0, topic, channel, live = false, since = 0, shut = 0, openAt = 0;      // the list and the live channel
+  let want = true, mine = false, known, again = false, busy, timer, fails = 0, missed = 0, stopped = false, sending = false;      // want: to play in this window, until the server has answered that
 
-  const tell = () => { const now = stopped ? 'closed' : known && !mine ? 'elsewhere' : live && !fails ? 'live' : 'connecting'; if (now !== tell.was) on.state?.(tell.was = now); };
+  const pause = n => Math.min(most, retry * 2 ** (n - 1)) * (0.5 + Math.random() / 2);   // longer each time, and uneven, so that not everybody returns at the same moment
+  const other = () => known && !mine && !want;
+  const tell = () => { const now = stopped ? 'closed' : other() ? 'elsewhere' : live && mine && !fails ? 'live' : 'connecting'; if (now !== tell.was) on.state?.(tell.was = now); };
   const refuse = how => unsent.splice(0).forEach(a => a.done({ how }));
-  const lose = () => { mine = false; refuse('elsewhere'); };                       // what was meant for a moment ago is not sent later from another window
+  const lose = () => { mine = false; if (!want) refuse('elsewhere'); };             // what was meant for a moment ago is not sent later from another window
   const take = e => { if (e?.seq > last) later.set(e.seq, e); while (later.has(last + 1)) { const next = later.get(++last); later.delete(last); on.entry?.(next); } };
 
   function listen(to) {
-    const old = channel; topic = to; live = false;
-    const mineNow = channel = db.channel(`room:${to}`, { config: { private: true } }), current = f => (...a) => { if (channel === mineNow && !stopped) f(...a); };
-    channel.on('broadcast', { event: 'entry' }, current(({ payload }) => { take(payload); if (later.size) sync(); }))
+    const old = channel, it = channel = db.channel(`room:${to}`, { config: { private: true } }), current = f => (...a) => { if (channel === it && !stopped) f(...a); }; topic = to; live = false;
+    it.on('broadcast', { event: 'entry' }, current(({ payload }) => { take(payload); if (later.size) sync(); }))
       .on('broadcast', { event: 'members' }, current(() => on.members?.()))
       .on('broadcast', { event: 'moved' }, current(() => { on.members?.(); sync(); }))
-      .on('broadcast', { event: 'tab' }, current(({ payload }) => { if (payload?.who === me && payload.tab !== tab && mine) { lose(); tell(); } }));
-    // On a lost connection the client joins again by itself. After "closed" it does not, so the next look opens a new one.
-    const heard = current(s => { live = s === 'SUBSCRIBED'; if (s === 'CLOSED') topic = null; tell(); sync(); });
-    Promise.resolve(db.realtime?.setAuth?.()).catch(() => {}).then(() => { if (channel === mineNow && !stopped) mineNow.subscribe(heard); });      // a private channel wants the sign-in first
+      .on('broadcast', { event: 'tab' }, current(({ payload }) => { if (payload?.who === me && payload.tab !== tab) sync(); }));      // the server knows who plays now; this message may be an old one
+    const heard = current(s => {
+      const was = live; live = s === 'SUBSCRIBED';
+      if (live) { since = Date.now(); on.members?.(); }
+      // On a lost connection the client joins again by itself. A channel that the server closed is gone: the client has already let go of it (doing that again
+      // would take the next channel of the same name with it), and a new one is opened later, each time after a longer pause.
+      if (s === 'CLOSED') { if (was && Date.now() - since > most) shut = 0; channel = topic = null; openAt = Date.now() + pause(++shut); }
+      tell(); if (live || was) sync();
+    });
+    Promise.resolve(db.realtime?.setAuth?.()).catch(() => {}).then(() => { if (channel === it && !stopped) it.subscribe(heard); });      // a private channel wants the sign-in first
     if (old) db.removeChannel(old);
   }
 
@@ -39,24 +48,23 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
   }
 
   /** Asks where things stand and puts right what is not. One at a time; asked again meanwhile, it runs once more. */
-  function sync(play = false) {
-    play = play === true; if (stopped) return busy; if (busy) { more = more || play; return busy; }
-    clearTimeout(timer);
+  function sync() {
+    if (stopped) return busy; if (busy) { again = true; return busy; }
+    clearTimeout(timer); again = false;
     return busy = (async () => {
+      const play = want;
       try {
         const { data, error } = await db.rpc('enter_room', { in_room: room, this_tab: tab, take: play });
         if (error || data.why === 'slow') throw error ?? new Error('slow'); if (stopped) return;
         if (data.why) { close(); return; }                                          // not a member any more, or the room is gone
-        known = true; if (data.mine) mine = true; else lose();
-        if (data.topic !== topic) listen(data.topic);
+        known = true; if (play) want = false; if (data.mine) mine = true; else lose();
+        if (data.topic !== topic && Date.now() >= openAt) listen(data.topic);
         if (data.last > last) await read();
         fails = 0;
-      } catch { fails++; if (play) more = true; }
+      } catch { fails++; }
     })().finally(() => {
       busy = null; if (stopped) return; tell(); if (!fails) push();
-      const next = more; more = null;
-      if (next !== null && !fails) sync(next);
-      else timer = setTimeout(() => sync(next === true), fails ? Math.min(most, retry * 2 ** (fails - 1)) * (0.5 + Math.random() / 2) : live ? lookLive : look);   // uneven, so that not everybody returns at the same moment
+      clearTimeout(timer); if (again && !fails) sync(); else timer = setTimeout(sync, fails ? pause(fails) : live ? lookLive : look);
     });
   }
 
@@ -67,10 +75,10 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
       while (unsent.length && mine && !stopped) {
         const a = unsent[0], got = await post(a.request, a.body, tab); missed = 0;
         if (got.how === 'slow') { setTimeout(push, retry * 2); return; }
-        if (got.how === 'elsewhere') { lose(); tell(); return; }
+        if (got.how === 'elsewhere') { lose(); tell(); sync(); return; }
         if (unsent[0] === a) unsent.shift(); a.done(got); if (got.seq > last) sync();
       }
-    } catch { missed++; clearTimeout(timer); timer = setTimeout(sync, Math.min(most, retry * 2 ** (missed - 1))); } finally { sending = false; }
+    } catch { missed++; clearTimeout(timer); timer = setTimeout(sync, pause(missed)); } finally { sending = false; }
   }
 
   const wake = () => { if (globalThis.document?.visibilityState !== 'hidden') sync(); };
@@ -79,9 +87,9 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
     if (stopped) return; stopped = true; clearTimeout(timer); refuse('closed'); if (channel) db.removeChannel(channel);
     globalThis.removeEventListener?.('online', wake); globalThis.document?.removeEventListener('visibilitychange', wake); tell();
   }
-  tell(); sync(true);
+  tell(); sync();
   return {
-    send: body => new Promise(done => { if (stopped || (known && !mine)) return done({ how: stopped ? 'closed' : 'elsewhere' }); unsent.push({ request: crypto.randomUUID(), body, done }); push(); }),
-    here: () => sync(true), sync, close,
+    send: body => new Promise(done => { if (stopped || other()) return done({ how: stopped ? 'closed' : 'elsewhere' }); unsent.push({ request: crypto.randomUUID(), body, done }); push(); }),
+    here: () => { want = true; return sync(); }, sync, close,
   };
 }

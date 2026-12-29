@@ -1,5 +1,6 @@
 -- Run once by hand in the project's SQL editor, after the function "tidy" is deployed. Once a day it deletes rooms whose time is up.
--- First store two values under Integrations, Vault, in the dashboard, not here: "project_url", and "tidy_key", a secret key made only for this job.
+-- First store two values under Integrations, Vault, in the dashboard, not here: "project_url", and "tidy_key", the value of
+-- a secret key made only for this job and named "tidy" (Settings, API Keys). The function accepts no other key.
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 select cron.schedule('tidy', '17 21 * * *', $$

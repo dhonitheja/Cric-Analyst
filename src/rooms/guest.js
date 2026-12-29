@@ -4,7 +4,9 @@
 export async function guest(db, human) {
   const once = globalThis.navigator?.locks ? f => navigator.locks.request('guest', f) : f => f();
   return once(async () => {
-    const { data: { session } } = await db.auth.getSession(); if (session) return session.user.id;
+    // An error here means "could not ask", not "nobody". A new account now would replace the old one, and its place in every room would be lost.
+    // If the old sign-in has really ended, the client forgets it, and the next try makes a new account.
+    const { data: { session }, error: unsure } = await db.auth.getSession(); if (unsure) throw unsure; if (session) return session.user.id;
     const { data, error } = await db.auth.signInAnonymously({ options: { captchaToken: await human() } });
     if (error) throw error; return data.user.id;
   });

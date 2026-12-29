@@ -15,7 +15,13 @@ SQL = Path(os.environ.get("ROOMS_SQL", ROOT / "supabase/migrations/2026122900000
 
 
 @pytest.fixture(scope="module")
-def r(tmp_path_factory):
+def client():
+    """Started first and read last: most of it is waiting."""
+    return subprocess.Popen(["node", ROOT / "tests/rooms_client.mjs"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", cwd=ROOT)
+
+
+@pytest.fixture(scope="module")
+def r(tmp_path_factory, client):
     if not (MODULES / "embedded-postgres").exists():
         pytest.skip("embedded-postgres is not installed")
     x = subprocess.run(["node", ROOT / "tests/rooms.mjs", MODULES.as_posix(), SQL, tmp_path_factory.mktemp("pg") / "data", ROOT.as_posix()], capture_output=True, text=True, encoding="utf-8", timeout=180)
@@ -40,6 +46,7 @@ def test_invitations_expire_run_out_and_can_be_cancelled(r):
     assert [x[k] for k in ("replaced", "cancelled", "expired", "usedUp")] == ["gone"] * 4
     assert [x[k] for k in ("guest", "notHost", "self")] == ["no"] * 3, "only the host invites and removes"
     assert x["removed"] and x["back"] == x["stillOut"] == "removed" and x["newGuest"] == "gone", "a removed person cannot come back, nor use the old invitation as somebody new"
+    assert x["backAgain"] == 1 and x["inAndOut"] == 1, "coming back takes no use from the others"
     assert x["guessing"] == x["flood"] == "slow" and x["odd"] == "bad"
 
 
@@ -48,7 +55,7 @@ def test_outsiders_read_nothing_and_no_browser_writes(r):
     assert x["member"][:2] + x["member"][3:4] == [1, 2, 1] and all(x["member"][i].startswith(no) for i in (2, 4, 5))
     assert x["outsider"][:2] + x["outsider"][3:4] == [0, 0, 0] and all(x["outsider"][i].startswith(no) for i in (2, 4, 5))
     assert all(y.startswith(no) for y in x["anon"]) and all(x["writes"]) and x["untouched"] and x["pictures"] == [1, 0]
-    assert x["noRls"] == x["writable"] == x["loose"] == [] and x["calls"] == {"anon": [], "guest": ["change_invite", "create_room", "enter_room", "hears", "here", "join_room", "leave_room", "remove_member"]}
+    assert x["noRls"] == x["writable"] == x["loose"] == [] and x["calls"] == {"anon": [], "guest": ["change_invite", "create_room", "enter_room", "hears", "here", "join_room", "leave_room", "my_rooms", "remove_member"]}
 
 
 def test_only_members_hear_a_room_and_a_removed_person_hears_nothing(r):
@@ -81,15 +88,36 @@ def test_limits_count_the_network_too_and_never_keep_an_address(r):
     x = r["limits"]
     assert x["college"] == ["gone", "slow", "slow", "gone"], "the 200th try, one too many, the same with a made-up address, and somebody on another network"
     assert x["ipv6"] == [True, True] and x["unknown"] and x["address"] == 0 and x["forgotten"] == 0
-    assert x["pace"] == [40, "slow"] and x["day"] == ["slow", "ok"]
-    assert x["name"] == "Asha" and x["names"] == ["Guest", "Guest", "Guest", "x" * 24, "నేను రవి"]
+    assert x["name"] == "Asha" and x["names"] == ["Guest", "Guest", "Guest", "x" * 24, "నేను రవి", "Guest", "Guest", "Guest", "क्\u200dष"]
+
+
+def test_nobody_can_fill_the_database_or_keep_it_busy(r):
+    x = r["limits"]
+    assert x["pace"] == [48, "slow"] and x["tally"] == {"entries": 12, "bytes": 12 * len('{"k": "x"}')}, "a person 12 entries in 10 seconds, a room 48"
+    assert x["day"] == ["slow", "slow", "ok"] and x["space"] == ["full", "no: "] and x["brake"] == ["busy", 32], "a full database takes no new rooms and keeps the old ones going"
+    assert x["everything"] == [0, True, True], "a stranger who asks for everything is told quickly that there is nothing"
+
+
+def test_guest_accounts_without_a_room_are_deleted(r):
+    assert r["limits"]["guests"] == [1, 4], "not those in a room, not permanent accounts, not new ones"
+
+
+def test_the_real_client_on_a_bad_line(client):
+    said, errors = client.communicate(timeout=60)
+    assert client.returncode == 0, errors
+    x = json.loads(said.strip().splitlines()[-1])
+    assert x["offline"] == [False, "live", "ok"], "opened without a line, it still plays when the line is back"
+    assert x["closedOnce"] == ["live", 1, True, True] and x["oldNews"] == [False, "ok"]
+    assert x["closing"][0] <= 8 and x["closing"][1] <= 3, "a server that closes the channel again and again is not flooded"
+    assert x["account"] == ["try again", "old", "new"], "a bad line never replaces somebody's account"
+    assert x["loud"] == []
 
 
 def test_a_lost_connection_loses_and_doubles_nothing(r):
     x = r["windows"]
     assert x["cut"] == "connecting" and x["held"] == 1 and x["sentLater"] == "ok" and x["caughtUp"] == [452, 452]
     assert x["noAnswer"] == "again" and x["once"] == 1, "two answers were lost, and the action still counts once"
-    assert x["jumbled"], "live messages lost, doubled and out of order"
+    assert x["jumbled"] == 459, "live messages lost, doubled and out of order"
 
 
 def test_only_one_window_of_a_person_plays(r):
@@ -131,15 +159,16 @@ def test_the_site_does_not_contain_the_new_rooms_yet():
     assert [p.name for p in (ROOT / "dist").rglob("*.js") if re.search(rb"enter_room|turnstile", p.read_bytes())] == []
 
 
-def test_pictures_go_before_their_room_and_a_failure_keeps_the_room():
+def test_pictures_go_before_their_room_and_one_failure_holds_up_nobody():
     code = f"import {{ tidy }} from {json.dumps((ROOT / 'supabase/functions/tidy/tidy.js').as_uri())};" + """
       const make = stuck => { const files = { a: Array.from({ length: 1500 }, (_, i) => ({ name: `${i}.jpg` })), b: [] }, rooms = ['a', 'b'], log = [];
-        return { files, rooms, log, rpc: async () => ({ data: [...rooms] }), storage: { from: () => ({ list: async (r, { limit }) => ({ data: files[r].slice(0, limit) }), remove: async p => { if (stuck === 'error') return { error: { message: 'down' } }; if (!stuck) files.a.splice(0, p.length); log.push(p.length); return { data: p }; } }) },
+        return { files, rooms, log, rpc: async (name, a) => (name === 'forget_guests' ? { data: 3 } : { data: rooms.filter(r => !a.but.includes(r)) }), storage: { from: () => ({ list: async (r, { limit }) => ({ data: files[r].slice(0, limit) }), remove: async p => { if (stuck === 'error') return { error: { message: 'down' } }; if (!stuck) files.a.splice(0, p.length); log.push(p.length); return { data: p }; } }) },
           from: () => ({ delete: () => ({ eq: async (k, id) => { log.push(id); rooms.splice(rooms.indexOf(id), 1); return {}; } }) }) }; };
       const db = make(), done = await tidy(db), out = [done, db.log, db.rooms]; for (const how of ['error', 'silent']) { const d = make(how); out.push([await tidy(d).then(() => 'fine', e => e.message), d.rooms]); } console.log(JSON.stringify(out));"""
     x = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert x.returncode == 0, x.stderr
-    assert json.loads(x.stdout) == [{"rooms": 2, "pictures": 1500}, [1000, 500, "a", "b"], [], ["down", ["a", "b"]], ["a picture is still there after deleting it", ["a", "b"]]]
+    failed = "1 rooms could not be deleted, 1 were: "
+    assert json.loads(x.stdout) == [{"rooms": 2, "pictures": 1500, "guests": 3}, [1000, 500, "a", "b"], [], [failed + "down", ["a"]], [failed + "a picture is still there after deleting it", ["a"]]]
 
 
 def test_no_secret_key_is_in_the_repository_or_the_built_site():
