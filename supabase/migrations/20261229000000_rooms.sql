@@ -42,6 +42,7 @@ create table public.members (
   seat smallint check (seat >= 0 and seat < size),              -- null: not here now
   name text not null check (char_length(name) between 1 and 24), -- the only place for names. Entries say "who", so a deleted account takes its name along
   tab uuid,                                                     -- the window that plays. One person, one seat, one window
+  turn integer not null default 0,                              -- how often that has changed
   banned boolean not null default false,
   joined timestamptz not null default now(),
   primary key (room, who),
@@ -234,21 +235,23 @@ begin
   return jsonb_build_object('room', r.id, 'seat', free, 'topic', r.topic);
 end $$;
 
--- Where things stand, for a window that opens, comes back or looks whether it missed something. take: this window plays from now on, and any other window
--- or device of the same person only shows the room. Without take a window that was replaced stays replaced, also when it wakes up later.
-create function public.enter_room(in_room uuid, this_tab uuid, take boolean) returns jsonb language plpgsql security definer set search_path = '' as $$
+-- Where things stand, for a window that opens, comes back or looks whether it missed something.
+-- after: "I want to play, and when I looked, the turn was this". Then this window plays from now on, and any other window or device of the same person only
+-- shows the room. If the turn has moved on meanwhile, somebody else took over later, and nothing changes. So a request can be repeated when its answer was
+-- lost, and a window that was replaced cannot take the game back without looking first.
+create function public.enter_room(in_room uuid, this_tab uuid, after integer default null) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare r public.rooms; m public.members;
 begin
   if not private.here(in_room) or this_tab is null then return jsonb_build_object('why', 'no'); end if;
-  if take then
+  if after is not null then
     if private.too_many('enter', 60, 600, '10 minutes') then return jsonb_build_object('why', 'slow'); end if;
-    update public.members set tab = this_tab where room = in_room and who = auth.uid() and seat is not null and tab is distinct from this_tab;
+    update public.members set tab = this_tab, turn = turn + 1 where room = in_room and who = auth.uid() and seat is not null and turn = after and tab is distinct from this_tab;
     if found then select * into r from public.rooms where id = in_room; perform private.tell(r, 'tab', jsonb_build_object('who', auth.uid(), 'tab', this_tab)); end if;
   end if;
   select * into m from public.members where room = in_room and who = auth.uid() and seat is not null;
   if not found then return jsonb_build_object('why', 'no'); end if;
   select * into r from public.rooms where id = in_room;
-  return jsonb_build_object('kind', r.kind, 'seat', m.seat, 'host', r.host, 'topic', r.topic, 'last', r.last_seq, 'mine', m.tab is not distinct from this_tab);
+  return jsonb_build_object('kind', r.kind, 'seat', m.seat, 'host', r.host, 'topic', r.topic, 'last', r.last_seq, 'mine', m.tab is not distinct from this_tab, 'free', m.tab is null, 'turn', m.turn);
 end $$;
 
 create function public.leave_room(from_room uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -284,7 +287,7 @@ end $$;
 /* ---------- what only server functions may do ---------- */
 -- One entry, judged beforehand by the server function for this kind of room. "at_seq" is the number it judged for.
 -- how: 'ok', 'again' (this action is already in, with its number), 'late' (something else got in first: judge again), 'elsewhere' (another window of
--- this person plays now), 'slow', 'full' (this room has no space for more entries), or 'no' (not a member).
+-- this person plays now), 'slow' (try again in a moment), 'enough' (for today), 'full' (this room has no space for more entries), or 'no' (not a member).
 -- An account must be deleted with its rooms locked first, or by trying again: the deletion and an entry by the same person can wait for each other.
 create function public.add_event(in_room uuid, person uuid, from_tab uuid, action uuid, at_seq integer, what jsonb, hidden jsonb default null) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare r public.rooms; m public.members; n integer; t timestamptz; big integer := octet_length(what::text);
@@ -300,8 +303,8 @@ begin
   if at_seq <> r.last_seq + 1 then return jsonb_build_object('how', 'late', 'seq', r.last_seq); end if;
   if (select count(*) from public.events where who = person and at > t - interval '10 seconds') >= 12              -- a person: a burst. A quarter of what the room may, so that two cannot silence the others
     or exists (select 1 from public.events where room = r.id and seq = r.last_seq - 47 and at > t - interval '10 seconds')   -- a room: 48 in 10 seconds. With 20 people that is 96 live messages a second, and Free allows 100
-    or exists (select 1 from private.days where who = person and day = (t at time zone 'utc')::date and (entries >= 3000 or bytes + big > 2000000))   -- a person: a day
     then return jsonb_build_object('how', 'slow'); end if;
+  if exists (select 1 from private.days where who = person and day = (t at time zone 'utc')::date and (entries >= 3000 or bytes + big > 2000000)) then return jsonb_build_object('how', 'enough'); end if;
   if r.bytes + big > (select most from private.kinds where kind = r.kind) then return jsonb_build_object('how', 'full'); end if;
   insert into public.events (room, seq, who, request, at, body) values (r.id, at_seq, person, action, t, what);
   insert into private.days as d values (person, (t at time zone 'utc')::date, 1, big) on conflict (who, day) do update set entries = d.entries + 1, bytes = d.bytes + big;
@@ -322,21 +325,23 @@ begin
 end $$;
 
 -- Guest accounts that belong to no room any more, 30 days after they were made. Supabase keeps them for ever otherwise, with the network address of each
--- sign-in. Nobody loses anything by it: there is nothing on such an account, and the browser gets a new one when it needs it.
+-- sign-in. There is nothing on such an account, and the browser gets a new one when it needs it. One that was used in the last day stays: its sign-in would
+-- still be believed for up to an hour, for an account that is gone.
 create function public.forget_guests(most integer default 1000) returns integer language plpgsql security definer set search_path = '' as $$
 declare n integer;
 begin
   delete from auth.users where id in (select u.id from auth.users u where u.is_anonymous and u.created_at < now() - interval '30 days'
-    and not exists (select 1 from public.members m where m.who = u.id) order by u.created_at limit most);
+    and not exists (select 1 from public.members m where m.who = u.id)
+    and not exists (select 1 from auth.sessions s where s.user_id = u.id and greatest(s.updated_at, s.refreshed_at at time zone 'utc') > now() - interval '1 day') order by u.created_at limit most);
   get diagnostics n = row_count; return n;
 end $$;
 
 /* ---------- who may call what ---------- */
 revoke execute on all functions in schema private from public, anon, authenticated;
-revoke execute on function public.create_room(text, text), public.join_room(text, text), public.enter_room(uuid, uuid, boolean), public.leave_room(uuid),
+revoke execute on function public.create_room(text, text), public.join_room(text, text), public.enter_room(uuid, uuid, integer), public.leave_room(uuid),
   public.remove_member(uuid, uuid), public.change_invite(uuid, boolean), public.add_event(uuid, uuid, uuid, uuid, integer, jsonb, jsonb), public.rooms_to_delete(uuid[], integer), public.forget_guests(integer)
   from public, anon, authenticated;
 grant execute on function private.here(uuid), private.hears(text), private.my_rooms() to authenticated;
-grant execute on function public.create_room(text, text), public.join_room(text, text), public.enter_room(uuid, uuid, boolean), public.leave_room(uuid),
+grant execute on function public.create_room(text, text), public.join_room(text, text), public.enter_room(uuid, uuid, integer), public.leave_room(uuid),
   public.remove_member(uuid, uuid), public.change_invite(uuid, boolean) to authenticated;
 grant execute on function public.add_event(uuid, uuid, uuid, uuid, integer, jsonb, jsonb), public.rooms_to_delete(uuid[], integer), public.forget_guests(integer) to service_role;

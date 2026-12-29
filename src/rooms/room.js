@@ -9,12 +9,14 @@
    Returns send(body), here() to play in this window after all, sync() and close(). */
 export const PAGE = 200;
 
-export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), retry = 1000, most = 30000, look = 5000, lookLive = 20000 } = {}) {
+export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), retry = 1000, most = 30000, look = 5000, lookLive = 20000, patience = 10000, fresh = 15000 } = {}) {
   const later = new Map(), unsent = [];
   let last = 0, topic, channel, live = false, since = 0, shut = 0, openAt = 0;      // the list and the live channel
-  let want = true, mine = false, known, again = false, busy, timer, fails = 0, missed = 0, stopped = false, sending = false;      // want: to play in this window, until the server has answered that
+  let want = true, turn = null, wish = Date.now() + fresh, mine = false, known, again = false, busy, timer, fails = 0, missed = 0, stopped = false, sending = false;      // want: to play in this window. turn: what the server said when this window looked. wish: how long that wish may push another window aside
 
   const pause = n => Math.min(most, retry * 2 ** (n - 1)) * (0.5 + Math.random() / 2);   // longer each time, and uneven, so that not everybody returns at the same moment
+  /** On a half-dead line a request can hang for minutes. Everything here may be asked twice. */
+  const soon = asked => { let t; return Promise.race([asked, new Promise((_, no) => { t = setTimeout(no, patience, new Error('no answer')); })]).finally(() => clearTimeout(t)); };
   const other = () => known && !mine && !want;
   const tell = () => { const now = stopped ? 'closed' : other() ? 'elsewhere' : live && mine && !fails ? 'live' : 'connecting'; if (now !== tell.was) on.state?.(tell.was = now); };
   const refuse = how => unsent.splice(0).forEach(a => a.done({ how }));
@@ -41,7 +43,7 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
 
   async function read() {
     for (;;) {
-      const { data, error } = await db.from('events').select('seq, who, at, body').eq('room', room).gt('seq', last).order('seq').limit(PAGE);
+      const { data, error } = await soon(db.from('events').select('seq, who, at, body').eq('room', room).gt('seq', last).order('seq').limit(PAGE));
       if (error) throw error; if (stopped) return;
       data.forEach(take); if (data.length < PAGE) return;
     }
@@ -52,12 +54,15 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
     if (stopped) return busy; if (busy) { again = true; return busy; }
     clearTimeout(timer); again = false;
     return busy = (async () => {
-      const play = want;
+      const after = want ? turn : null;
       try {
-        const { data, error } = await db.rpc('enter_room', { in_room: room, this_tab: tab, take: play });
+        const { data, error } = await soon(db.rpc('enter_room', { in_room: room, this_tab: tab, after }));
         if (error || data.why === 'slow') throw error ?? new Error('slow'); if (stopped) return;
         if (data.why) { close(); return; }                                          // not a member any more, or the room is gone
-        known = true; if (play) want = false; if (data.mine) mine = true; else lose();
+        known = true;
+        if (data.mine) { mine = true; want = false; }
+        else if (want && turn === null && (data.free || Date.now() < wish)) { turn = data.turn; again = true; }      // looked; now ask for the game
+        else { if (after === turn) want = false; lose(); }                          // another window took over after that, or this one's wish is too old
         if (data.topic !== topic && Date.now() >= openAt) listen(data.topic);
         if (data.last > last) await read();
         fails = 0;
@@ -73,7 +78,7 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
     if (sending) return; sending = true;
     try {
       while (unsent.length && mine && !stopped) {
-        const a = unsent[0], got = await post(a.request, a.body, tab); missed = 0;
+        const a = unsent[0], got = await soon(post(a.request, a.body, tab)); missed = 0;
         if (got.how === 'slow') { setTimeout(push, retry * 2); return; }
         if (got.how === 'elsewhere') { lose(); tell(); sync(); return; }
         if (unsent[0] === a) unsent.shift(); a.done(got); if (got.seq > last) sync();
@@ -90,6 +95,6 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
   tell(); sync();
   return {
     send: body => new Promise(done => { if (stopped || other()) return done({ how: stopped ? 'closed' : 'elsewhere' }); unsent.push({ request: crypto.randomUUID(), body, done }); push(); }),
-    here: () => { want = true; return sync(); }, sync, close,
+    here: () => { want = true; turn = null; wish = Date.now() + fresh; return sync(); }, sync, close,
   };
 }

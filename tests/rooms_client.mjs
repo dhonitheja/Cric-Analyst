@@ -10,7 +10,7 @@ const nothing = { select: () => nothing, eq: () => nothing, gt: () => nothing, o
 
 /** A server for one room, and the real realtime client on a socket that answers every join. shut: how long a joined channel lives. */
 function place({ shut } = {}) {
-  const s = { tab: null, cut: false, asked: 0, joins: 0, sockets: [], refs: {} };
+  const s = { tab: null, turn: 0, cut: false, hang: 0, asked: 0, joins: 0, sockets: [], refs: {} };
   class Socket {
     constructor() { this.readyState = 0; s.sockets.push(this); setTimeout(() => { this.readyState = 1; this.onopen?.({}); }, 5); }
     say(...m) { if (this.readyState === 1) this.onmessage?.({ data: JSON.stringify(m) }); }
@@ -20,12 +20,16 @@ function place({ shut } = {}) {
   const rt = s.rt = new RealtimeClient('ws://x/realtime/v1', { transport: Socket, params: { apikey: 'k' }, accessToken: async () => 'token', disconnectOnEmptyChannelsAfterMs: 300 });
   s.kick = () => s.sockets.at(-1).say(s.refs['realtime:room:t'], null, 'realtime:room:t', 'phx_close', {});
   s.hear = (event, payload) => s.sockets.at(-1).say(null, null, 'realtime:room:t', 'broadcast', { type: 'broadcast', event, payload });
-  s.open = (options = {}) => { const w = { states: [], people: 0 }; w.room = openRoom({ realtime: rt, channel: (...a) => rt.channel(...a), removeChannel: c => rt.removeChannel(c), from: () => nothing, rpc: async (_, a) => { s.asked++; await nap(5); if (s.cut) return { error: new Error('no line') }; if (a.take) s.tab = a.this_tab; return { data: { topic: 't', last: 0, mine: s.tab === a.this_tab } }; } },
+  s.open = (options = {}) => { const w = { states: [], people: 0 }; w.room = openRoom({ realtime: rt, channel: (...a) => rt.channel(...a), removeChannel: c => rt.removeChannel(c), from: () => nothing, rpc: async (_, a) => { s.asked++; await nap(5); if (s.cut) return { error: new Error('no line') }; if (s.hang-- > 0) return new Promise(() => {}); if (a.after !== null && a.after === s.turn && s.tab !== a.this_tab) { s.tab = a.this_tab; s.turn++; } return { data: { topic: 't', last: 0, mine: s.tab === a.this_tab, free: s.tab === null, turn: s.turn } }; } },
     'r', { state: x => w.states.push(x), members: () => w.people++ }, { me: 'me', post: async () => ({ how: 'ok' }), retry: 200, look: 100, lookLive: 400, ...options }); return w; };
   return s;
 }
 
 await Promise.all([
+  (async () => {                                                                   // A opens without a line, B opens later and plays, and only then A's line is back
+    const s = place(); s.cut = true; const a = s.open({ tab: 'A', fresh: 100 }); await nap(150); s.cut = false; s.tab = 'B'; s.turn = 1; await nap(900); out.opened = [a.states.at(-1), s.tab]; a.room.close();
+  })(),
+  (async () => { const s = place(); s.hang = 1; let hang = 1; const w = s.open({ patience: 150, post: () => (hang-- > 0 ? new Promise(() => {}) : Promise.resolve({ how: 'ok' })) }), sent = w.room.send({}); await nap(1800); out.hanging = [w.states.at(-1), (await Promise.race([sent, nap(500)]))?.how]; w.room.close(); })(),
   (async () => {                                                                   // opened without a line: the wish to play and the action both survive until it is back
     const s = place(); s.cut = true; const w = s.open(), sent = w.room.send({}); await nap(60); s.cut = false; wakes.forEach(f => f()); await nap(400);
     out.offline = [w.states.includes('elsewhere'), w.states.at(-1), (await Promise.race([sent, nap(500)]))?.how]; w.room.close();

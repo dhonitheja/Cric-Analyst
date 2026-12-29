@@ -94,12 +94,12 @@ def test_limits_count_the_network_too_and_never_keep_an_address(r):
 def test_nobody_can_fill_the_database_or_keep_it_busy(r):
     x = r["limits"]
     assert x["pace"] == [48, "slow"] and x["tally"] == {"entries": 12, "bytes": 12 * len('{"k": "x"}')}, "a person 12 entries in 10 seconds, a room 48"
-    assert x["day"] == ["slow", "slow", "ok"] and x["space"] == ["full", "no: "] and x["brake"] == ["busy", 32], "a full database takes no new rooms and keeps the old ones going"
+    assert x["day"] == ["enough", "enough", "ok"] and x["space"] == ["full", "no: "] and x["brake"] == ["busy", 32], "a full database takes no new rooms and keeps the old ones going"
     assert x["everything"] == [0, True, True], "a stranger who asks for everything is told quickly that there is nothing"
 
 
 def test_guest_accounts_without_a_room_are_deleted(r):
-    assert r["limits"]["guests"] == [1, 4], "not those in a room, not permanent accounts, not new ones"
+    assert r["limits"]["guests"] == [2, 5], "not those in a room, not permanent accounts, not new ones, not one used today"
 
 
 def test_the_real_client_on_a_bad_line(client):
@@ -108,6 +108,7 @@ def test_the_real_client_on_a_bad_line(client):
     x = json.loads(said.strip().splitlines()[-1])
     assert x["offline"] == [False, "live", "ok"], "opened without a line, it still plays when the line is back"
     assert x["closedOnce"] == ["live", 1, True, True] and x["oldNews"] == [False, "ok"]
+    assert x["opened"] == ["elsewhere", "B"] and x["hanging"] == ["live", "ok"], "a window opened long ago does not push a newer one aside, and a request that hangs is given up"
     assert x["closing"][0] <= 8 and x["closing"][1] <= 3, "a server that closes the channel again and again is not flooded"
     assert x["account"] == ["try again", "old", "new"], "a bad line never replaces somebody's account"
     assert x["loud"] == []
@@ -123,6 +124,7 @@ def test_a_lost_connection_loses_and_doubles_nothing(r):
 def test_only_one_window_of_a_person_plays(r):
     x = r["windows"]
     assert x["older"] == "elsewhere" and x["newer"] == "ok" and x["asleep"] == ["live", "ok", "elsewhere"] and x["ghosts"] == 0
+    assert x["lateRetry"] == [True, False, True], "a request repeated after its answer was lost takes nothing back"
     assert x["oneOfMany"] == 1 and x["seats"] == [0, 1]
     assert x["removed"] == [1, "closed"] and x["closed"]
 
@@ -169,6 +171,18 @@ def test_pictures_go_before_their_room_and_one_failure_holds_up_nobody():
     assert x.returncode == 0, x.stderr
     failed = "1 rooms could not be deleted, 1 were: "
     assert json.loads(x.stdout) == [{"rooms": 2, "pictures": 1500, "guests": 3}, [1000, 500, "a", "b"], [], [failed + "down", ["a"]], [failed + "a picture is still there after deleting it", ["a"]]]
+
+
+def test_stopping_the_script_by_hand_deletes_every_account():
+    code = """
+      import http from 'node:http'; let made = 0; const there = new Set();
+      const server = http.createServer(async (q, a) => { let t = ''; for await (const c of q) t += c; let out = {};
+        if (q.method === 'DELETE') there.delete(q.url.split('/').at(-1)); else if (q.url.endsWith('/admin/users')) { await new Promise(r => setTimeout(r, 30)); there.add(`u${++made}`); out = { id: `u${made}` }; if (made === 7) setTimeout(() => process.emit('SIGINT'), 45); }
+        else if (q.url.endsWith('generate_link')) out = { hashed_token: 't' }; else out = { access_token: 'x' }; a.end(JSON.stringify(out)); });
+      await new Promise(r => server.listen(0, '127.0.0.1', r)); Object.assign(process.env, { SUPABASE_URL: `http://127.0.0.1:${server.address().port}`, SUPABASE_PUBLISHABLE_KEY: 'open', SUPABASE_SECRET_KEY: 'secret' }); process.argv[2] = '127';
+      process.on('exit', c => console.log(JSON.stringify([c, made >= 7 && made < 12, there.size])));""" + f" await import({json.dumps((ROOT / 'scripts/seat_race.mjs').as_uri())});"
+    x = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=ROOT)
+    assert json.loads(x.stdout.strip().splitlines()[-1]) == [1, True, 0], x.stdout + x.stderr
 
 
 def test_no_secret_key_is_in_the_repository_or_the_built_site():

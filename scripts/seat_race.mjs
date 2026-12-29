@@ -11,9 +11,11 @@ const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: open, SUPABASE_SECRET_KEY: 
 if (!url || !open || !secret) throw new Error('Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY.');
 if (process.argv[2] !== new URL(url).hostname.split('.')[0]) throw new Error('Name the test project: its ref must be the first part of SUPABASE_URL.');
 const nap = ms => new Promise(r => setTimeout(r, ms));
+let stopping = false, stop; const underway = new Set(); process.on('SIGINT', () => { stopping = true; stop?.(new Error('stopped by hand')); console.log('Stopping and cleaning up. This can take a minute.'); });
 async function ask(method, path, body, key = secret, token, extra) {
   for (let i = 0; ; i++) {
-    const r = await fetch(url + path, { method, headers: { apikey: key, 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }), ...extra }, body: body && JSON.stringify(body) }), text = await r.text();
+    if (stopping && method !== 'DELETE') throw new Error('stopped');
+    const call = fetch(url + path, { method, headers: { apikey: key, 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }), ...extra }, body: body && JSON.stringify(body) }); underway.add(call); const r = await call.finally(() => underway.delete(call)), text = await r.text();
     if (r.ok) return text ? JSON.parse(text) : null;
     if (r.status !== 429 || i > 40) throw new Error(`${method} ${path.split('?')[0]}: ${r.status} ${text.slice(0, 200)}`);
     await nap((Number(r.headers.get('retry-after')) || 10) * 1000);          // the limit is respected, not raised
@@ -22,15 +24,15 @@ async function ask(method, path, body, key = secret, token, extra) {
 const rpc = (token, name, body, extra) => ask('POST', `/rest/v1/rpc/${name}`, body, open, token, extra), people = [], rooms = [], used = [];
 let failed = false; const say = (what, right, more = '') => { failed ||= !right; console.log(`${right ? 'PASS' : 'FAIL'}  ${what}${more && `: ${more}`}`); };
 const tidyUp = async () => {
+  while (underway.size) { await Promise.allSettled([...underway]); await nap(200); }      // an account being made at this moment is deleted too
   for (const db of used) await db.removeAllChannels().catch(() => {});
   const left = [], gone = async (path, what) => { for (let i = 0; ; i++) try { return await ask('DELETE', path); } catch { if (i > 2) return left.push(what); await nap(1000); } };
-  for (const r of rooms.splice(0)) await gone(`/rest/v1/rooms?id=eq.${r}`, `room ${r}`); const n = people.length; for (const p of people.splice(0)) await gone(`/auth/v1/admin/users/${p.id}`, `account ${p.id}`);
-  console.log(left.length ? `Delete these by hand: ${left.join(', ')}` : `Cleaned up: ${n} test accounts and their rooms.`);
+  for (const r of rooms) await gone(`/rest/v1/rooms?id=eq.${r}`, `room ${r}`); for (const p of people) await gone(`/auth/v1/admin/users/${p.id}`, `account ${p.id}`);
+  console.log(left.length ? `Delete these by hand: ${left.join(', ')}` : `Cleaned up: ${people.length} test accounts and their rooms.`);
 };
-process.once('SIGINT', () => tidyUp().finally(() => process.exit(1)));
 console.log(`Test accounts of this run are called race-${run}-…@example.com. Stopping with Ctrl+C deletes them too.`);
-const until = async f => { for (let i = 0; i < 150; i++) { if (f()) return true; await nap(200); } return false; };
-try {
+const until = async f => { for (let i = 0; i < 150 && !stopping; i++) { if (f()) return true; await nap(200); } return false; };
+async function work() {
   for (let i = 0; i <= N; i++) {
     const email = `race-${run}-${i}@example.com`, { id } = await ask('POST', '/auth/v1/admin/users', { email, email_confirm: true }); people.push({ id });
     const link = await ask('POST', '/auth/v1/admin/generate_link', { type: 'magiclink', email });
@@ -59,11 +61,13 @@ try {
     two.db.realtime.disconnect(); for (let i = 0; i < 5; i++) await one.room.send({ k: 'while away' }); two.db.realtime.connect();
     say('after a lost connection nothing is missing or double', await until(() => two.list.join() === '1,2,3,4,5,6'), two.list.join(' '));
     const again = window_(host); say('a second window takes over and the first one stops', await until(() => again.state === 'live' && one.state === 'elsewhere') && (await one.room.send({ k: 'no' })).how === 'elsewhere', `${one.state}, ${again.state}`);
-    const stranger = start(guests.find(g => g !== host.guest)), topic = (await rpc(host.token, 'enter_room', { in_room: room, this_tab: crypto.randomUUID(), take: false })).topic, heard = [];
+    const stranger = start(guests.find(g => g !== host.guest)), topic = (await rpc(host.token, 'enter_room', { in_room: room, this_tab: crypto.randomUUID() })).topic, heard = [];
     const hears = type => new Promise(ok => { stranger.channel(`room:${topic}`, { config: { private: type } }).on('broadcast', { event: '*' }, m => heard.push(m)).subscribe(s => ok(s)); setTimeout(() => ok('no answer'), 10000); });
     const priv = await hears(true); await stranger.removeAllChannels(); const pub = await hears(false); await again.room.send({ k: 'secret' }); await nap(2000);
     say('an outsider can neither join the channel nor hear it', priv === 'CHANNEL_ERROR' && pub !== 'no answer' && !heard.length, `private ${priv}, public ${pub}`); if (pub === 'SUBSCRIBED') say('"Allow public access to channels" is off', false);
     [one, two, again].forEach(w => w.room.close());
   }
-} finally { await tidyUp(); }
+}
+try { await Promise.race([work(), new Promise((_, no) => { stop = no; })]); } catch (e) { failed = true; console.error(`FAIL  ${e.message}`); }
+stopping = true; await tidyUp();
 setTimeout(() => process.exit(failed ? 1 : 0), 200);
