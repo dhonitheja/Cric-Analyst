@@ -60,6 +60,7 @@ def test_only_members_hear_a_room_and_a_removed_person_hears_nothing(r):
 def test_entries_are_numbered_by_the_server_and_count_once(r):
     x = r["entries"]
     assert x["first"] == {"how": "ok", "seq": 1} and x["again"] == {"how": "again", "seq": 1} and x["late"]["how"] == x["gap"]["how"] == "late" and x["outsider"] == {"how": "no"}
+    assert x["tabs"] == ["elsewhere", "elsewhere", "again"], "the server itself refuses a window that was replaced"
     assert x["numbers"] == list(range(2, 12)) and x["whole"] and x["live"] and x["fast"] == "slow" and x["big"] == "no:"
     assert x["newcomer"] == [700, 700, 4], "a newcomer reads each entry once, 200 at a time"
 
@@ -87,7 +88,7 @@ def test_limits_count_the_network_too_and_never_keep_an_address(r):
 def test_a_lost_connection_loses_and_doubles_nothing(r):
     x = r["windows"]
     assert x["cut"] == "connecting" and x["held"] == 1 and x["sentLater"] == "ok" and x["caughtUp"] == [452, 452]
-    assert x["noAnswer"] == "ok" and x["once"] == 1, "two answers were lost, and the action still counts once"
+    assert x["noAnswer"] == "again" and x["once"] == 1, "two answers were lost, and the action still counts once"
     assert x["jumbled"], "live messages lost, doubled and out of order"
 
 

@@ -110,6 +110,7 @@ try {
     scenario('entries', async ({ q, one, make, join, add, call }) => {
       const r = {}, { room, invite } = await make(1, 'party'), action = uuid(); for (const n of range(2, 9)) await join(n, invite);
       r.first = await add(1, room, 1, { k: 'a' }, action); r.again = await add(1, room, 2, { k: 'a' }, action); r.late = await add(2, room, 1); r.gap = await add(2, room, 5); r.outsider = await add(50, room, 2); r.big = String(await add(1, room, 2, { k: 'x'.repeat(9000) })).slice(0, 3);
+      r.tabs = [(await add(2, room, 2, { k: 'x' }, uuid(), null, id(7777))).how, (await add(2, room, 2, { k: 'x' }, uuid(), null, null)).how, (await add(1, room, 2, { k: 'a' }, action, null, id(7777))).how];     // another window, no window, and an action that was already in
       const send = async n => { for (let at = 2, i = 0; i < 100; i++) { const x = await add(n, room, at); if (x.how === 'ok') return x.seq; at = x.seq + 1; } };                // ten people act at the same moment
       const many = await Promise.all(range(1, 10).map(send)); r.numbers = many.sort((a, b) => a - b); r.whole = await one('select max(seq) = count(*) and max(seq) = (select last_seq from rooms) from events');
       r.live = await one(`select array_agg((payload ->> 'seq')::int order by id) = array(select seq from events order by seq) from realtime.messages where event = 'entry'`);
@@ -153,7 +154,7 @@ try {
         const db = { rpc, from,
           channel: name => { const c = { name, on: (_, { event }, f) => { c[event] = f; return c; }, subscribe: f => { c.state = f; (async () => { await nap(net.delay); if (net.cut) return; const may = await call(n, 'select private.hears($1)', [name]); if (!may) return f('CHANNEL_ERROR'); chans.add(c); f('SUBSCRIBED'); })(); return c; } }; return c; },
           removeChannel: c => { chans.delete(c); } };
-        const post = async (request, body, t) => { await slow(); for (let at = 1; ;) { const x = await kit.call(0, 'select add_event($1, $2, $3, $4, $5, $6)', [room, id(n), t, request, at, body], 'service_role'); if (net.loseAnswers > 0) { net.loseAnswers--; throw new Error('no answer'); } if (x.how !== 'late') return x; at = x.seq + 1; } };
+        const post = async (request, body, t) => { await slow(); for (let at = 1; ;) { const x = await kit.call(0, 'select add_event($1, $2, $3, $4, $5, $6)', [room, id(n), t, request, at, body], 'service_role'); if (x.how === 'late') { at = x.seq + 1; continue; } if (net.loseAnswers > 0) { net.loseAnswers--; throw new Error('no answer'); } return x; } };
         w.room = openRoom(db, room, { entry: e => w.list.push(e), state: s => w.states.push(s) }, { me: id(n), post, retry: 40, most: 300, look: 100, lookLive: 1500 });
         w.hear = m => { if (net.cut || net.deaf) return; for (const c of chans) if (c.name === m.topic) { const times = net.jumble ? [0, 2][Math.random() * 2 | 0] : 1; for (let i = 0; i < times; i++) setTimeout(() => c[m.event]?.({ payload: m.payload }), net.delay + (net.jumble ? Math.random() * 60 : 0)); } };
         let dropped = []; w.lose = () => { net.cut = true; dropped = [...chans]; chans.clear(); for (const c of dropped) c.state('CHANNEL_ERROR'); };
