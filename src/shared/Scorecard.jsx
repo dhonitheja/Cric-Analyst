@@ -45,11 +45,11 @@ export function Share({ m, box }) {
     poster(m, { style, shape, shirts, tally: m.tally }).then(blob => { if (!alive) return; url = URL.createObjectURL(blob); setSaid(s => (s === FAILED ? '' : s)); setPic({ of: `${style} ${shape}`, url, file: new File([blob], `scorecard-${shape}.png`, { type: 'image/png' }) }); }).catch(() => { if (!alive) return; wanted.current = false; setPic(null); setSaid(FAILED); });
     return () => { alive = false; if (url) setTimeout(() => URL.revokeObjectURL(url), 6e4); };   // not at once: the link on the page may still point to it, or a download may be starting
   }, [m, style, shape, box]);
-  /** Download pressed while the chosen picture is still being drawn: it is saved once, when it is there and the choice has stood for a moment. The same picture is not saved twice within a second, however often it is pressed. */
+  /** Download pressed while the chosen picture is still being drawn: it is saved once, when it is there and the choice has stood for a moment. The same picture is not saved twice within a second, however often it is pressed, even when it was drawn anew in between. */
   const download = e => {
-    const now = performance.now(), again = kept.current.url === pic.url && now - kept.current.at < 1000;
+    const now = performance.now(), again = kept.current.of === pic.of && now - kept.current.at < 1000;
     wanted.current = !ready;
-    if (!ready || again) e.preventDefault(); else kept.current = { url: pic.url, at: now };
+    if (!ready || again) e.preventDefault(); else kept.current = { of: pic.of, at: now };
   };
   useEffect(() => { if (!ready || !wanted.current) return; const t = setTimeout(() => { if (wanted.current) save.current?.click(); }, 300); return () => clearTimeout(t); }, [ready, of]);
   const pick = (list, value, set, label) => <div className="tabs" role="group" aria-label={label}>{Object.entries(list).map(([k, l]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => set(k)}>{l}</button>)}</div>;

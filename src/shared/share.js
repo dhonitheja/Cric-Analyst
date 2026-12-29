@@ -6,6 +6,11 @@ import { GAMES, overText } from '../engine/sim.js';
 
 export const STYLES = { paper: 'Newspaper', tv: 'Scorecard' }, SHAPES = { story: 'Story', square: 'Square' };
 const FONTS = ['900 80px Fraunces', '700 40px Barlow', '500 30px Plex', '600 30px Plex', '500 30px Inter'];
+/** A canvas as a PNG file. Not toBlob: after a click or a touch Chrome keeps that waiting for an idle moment, one second and at times nearly seven. */
+export function png(el) {
+  const data = el.toDataURL('image/png').split(',')[1]; if (!data) throw new Error('no picture');
+  return new Blob([Uint8Array.from(atob(data), b => b.charCodeAt(0))], { type: 'image/png' });
+}
 /** Breaks text into lines that fit. */
 function wrap(c, text, width) {
   const lines = ['']; for (const w of text.split(' ')) { const t = `${lines.at(-1)} ${w}`.trim(); if (c.measureText(t).width <= width || !lines.at(-1)) lines[lines.length - 1] = t; else lines.push(w); } return lines;
@@ -77,5 +82,5 @@ export async function poster(m, { style = 'paper', shape = 'story', shirts = [],
     if (tall) { c.fillStyle = '#eab747'; fit(c, page.deck, W / 2, H - 350, W - 200, { max: 50, lines: 3, font: '900 #px Fraunces', center: true, gap: 1.2 }); }
     c.textAlign = 'center'; c.fillStyle = '#d3dae3'; c.font = '700 36px Barlow'; c.fillText([between, 'IPL AI Analyst'].filter(Boolean).join('   '), W / 2, H - (tall ? 80 : 26));
   }
-  return new Promise(done => el.toBlob(done, 'image/png'));
+  return png(el);
 }

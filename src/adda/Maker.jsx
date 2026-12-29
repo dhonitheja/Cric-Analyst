@@ -5,6 +5,7 @@ import { SHORT } from '../analyst/helpers.js';
 import { crore } from './lines.js';
 import { EMOJI, IDEAS, STAMPS, TEMPLATES } from './templates.js';
 import { readPicture } from './pics.js';
+import { png } from '../shared/share.js';
 import { Teams } from './Bits.jsx';
 import { useMeme } from './useMeme.js';
 
@@ -37,7 +38,7 @@ export function Maker({ lot, onUse, onClose, busy, said }) {
   const move = e => { if (!drag.current) return; const [x, y] = at(e), [dx, dy] = drag.current; edit(() => ({ x: Math.max(0, Math.min(S, x - dx)), y: Math.max(0, Math.min(S, y - dy)) })); };
   const keys = e => { const d = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, -15], ArrowDown: [0, 15] }[e.key]; if (on < 0) return; if (d) { e.preventDefault(); edit(x => ({ x: x.x + d[0], y: x.y + d[1] })); } else if (e.key === 'Delete') { setList(l => l.filter((_, i) => i !== on)); setOn(-1); } };
   const final = () => { const el = document.createElement('canvas'); el.width = el.height = S; draw(el.getContext('2d'), false); return el; };
-  const save = () => final().toBlob(b => { const a = document.createElement('a'), url = URL.createObjectURL(b); a.href = url; a.download = 'meme-dugout.png'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); }, 'image/png');
+  const save = () => { const a = document.createElement('a'), url = URL.createObjectURL(png(final())); a.href = url; a.download = 'meme-dugout.png'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); };
   return (
     <div className="maker">
       <div className="wall-top"><h3>Make a meme</h3><button type="button" className="quiet" onClick={onClose}>Close</button></div>

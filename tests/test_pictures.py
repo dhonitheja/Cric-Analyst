@@ -69,11 +69,26 @@ def test_download_pressed_while_switching_saves_the_chosen_picture_once(tmp_path
       const D = 'Download picture';
       const url = () => js(`return document.querySelector('.share a[download]').href`), late = async gap => { await js(`saved.length = 0`); const u = await url(); await tap([(await js(`return document.querySelector('.share-pic img').className`)) === 'story' ? 'Square' : 'Story']); await tap([D]); await until(`document.querySelector('.share a[download]').href !== '${u}'`); await nap(gap); await tap([D]); await nap(700); return js(`return saved.length`); };
       out.late = []; for (const gap of [0, 60, 150, 250, 310, 400]) out.late.push(await late(gap)); await tap(['Square']); await nap(1200);
+      // away and back before the other picture is there: the one on the page is saved, then the same one is drawn anew under a new address
+      await js(`saved.length = 0`); const u = await url(); for (const n of ['Story', 'Square', D]) { await tap([n]); await nap(8); } await until(`document.querySelector('.share a[download]').href !== '${u}'`); await tap([D]); await nap(700); out.anew = await js(`return saved.length`); await nap(700);
       // drawing takes a second here, so every press below comes while the chosen picture is not there yet
-      await js(`const real = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (...a) { setTimeout(() => real.apply(this, a), 1000); }`);
+      await js(`const real = document.fonts.load; document.fonts.load = async function (...a) { await new Promise(r => setTimeout(r, 1000)); return real.apply(this, a); }`);
       out.square = await shot(['Square', D]); out.story = await shot(['Story', D]); out.rapid = await shot(['Square', 'Story', 'Square', 'Story', 'Square', D]); out.twice = await shot(['Story', D, D]); out.changed = await shot(['Square', D, 'Story']); out.back = await shot(['Square', 'Story', D, 'Square', 'Story']); out.calm = await shot([D]);""")
     square, story = [["scorecard-square.png", 1080, 1080]], [["scorecard-story.png", 1080, 1920]]
-    assert r == {"square": square, "story": story, "rapid": square, "twice": story, "changed": story, "back": story, "calm": story, "late": [1] * 6}
+    assert r == {"square": square, "story": story, "rapid": square, "twice": story, "changed": story, "back": story, "calm": story, "late": [1] * 6, "anew": 1}
+
+
+def test_a_picture_does_not_wait_for_an_idle_moment(tmp_path):
+    """After a real click Chrome holds toBlob back for a second or more. A click made by a script does not show it."""
+    links = json.loads(subprocess.run(["node", "--input-type=module", "-"], input=f"import * as R from {json.dumps(RECORD)};{LINKS}", capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    r = drive(tmp_path, f"const link = {json.dumps(links['short'])};" + r"""
+      await cmd('Page.navigate', { url: site + '/result.html#r=' + link }); await until(`document.querySelector('.share-pic img')`);
+      await js(`document.querySelector('.share-do').scrollIntoView({ block: 'center', behavior: 'instant' }); window.idle = 0; window.took = []; const real = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (...a) { idle++; return real.apply(this, a); };
+        let at; addEventListener('click', () => { at = performance.now(); }, true); new MutationObserver(() => took.push(performance.now() - at)).observe(document.querySelector('.share-pic img'), { attributeFilter: ['src'] })`);
+      for (const [i, n] of ['Square', 'Scorecard', 'Story', 'Newspaper'].entries()) { await js(`[...document.querySelectorAll('.share .tabs button')].find(b => b.innerText === '${n}').id = 'now${i}'`); await press('#now' + i, 'left'); await until(`took.length > ${i}`); }
+      out.idle = await js(`return idle`); out.took = await js(`return took`);""")
+    print(r["took"])
+    assert r["idle"] == 0 and len(r["took"]) == 4
 
 
 def test_the_finish_screen_draws_its_picture_once():
