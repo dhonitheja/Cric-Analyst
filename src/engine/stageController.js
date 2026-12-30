@@ -3,9 +3,9 @@ import * as T from './vendor/three.js';
 import { calm, createGround, ease, prepare, shape, still, v } from './ground.js';
 
 /** Name tags of a row that would touch move apart sideways, away from the middle, by 45 pixels at most, so each stays near its player.
-    tags: [{ x: middle, y: foot, w, h }]. Their x is changed. */
+    tags: [{ x: middle, y: foot, w, h }]. Their x is changed. Players outside the picture are left out. */
 export function spread(tags, width) {
-  const l = [...tags].sort((a, b) => a.x - b.x), m = l.reduce((k, t, i) => (Math.abs(t.x - width / 2) < Math.abs(l[k].x - width / 2) ? i : k), 0);
+  const l = tags.filter(t => t.x >= 0 && t.x <= width).sort((a, b) => a.x - b.x), m = l.reduce((k, t, i) => (Math.abs(t.x - width / 2) < Math.abs(l[k].x - width / 2) ? i : k), 0);
   const push = (i, others, way) => { const a = l[i], was = a.x;
     for (const b of others) if (a.y - a.h < b.y && b.y - b.h < a.y) a.x = way < 0 ? Math.min(a.x, b.x - (a.w + b.w) / 2 - 2) : Math.max(a.x, b.x + (a.w + b.w) / 2 + 2);
     a.x = Math.max(a.w / 2 + 2, Math.min(width - a.w / 2 - 2, Math.max(was - 45, Math.min(was + 45, a.x)))); };
@@ -299,7 +299,7 @@ export function createStage(canvas, labels, { onPick }) {
       p.label.style.visibility = hide ? 'hidden' : 'visible';
       let x = (tmp.x + 1) / 2 * w;
       if (p.far) { const half = (p.wide ||= p.label.offsetWidth) / 2 + 4; x = Math.max(half, Math.min(w - half, x)); }
-      const y = (1 - tmp.y) / 2 * h, apart = !hide && !middle && h >= 480; if (apart) p.box ||= [p.label.offsetWidth, p.label.offsetHeight];
+      const y = (1 - tmp.y) / 2 * h, apart = !hide && !middle && h >= 480; if (apart && !p.box?.[0]) p.box = [p.label.offsetWidth, p.label.offsetHeight];   // 0 while the names are hidden
       row.push({ p, x, y, apart, w: p.box?.[0], h: p.box?.[1] });
     }
     spread(row.filter(t => t.apart), w);              // on a sideways phone the names stand in two rows instead, see style.css

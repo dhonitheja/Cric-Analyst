@@ -100,7 +100,7 @@ The site is called Guly Cric. Saved data, the match link's salt, the repository 
 
 - `public/logo.svg` is the only copy of the logo: a bat, a tennis ball and a wicket made of bricks. The menu, the browser tab, the loading screen and the share pictures all use it. `icon-192.png` (iPhone home screen) and `preview.jpg` (link previews) are pictures of it, so make them again if it changes.
 - Page titles and posters use Shrikhand (SIL Open Font License), from sign painting in Gujarat. Newspapers use Fraunces, everything small Barlow and Inter.
-- Link previews need a full address, so seven pages name the Vercel site in `og:image`. Change it there if the main address changes.
+- Link previews need a full address, so all eight pages name the Vercel site in `og:image`. Change it there if the main address changes.
 
 ## Community (`community.html`)
 
@@ -290,11 +290,11 @@ The chosen team stands on a 3D ground in batting order. You can switch team and 
 
 ### Security headers
 
-`vercel.json` and `netlify.toml` send them; GitHub Pages cannot send headers. Vercel enforces the full content policy. On Netlify it only reports: a page that would break one of its rules says so in the browser's console and still works. A new outside address, or a change to the small theme script in the page heads, needs a change in both files too; `tests/test_site_headers.py` fails until they agree.
+`vercel.json` and `netlify.toml` send them; GitHub Pages cannot send headers. Vercel enforces the full content policy. On Netlify it only reports: a page that would break one of its rules says so in the browser's console and still works. A new outside address, or a change to the small theme script in the page heads, needs a change in both files too; `tests/test_site_headers.py` fails until they agree. The servers for playing with friends are not in it while that is paused.
 
 ### Hosting on Vercel
 
-`vercel.json` holds the build command, the headers and the page addresses without `.html` (`/game`, `/auction-adda` and so on). The three functions are written once, in `netlify/functions`; the files in `api` hand them to Vercel. An unknown address gets `public/404.html`. Vercel does not run the tests itself: `main` accepts only commits that passed them on GitHub.
+`vercel.json` holds the build command, the headers and the page addresses without `.html` (`/game`, `/auction-adda` and so on). The three functions are written once, in `netlify/functions`; the files in `api` hand them to Vercel. An unknown address gets `public/404.html`. Vercel does not run the tests itself, so it must build from this repository's `main`, which accepts only commits that passed them on GitHub.
 
 ### Going back to an earlier version
 

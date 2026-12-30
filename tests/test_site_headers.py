@@ -37,6 +37,11 @@ def test_the_policy_allows_every_outside_address_the_site_uses_and_no_more():
     assert set(RULES["connect-src"]) == {"'self'", *got["asks"]}
 
 
+def test_playing_with_friends_cannot_open_while_the_policy_blocks_its_servers():
+    if "PAUSED = true" not in (ROOT / "src/shared/paused.js").read_text(encoding="utf-8"):
+        assert any("supabase" in x for x in RULES["connect-src"]) and "https://challenges.cloudflare.com" in RULES["script-src"]
+
+
 def test_nobody_can_frame_the_site_and_old_browsers_are_told_too():
     assert "frame-ancestors 'none'" in HEADERS["Content-Security-Policy"] and HEADERS["X-Frame-Options"] == "DENY"
     assert HEADERS["X-Content-Type-Options"] == "nosniff" and HEADERS["Referrer-Policy"] == "strict-origin-when-cross-origin"

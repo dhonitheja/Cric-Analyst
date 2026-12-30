@@ -185,9 +185,9 @@ def test_name_tags_on_the_ground_move_apart_and_stay_near_their_players():
     import subprocess
     code = """globalThis.matchMedia = () => ({ matches: true, addEventListener() {} }); const { spread } = await import(%s);
       const row = (...xs) => xs.map(([x, w, y = 50]) => ({ x, y, w, h: 40 })), done = (l, width) => { spread(l, width); return l.map(t => t.x); };
-      console.log(JSON.stringify([done(row([100, 60], [150, 90], [400, 60]), 800), done(row([100, 60], [150, 90, 200]), 800), done(row([10, 60], [20, 60], [30, 60]), 800), done([], 800)]));""" % json.dumps((ENGINE / "stageController.js").as_uri())
+      console.log(JSON.stringify([done(row([100, 60], [150, 90], [400, 60]), 800), done(row([100, 60], [150, 90, 200]), 800), done(row([40, 60], [90, 60], [400, 60]), 800), done(row([-300, 60], [-280, 60], [400, 60], [900, 60]), 800), done([], 800)]));""" % json.dumps((ENGINE / "stageController.js").as_uri())
     r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr[-1500:]
-    near, rows, edge, none = json.loads(r.stdout)
+    near, rows, edge, outside, none = json.loads(r.stdout)
     assert near == [73, 150, 400] and rows == [100, 150] and none == []      # only the tag that touched another in its row moves
-    assert min(edge[:2]) >= 32      # and none is pushed off the screen
+    assert edge == [32, 90, 400] and outside == [-300, -280, 400, 900]      # none is pushed off the screen, and players outside the picture are left alone

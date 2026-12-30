@@ -16,7 +16,7 @@ export function read(d) {
     sold: d.sold.slice(-400).map(x => ({ player: player(x), base: money(x?.base), price: money(x?.price), team: team(x?.team) })).filter(x => x.player && x.base && (x.price ? x.team : !x.team)),
   };
 }
-const say = (body, status = 200, age = 3) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${age}` } });
+const say = (body, status = 200, age = 3) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${age}`, 'Vercel-CDN-Cache-Control': `public, s-maxage=${age}` } });
 export default async req => {
   const no = refuse(req); if (no) return no;
   const url = process.env.AUCTION_FEED_URL, token = process.env.AUCTION_FEED_TOKEN;
