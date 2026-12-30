@@ -19,6 +19,8 @@ export function GullyRules({ rules, onChange, disabled }) {
     </fieldset>
   );
 }
+/** Two places to play. The same choice stands on both. */
+export const Grounds = ({ here }) => <nav className="grounds" aria-label="Where to play">{[['stadium', 'game.html', 'Stadium', 'Floodlights and a full side'], ['gully', 'game.html?ground=gully', 'Gully Days', 'Brick wickets in a Hyderabad lane']].map(([k, to, name, about]) => <a key={k} href={to} aria-current={here === k ? 'page' : undefined}><b>{name}</b><small>{about}</small></a>)}</nav>;
 export function Modes({ rules, onChange, only = Object.keys(C.GAMES), disabled }) {
   return (
     <>

@@ -66,12 +66,12 @@ function meet(p, q) {
 }
 
 /** Follows the ball from the bat until somebody has it or it is out of play. field: [x, z] of each fielder, the bowler first.
-    Returns {path: 30 places a second, end, runs, wicket, boundary, why, who, at, throwTo, dropped, marks: [[time, what, x, y, z]]}. */
+    Returns {path: 30 places a second, end, runs, wicket, boundary, why, who, at, throwTo, dropped, marks: [[time, what, x, y, z, fielder]]}. */
 export function chase(p, v, field, roll, rules) {
   p = [...p]; v = [...v];
   const path = [], marks = [], beaten = new Set();
   let t = 0, tips = 0, off = false, dropped = false;
-  const spot = q => q.map(n => +n.toFixed(3)), note = what => marks.push([+t.toFixed(3), what, ...spot(p)]);
+  const spot = q => q.map(n => +n.toFixed(3)), note = (what, ...by) => marks.push([+t.toFixed(3), what, ...spot(p), ...by]);
   const done = (more, hold = .6) => { path.push(spot(p)); return { path, marks, end: t + hold, at: t, runs: 0, wicket: false, dropped, ...more }; };
   const dead = (why, more) => done({ boundary: true, why, ...more }, 1);
   for (let n = 0; n < 9 / STEP; n++, t = n * STEP) {
@@ -84,12 +84,12 @@ export function chase(p, v, field, roll, rules) {
       const pace = Math.hypot(...v), stretch = able > .5 ? run / able : run > 0 ? 1 : gap / REACH * .5;
       if (!tips) {
         if (roll() < clamp(.9 - pace * .016 - stretch * .32, .12, .95)) return done({ wicket: true, how: 'caught', why: off ? 'caught-wall' : 'caught', who: i });
-        note('drop'); beaten.add(i); dropped = true; v = v.map(m => m * .22); continue;
+        note('drop', i); beaten.add(i); dropped = true; v = v.map(m => m * .22); continue;
       }
       if (rules.tip && tips === 1 && !dropped && p[1] > .3 && roll() < clamp(.72 - pace * .018 - stretch * .32, .06, .7)) return done({ wicket: true, how: 'one tip, one hand', why: 'tip', who: i });
-      if (roll() < clamp((pace - 5) * .05 + stretch * .16, 0, .82)) { beaten.add(i); continue; }                                // past the hands
+      if (roll() < clamp((pace - 5) * .05 + stretch * .16, 0, .82)) { note('past', i); beaten.add(i); continue; }
       const back = Math.min(Math.hypot(p[0], p[2] - WICKET), Math.hypot(p[0], p[2] + WICKET));
-      return { ...done({ who: i, why: 'field' }), end: t + (dropped ? .9 : .55) + back / 17, throwTo: p[2] > 0 ? WICKET : -WICKET };
+      return { ...done({ who: i, why: 'field' }), end: t + (dropped ? 1.25 : .8) + back / 17, throwTo: p[2] > 0 ? WICKET : -WICKET };
     }
     const s = Math.hypot(...v), rolling = p[1] <= R + .004 && Math.abs(v[1]) < .5;
     for (const i of [0, 1, 2]) v[i] -= DRAG * s * v[i] * STEP;
@@ -153,7 +153,7 @@ export const pace = d => Math.round(d.speed * K * 3.6);
 export { slow };
 
 /* ---------- what it counts for ---------- */
-export const RUN = 2.35;                                                       // seconds from one wicket to the other
+export const RUN = 2.05;                                                       // seconds from one wicket to the other
 /** calls: seconds after contact at which the batter called a run. */
 export function running(out, calls) {
   if (out.boundary || out.wicket || !out.path.length) return { runs: 0, runOut: false };
