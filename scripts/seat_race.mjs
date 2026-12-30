@@ -40,7 +40,8 @@ const refused = call => call.then(() => false, e => /: 40[13] /.test(e.message))
 /* ---------- used by both tests ---------- */
 async function locks() {
   say('a guest sign-in without the Turnstile check is refused', await ask('POST', '/auth/v1/signup', {}, open).then(x => { if (x.user) people.push({ id: x.user.id }); return false; }, e => /captcha/i.test(e.message)));
-  say('the clean-up refuses every key but its own', (await Promise.all([open, secret].map(k => refused(ask('POST', '/functions/v1/tidy', {}, k))))).every(Boolean));
+  // As long as no secret key named "tidy" exists, the function lets nobody in and answers NO_KEYS_CONFIGURED
+  say('the clean-up refuses every key but its own', (await Promise.all([open, secret].map(k => ask('POST', '/functions/v1/tidy', {}, k).then(() => false, e => /: 40[13] |NO_KEYS_CONFIGURED/.test(e.message))))).every(Boolean));
 }
 const start = (person, wire) => { const db = createClient(url, open, { auth: { persistSession: false, autoRefreshToken: false }, accessToken: async () => person.token, ...(wire && { global: { fetch: wire } }) }); used.push(db); return db; };
 /** Stands in for the server function that will judge each action: it adds the entry with the secret key, for whatever number comes next. */
