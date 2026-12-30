@@ -38,7 +38,7 @@ function useHammer(a, boss, players, send) {
   return left;
 }
 
-function Sale({ a, data, photos, players, me, club, online, send }) {
+function Sale({ a, data, photos, players, me, club, online, send, onChair }) {
   const boss = a.by === me, left = useHammer(a, boss, players, send), mine = a.sides[me], L = a.lot, p = L && players.get(L.player), top = L?.bid, next = top ? top.amount + step(top.amount) : p?.base;
   const why = p && mine ? cannot(a, me, next, players) : '', word = useMemo(() => (L?.gone ? banter(a, players) : ''), [L?.n, L?.gone]), sold = L?.gone && a.sold.at(-1)?.player === L.player;
   const act = b => send({ auction: a.id, ...b }), [name, setName] = useState(`${club.members[me]?.name ?? 'My'} XI`), [colour, setColour] = useState(COLOURS[0]), [jersey, setJersey] = useState('plain');
@@ -69,7 +69,7 @@ function Sale({ a, data, photos, players, me, club, online, send }) {
   if (a.phase === 'done') return <Verdict a={a} data={data} players={players} club={club} />;
   return (
     <>
-      {!boss && !online.includes(a.by) && <p className="slip">The auctioneer, {club.members[a.by]?.name}, is away. The sale waits for them.</p>}
+      {!boss && !online.includes(a.by) && <p className="slip">The auctioneer, {club.members[a.by]?.name}, is away. The sale waits for them. {onChair && <button type="button" className="btn line" onClick={() => onChair(a)}>Take the hammer</button>}</p>}
       <div className="sale">
         {p ? (
           <section className={`lot ${L.gone ? (sold ? 'is-sold' : 'is-unsold') : ''}`} aria-live="polite">
@@ -110,18 +110,19 @@ function Verdict({ a, data, players, club }) {
   );
 }
 
-export function Auctions({ data, photos, players, club, me, online, send }) {
+/** onChair: on the server's list somebody else may run the sale when the auctioneer has gone. */
+export function Auctions({ data, photos, players, club, me, online, send, onChair }) {
   const list = Object.values(club.auctions).sort((x, y) => y.at - x.at), [shown, setShown] = useState(''), [cfg, setCfg] = useState({ purse: 10000, size: 11, secs: 12 }), a = club.auctions[shown] ?? list[0], [fresh, setFresh] = useState(false);
   const pick = (k, label, name) => <label>{label}<select value={cfg[k]} onChange={e => setCfg({ ...cfg, [k]: +e.target.value })}>{CHOICES[k].map(v => <option key={v} value={v}>{name(v)}</option>)}</select></label>;
   return (
     <>
       <div className="lead"><h1>Mock auction</h1><p>Real players, pretend money, genuine regret.</p>{a && !fresh && <button type="button" className="btn line" onClick={() => setFresh(true)}>New auction</button>}</div>
       {list.length > 1 && !fresh && <label className="metric">Auction<select value={a.id} onChange={e => setShown(e.target.value)}>{list.map((x, i) => <option key={x.id} value={x.id}>{new Date(x.at).toLocaleDateString()}, {{ open: 'waiting to start', live: 'on now', done: 'finished' }[x.phase]} ({list.length - i})</option>)}</select></label>}
-      {a && !fresh ? <Sale key={a.id} a={a} data={data} photos={photos} players={players} me={me} club={club} online={online} send={send} /> : (
+      {a && !fresh ? <Sale key={a.id} a={a} data={data} photos={photos} players={players} me={me} club={club} online={online} send={send} onChair={onChair} /> : (
         <form className="slip" onSubmit={async e => { e.preventDefault(); if (await send({ k: 'auction', cfg })) { setShown(''); setFresh(false); } }}>
           <h2>Set up the sale</h2>
           {pick('purse', 'Purse each', crore)}{pick('size', 'Squad size', v => `${v} players`)}{pick('secs', 'Time for a lot', v => `${v} seconds`)}
-          <button className="btn" type="submit">Open the auction room</button><p className="fine">You are the auctioneer, so keep this page open during the sale.</p>
+          <button className="btn" type="submit">Open the auction room</button><p className="fine">You are the auctioneer, so keep this page open during the sale.{onChair && ' If you have to go, a friend can take the hammer.'}</p>
         </form>
       )}
     </>

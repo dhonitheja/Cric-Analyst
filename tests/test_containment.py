@@ -80,7 +80,9 @@ def test_there_is_only_one_way_out_and_it_is_shut():
     assert "PAUSED ? <Closed /> : <Adda />" in code["adda/main.jsx"] and "PAUSED ? <Closed /> : <CommunityApp />" in code["community/main.jsx"]
     assert re.search(r"enterMatch = useCallback\(match => \{\s*if \(PAUSED && !match\.solo\) return;", code["game/GameApp.jsx"])
     clouds = sorted(f for f, t in code.items() if "supabase-js" in t)
-    assert clouds == ["adda/cloud.js", "engine/cloud.js"]
+    assert clouds == ["adda/cloud.js", "engine/cloud.js", "rooms/live.js"]
+    new = clouds.pop()                                                            # the server's rooms have a switch of their own, and it is off
+    assert "export const ROOMS = null;" in code["shared/paused.js"] and code[new].count("createClient(") == 1 and "export const connect = () => (ROOMS ? opening ??=" in code[new] and "Promise.reject(new Error('paused'))" in code[new]
     assert all("const open = () => (PAUSED ? Promise.reject" in code[f] and code[f].count("createClient(") == 1 for f in clouds)
 
 

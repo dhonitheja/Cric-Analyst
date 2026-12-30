@@ -12,18 +12,8 @@ const port = await new Promise(ok => { const s = net.createServer().listen(0, '1
 const server = new Embedded({ databaseDir: dir, user: 'postgres', password: 'local', port, persistent: false, initdbFlags: ['--encoding=UTF8', '--locale=C', '--no-sync'], postgresFlags: ['-c', 'max_connections=250', '-c', 'fsync=off'], onLog() {}, onError() {} });
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, uuid = () => crypto.randomUUID(), out = {};
 
-/* The parts of a Supabase project that the migration stands on, with its default rights: everything new in "public" is open until it is closed. */
-const STUBS = `
-  create schema auth; create table auth.users (id uuid primary key, is_anonymous boolean not null default true, created_at timestamptz not null default now()); create table auth.sessions (user_id uuid references auth.users (id) on delete cascade, updated_at timestamptz not null default now(), refreshed_at timestamp);
-  create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
-  create schema realtime; create table realtime.messages (id bigserial, topic text, extension text, event text, payload jsonb, private boolean); alter table realtime.messages enable row level security;
-  create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
-  create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as $$ insert into realtime.messages (topic, extension, event, payload, private) values (topic, 'broadcast', event, payload, private) $$;
-  create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]); create table storage.objects (id bigserial, bucket_id text, name text); alter table storage.objects enable row level security;
-  grant usage on schema public, auth, realtime, storage to anon, authenticated, service_role; grant execute on all functions in schema auth, realtime to public;
-  grant select, insert on realtime.messages to authenticated; grant select, insert, update, delete on storage.objects to authenticated; grant usage on all sequences in schema realtime, storage to authenticated;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role; alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-  insert into auth.users (id) select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid from generate_series(1, 200) n;`;
+const STUBS = `${fs.readFileSync(`${root_}/dev/stubs.sql`, 'utf8')}
+  insert into auth.users (id) select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid from generate_series(1, 200) n;`;       // the parts of a Supabase project that the migration stands on, and 200 guests
 
 const connect = async database => { const c = new pg.Client({ host: '127.0.0.1', port, user: 'postgres', password: 'local', database }); c.on('error', () => {}); await c.connect(); return c; };
 /** A database of its own for each scenario, and people in it. as(n) is guest n's own connection, as the site's API would open it. */
@@ -195,7 +185,8 @@ try {
     scenario('later', async ({ q, one, make, join, call, add, seats, enter }) => {
       const r = {}, { room, invite } = await make(1, 'match'); await join(2, invite); await add(1, room, 1); const before = await enter(1, room);
       await q(fs.readFileSync(`${root_}/tests/rooms_later.sql`, 'utf8')); await q(`insert into watchers select $1, ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'Fan' from generate_series(50, 80) n`, [room]);
-      r.same = JSON.stringify(await enter(1, room)) === JSON.stringify(before); r.next = (await add(2, room, 2)).how; r.fanReads = await call(50, 'select count(*)::int from events'); r.fanActs = [(await add(50, room, 3)).how, (await enter(50, room)).why, (await join(50, invite)).why];
+      const still = x => JSON.stringify({ ...x, now: 0 }); r.same = still(await enter(1, room)) === still(before);      // the server's clock goes on
+      r.next = (await add(2, room, 2)).how; r.fanReads = await call(50, 'select count(*)::int from events'); r.fanActs = [(await add(50, room, 3)).how, (await enter(50, room)).why, (await join(50, invite)).why];
       r.cheer = [(await call(50, `select react($1, 'fire')`, [room])).ok, (await call(1, `select say($1, 'Is that all?')`, [room])).ok, (await call(90, `select react($1, 'fire')`, [room])).why, (await call(90, `select say($1, 'hi')`, [room])).why]; r.banter = [await call(51, 'select count(*)::int from banter'), await call(2, 'select count(*)::int from banter'), await call(90, 'select count(*)::int from banter')];
       r.untouched = [await one('select last_seq from rooms'), await seats(room), (await add(1, room, 3)).how]; const [t, st] = Object.values((await q('select topic, stand from rooms'))[0]), hear = async (n, c) => { await call(n, `select set_config('realtime.topic', $1, false)`, [c]); return call(n, 'select count(*)::int from realtime.messages') };
       r.hear = [await hear(50, `stand:${st}`) > 0, await hear(50, `room:${t}`), await hear(90, `stand:${st}`), await hear(1, `room:${t}`) > 0]; r.said = (await q(`select distinct event from realtime.messages where topic like 'stand:%' order by 1`)).map(x => x.event); await q('delete from rooms'); r.gone = +await one('select (select count(*) from watchers) + (select count(*) from banter)'); return r;

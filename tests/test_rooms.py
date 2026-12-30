@@ -11,7 +11,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 MODULES = Path(os.environ.get("REALPG", ROOT / "node_modules")).resolve()
-SQL = Path(os.environ.get("ROOMS_SQL", ROOT / "supabase/migrations/20261229000000_rooms.sql"))
+STEPS = sorted((ROOT / "supabase/migrations").glob("*.sql"))
+SQL = Path(os.environ.get("ROOMS_SQL", STEPS[0]))
 
 
 @pytest.fixture(scope="module")
@@ -24,7 +25,9 @@ def client():
 def r(tmp_path_factory, client):
     if not (MODULES / "embedded-postgres").exists():
         pytest.skip("embedded-postgres is not installed")
-    x = subprocess.run(["node", ROOT / "tests/rooms.mjs", MODULES.as_posix(), SQL, tmp_path_factory.mktemp("pg") / "data", ROOT.as_posix()], capture_output=True, text=True, encoding="utf-8", timeout=180)
+    whole = tmp_path_factory.mktemp("sql") / "all.sql"          # every step, as a project gets them. Another file is tested alone
+    whole.write_text("\n".join(p.read_text(encoding="utf-8") for p in ([SQL] if "ROOMS_SQL" in os.environ else STEPS)), encoding="utf-8")
+    x = subprocess.run(["node", ROOT / "tests/rooms.mjs", MODULES.as_posix(), whole, tmp_path_factory.mktemp("pg") / "data", ROOT.as_posix()], capture_output=True, text=True, encoding="utf-8", timeout=180)
     assert x.returncode == 0, x.stderr
     return json.loads(x.stdout)
 
@@ -55,7 +58,7 @@ def test_outsiders_read_nothing_and_no_browser_writes(r):
     assert x["member"][:2] + x["member"][3:4] == [1, 2, 1] and all(x["member"][i].startswith(no) for i in (2, 4, 5))
     assert x["outsider"][:2] + x["outsider"][3:4] == [0, 0, 0] and all(x["outsider"][i].startswith(no) for i in (2, 4, 5))
     assert all(y.startswith(no) for y in x["anon"]) and all(x["writes"]) and x["untouched"] and x["pictures"] == [1, 0]
-    assert x["noRls"] == x["writable"] == x["loose"] == [] and x["calls"] == {"anon": [], "guest": ["change_invite", "create_room", "enter_room", "hears", "here", "join_room", "leave_room", "my_rooms", "remove_member"]}
+    assert x["noRls"] == x["writable"] == x["loose"] == [] and x["calls"] == {"anon": [], "guest": ["change_invite", "cheer", "create_room", "enter_room", "hears", "here", "join_room", "leave_room", "my_rooms", "pass_host", "remove_member"]}
 
 
 def test_only_members_hear_a_room_and_a_removed_person_hears_nothing(r):
@@ -175,15 +178,20 @@ def test_creating_and_joining_a_club_is_ready_and_refuses_while_paused():
     assert r["paused"] == ["paused", "paused", []], "nothing may be sent while paused"
     assert r["made"] == r["joined"] == {"room": "r", "seat": 0, "topic": "t"}
     assert r["asked"] == [["create_room", {"what_kind": "club", "my_name": "Asha"}], ["join_room", {"invitation": "ab" * 16, "my_name": "Dev"}]]
-    assert r["wrong"] == ["That is not a clu"] * 4 and r["old"] == [] and all(r["said"]) and r["said"][5] == r["said"][6] and r["down"] == "down"
+    assert r["wrong"] == ["That is not an in"] * 4 and r["old"] == [] and all(r["said"]) and r["said"][5] == r["said"][6] and r["down"] == "down"
 
 
-def test_the_site_does_not_contain_the_new_rooms_yet():
+def test_the_new_rooms_are_behind_one_switch_and_not_in_the_built_site():
+    """The pages for them are in src. ROOMS is null, so the build leaves them out. dev/friends.mjs sets it in its own server, and nothing else does."""
     config = (ROOT / "vite.config.js").read_text(encoding="utf-8")
     assert "dev/" not in config and "rooms" not in config
-    used = [p for p in (ROOT / "src").rglob("*.js*") if p.parent.name != "rooms" and re.search(r"rooms/(room|guest|club)", p.read_text(encoding="utf-8"))]
-    assert used == [] and "PAUSED = true" in (ROOT / "src/shared/paused.js").read_text(encoding="utf-8")
-    assert [p.name for p in (ROOT / "dist").rglob("*.js") if re.search(rb"enter_room|create_room|what_kind|turnstile", p.read_bytes())] == []
+    used = [p for p in (ROOT / "src").rglob("*.js*") if p.parent.name != "rooms" and re.search(r"rooms/(room|guest|club|live|useRoom)", p.read_text(encoding="utf-8"))]
+    assert sorted(p.name for p in used) == ["Adda.jsx", "Clubhouse.jsx", "useHall.js"]
+    switch = (ROOT / "src/shared/paused.js").read_text(encoding="utf-8")
+    assert "export const PAUSED = true;" in switch and "export const ROOMS = null;" in switch
+    assert "ROOMS ? <Clubhouse /> : PAUSED ? <Closed />" in (ROOT / "src/community/main.jsx").read_text(encoding="utf-8") and "!ROOMS && PAUSED ? <Closed />" in (ROOT / "src/adda/main.jsx").read_text(encoding="utf-8")
+    built = [p for p in (ROOT / "dist").rglob("*") if p.suffix in {".js", ".html"}]
+    assert built and [p.name for p in built if re.search(rb"enter_room|create_room|leave_room|pass_host|what_kind|turnstile|rooms-invites|local-publishable", p.read_bytes())] == []
 
 
 def test_pictures_go_before_their_room_and_one_failure_holds_up_nobody():
@@ -219,5 +227,5 @@ def test_no_secret_key_is_in_the_repository_or_the_built_site():
 
 def test_the_old_server_code_cannot_be_deployed_by_accident():
     """Supabase's tools take what is in migrations and functions. The old code lives elsewhere, for its tests only."""
-    assert [p.name for p in (ROOT / "supabase/migrations").iterdir()] == [p.name for p in (ROOT / "supabase/migrations").glob("*_rooms.sql")] and [p.name for p in (ROOT / "supabase/functions").iterdir()] == ["tidy"]
+    assert sorted(p.name for p in (ROOT / "supabase/migrations").iterdir()) == ["20261229000000_rooms.sql", "20261230000000_clubs.sql"] and sorted(p.name for p in (ROOT / "supabase/functions").iterdir()) == ["act", "tidy"]
     assert "[A-Z]{6}" not in SQL.read_text(encoding="utf-8")

@@ -273,7 +273,7 @@ class Costly(Exception):
     pass
 
 
-@pytest.mark.xfail(strict=True, raises=Costly, reason="known: with half a second of delay the history is sent again while the first copy is on its way. Clubs and parties stay paused until a server hands it out")
+@pytest.mark.xfail(strict=True, raises=Costly, reason="known, in the old way through friends' browsers only: with half a second of delay the history is sent again while the first copy is on its way. That way stays shut. Clubs and parties are handed out by the server now, where the same test passes with two seconds of delay: test_clubs.py")
 def test_joining_over_a_slow_network_costs_at_most_two_copies():
     r = joining(500)
     assert all(ok for ok, _ in r.values()), r

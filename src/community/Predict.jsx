@@ -147,13 +147,13 @@ export function Predictions({ data, C, groups, onNew }) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15e3); return () => clearInterval(t); }, []);
   const all = useMemo(() => matches(club, live), [club, live]), season = all.length ? year(all.findLast(m => m.starts < now + 60 * 864e5) ?? all[0]) : String(new Date(now).getFullYear()), list = all.filter(m => year(m) === season);
   const next = list.filter(m => !m.result), done = list.filter(m => m.result).reverse(), ahead = next.slice(0, 6);
-  const invite = `${location.origin}${location.pathname}#join-${code}`, copy = async () => { try { await navigator.clipboard.writeText(invite); setCopied(true); } catch { prompt('Copy this link', invite); } };
+  const invite = C.invite ?? `${location.origin}${location.pathname}#join-${code}`, copy = async () => { try { await navigator.clipboard.writeText(invite); setCopied(true); } catch { prompt('Copy this link', invite); } };
   return (
     <div className="predict">
       <div className="lead"><h1>Predictions</h1><p>Call the toss, the eleven, the winner and the total in real IPL matches. Whole season, one table, no excuses.</p></div>
       <div className="groups">
         <label>Group<select value={code} onChange={e => C.open(e.target.value)}>{C.all.map(c => <option key={c} value={c}>{(c === code ? club.name : groups[c]) || c}</option>)}</select></label>
-        <button type="button" className="btn line" onClick={onNew}>New group</button><button type="button" className="btn line" onClick={copy}>{copied ? 'Link copied' : 'Copy invite link'}</button>
+        <button type="button" className="btn line" onClick={onNew}>New group</button>{invite && <button type="button" className="btn line" onClick={copy}>{copied ? 'Link copied' : 'Copy invite link'}</button>}
       </div>
       <section className="board"><div className="board-head"><h2>{club.name || 'Your group'}, IPL {season}</h2><div className="tabs" role="group" aria-label="When">{[['all', 'Whole IPL'], ['week', 'Last 7 days']].map(([k, l]) => <button key={k} type="button" aria-pressed={span === k} onClick={() => setSpan(k)}>{l}</button>)}</div></div>
         <TipTable club={club} me={me} list={span === 'week' ? list.filter(m => m.starts > now - WEEK) : list} />

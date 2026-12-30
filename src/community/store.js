@@ -1,7 +1,7 @@
 /* The rooms a club can talk in, and which messages are fit to keep. The club itself is in club.js. No page code, so tests run it in Node. */
 import { SHORT } from '../analyst/helpers.js';
 
-export const LIMIT = { text: 500, name: 18, title: 40, option: 40, sticker: 16 };
+export const LIMIT = { text: 500, name: 18, title: 40, option: 40, sticker: 16, members: 10 };
 export const STICKERS = ['six', 'four', 'out', 'howzat', 'duck', 'trophy', 'rain', 'drinks', 'review', 'shot'];
 const EMOJI = ['👏', '🔥', '😮', '😂'];
 export { EMOJI as REACTIONS };

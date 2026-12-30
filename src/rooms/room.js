@@ -1,10 +1,11 @@
-/* One room kept by the server, as one window sees it. Not used by any page yet: playing with friends is paused.
+/* One room kept by the server, as one window sees it.
    The server's list is the truth. A live message is only a hint that saves a question: if one is lost, doubled or late, the list still comes out right,
    because entries are numbered and the window asks for what is missing. Kinds of message it does not know are ignored, so new ones can be added.
 
    openRoom(db, room, on, options)
      db       a signed-in Supabase client
      on       entry(e): the next entry, each once and in order. state('live' | 'connecting' | 'elsewhere' | 'closed'). members(): somebody came or went.
+              info(what enter_room answered, how far the server's clock is ahead, how long the answer took). cheer(what, who)
      post     (request, body, tab) => { how }: hands an action to the server function for this kind of room. It throws when there was no answer.
    Returns send(body), which ends in { how, maybe }. maybe: it went out and nobody answered, so it may have counted: look at the list before offering it again. Also here() to play in this window after all, sync() and close(). */
 export const PAGE = 200;
@@ -26,7 +27,8 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
   function listen(to) {
     const old = channel, it = channel = db.channel(`room:${to}`, { config: { private: true } }), current = f => (...a) => { if (channel === it && !stopped) f(...a); }; topic = to; live = false;
     it.on('broadcast', { event: 'entry' }, current(({ payload }) => { take(payload); if (later.size) sync(); }))
-      .on('broadcast', { event: 'members' }, current(() => on.members?.()))
+      .on('broadcast', { event: 'members' }, current(() => { on.members?.(); sync(); }))
+      .on('broadcast', { event: 'cheer' }, current(({ payload }) => on.cheer?.(payload?.what, payload?.who)))
       .on('broadcast', { event: 'moved' }, current(() => { on.members?.(); sync(); }))
       .on('broadcast', { event: 'tab' }, current(({ payload }) => { if (payload?.who === me && payload.tab !== tab) sync(); }));      // the server knows who plays now; this message may be an old one
     const heard = current(s => {
@@ -54,12 +56,12 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
     if (stopped) return busy; if (busy) { again = true; return busy; }
     clearTimeout(timer); again = false;
     return busy = (async () => {
-      const after = want ? turn : null;
+      const after = want ? turn : null, asked = Date.now();
       try {
         const { data, error } = await soon(db.rpc('enter_room', { in_room: room, this_tab: tab, after }));
         if (error || data.why === 'slow') throw error ?? new Error('slow'); if (stopped) return;
         if (data.why) { close(); return; }                                          // not a member any more, or the room is gone
-        known = true;
+        known = true; on.info?.(data, data.now - (asked + Date.now()) / 2, Date.now() - asked);
         if (data.mine) { mine = true; want = false; }
         else if (want && turn === null && (data.free || Date.now() < wish)) { turn = data.turn; again = true; }      // looked; now ask for the game
         else { if (after === turn) want = false; lose(); }                          // another window took over after that, or this one's wish is too old

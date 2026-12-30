@@ -1,4 +1,4 @@
-/* Signing in as a guest. Not used by any page yet: playing with friends is paused. */
+/* Signing in as a guest. */
 
 /** This browser's guest account. A new one is made only once, also when two tabs open together. human(): resolves with a Turnstile token. */
 export async function guest(db, human) {

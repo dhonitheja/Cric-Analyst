@@ -35,8 +35,9 @@ function over(a, who, amount, players) {
   if (p.p.overseas && squad.filter(x => players.get(x).p.overseas).length >= a.cfg.overseas) return 'No overseas places left';
   return purseOf(a, who) - amount < (a.cfg.size - squad.length - 1) * 20 ? 'Your purse has to cover the places left' : '';
 }
-/** One entry from the club's notebook. by: its author. */
-export function reduce(a, by, b, players) {
+/** One entry from the club's notebook. by: its author. sure: it comes from the server's list, where it was checked before it was written. Then prices are
+    not checked again: this page may have a newer list of players than the server had. */
+export function reduce(a, by, b, players, sure = false) {
   const boss = by === a.by, who = typeof b.as === 'string' && boss && b.as.startsWith('cpu') ? b.as : by;
   switch (b.k) {
     case 'enter': {
@@ -51,17 +52,18 @@ export function reduce(a, by, b, players) {
       const all = { ...a.bench, ...a.sides }, sides = Array.isArray(b.sides) ? Object.fromEntries(b.sides.slice(0, 10).filter(w => typeof w === 'string' && Object.hasOwn(all, w)).map(w => [w, all[w]])) : a.sides;
       return Object.keys(sides).length >= 2 ? { ...a, sides, phase: 'live' } : a;
     }
-    case 'lot': return boss && a.phase === 'live' && (!a.lot || a.lot.gone) && players.has(b.player) && !a.sold.some(s => s.player === b.player) ? { ...a, n: a.n + 1, lot: { n: a.n + 1, player: b.player, bid: null, bids: [], tried: [], gone: false } } : a;
+    case 'lot': return boss && a.phase === 'live' && (!a.lot || a.lot.gone) && (sure || players.has(b.player)) && !a.sold.some(s => s.player === b.player) ? { ...a, n: a.n + 1, lot: { n: a.n + 1, player: b.player, bid: null, bids: [], tried: [], gone: false } } : a;
     // tried: every bid for this player, the refused ones too. It is filled in place, because a refused bid changes nothing that is shown.
-    case 'bid': if (b.lot === a.lot?.n && !a.lot.gone && a.sides[who]) a.lot.tried.push({ by: who, amount: b.amount }); return b.lot === a.lot?.n && !cannot(a, who, b.amount, players) ? { ...a, lot: { ...a.lot, bid: { by: who, amount: b.amount }, bids: [...a.lot.bids, { by: who, amount: b.amount }] } } : a;
+    case 'bid': if (sure) return { ...a, lot: { ...a.lot, bid: { by: who, amount: b.amount }, bids: [...a.lot.bids, { by: who, amount: b.amount }] } }; if (b.lot === a.lot?.n && !a.lot.gone && a.sides[who]) a.lot.tried.push({ by: who, amount: b.amount }); return b.lot === a.lot?.n && !cannot(a, who, b.amount, players) ? { ...a, lot: { ...a.lot, bid: { by: who, amount: b.amount }, bids: [...a.lot.bids, { by: who, amount: b.amount }] } } : a;
     case 'gone': {
       if (!boss || b.lot !== a.lot?.n || a.lot.gone) return a;
       // The hammer names the bid it fell on. Another one, made earlier by somebody who was offline, can still arrive and must not change the sale.
       // Sales from before this was written down go to the top bid. A named bid that is not here yet is on its way: until then nobody has the player.
-      const named = b.to !== undefined, real = named && b.amount >= players.get(a.lot.player).base && a.lot.tried.some(x => x.by === b.to && x.amount === b.amount) && !over(a, b.to, b.amount, players);
+      const named = b.to !== undefined, real = named && sure ? !!b.to : named && b.amount >= players.get(a.lot.player).base && a.lot.tried.some(x => x.by === b.to && x.amount === b.amount) && !over(a, b.to, b.amount, players);
       const top = !named ? a.lot.bid : real ? { by: b.to, amount: b.amount } : null, lot = { ...a.lot, bid: top, gone: true };
       return top ? { ...a, lot, sold: [...a.sold, { player: lot.player, to: top.by, price: top.amount, bids: named && Number.isInteger(b.bids) && b.bids > 0 ? b.bids : Math.max(1, lot.bids.length) }] } : { ...a, lot, unsold: [...a.unsold, lot.player] };
     }
+    case 'chair': return sure && a.phase !== 'done' ? { ...a, by } : a;       // somebody else runs the sale from here. The server decides who may
     case 'close-sale': return boss && a.phase === 'live' && (!a.lot || a.lot.gone) ? { ...a, phase: 'done' } : a;
     default: return a;
   }
