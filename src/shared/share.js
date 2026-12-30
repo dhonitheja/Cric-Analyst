@@ -42,9 +42,9 @@ export async function brand(c, x, y, size, colour, center = false) {
   sign ??= new Promise(done => { const img = new Image(); img.onload = () => done(img); img.onerror = () => { sign = undefined; done(null); }; img.src = './logo.svg'; });
   await document.fonts.load('400 40px Shrikhand', 'Aa').catch(() => {});
   const img = await sign, big = size * 1.5; c.font = `400 ${size}px Shrikhand, Fraunces, serif`; c.textAlign = 'left'; c.fillStyle = colour;
-  const w = c.measureText('Guly Cric').width, at = x - (center ? (w + big) / 2 : w);
+  const w = c.measureText('Gully Cric').width, at = x - (center ? (w + big) / 2 : w);
   if (img) c.drawImage(img, at - (center ? 0 : big + size * .25), y - size * 1.1, big, big);
-  c.fillText('Guly Cric', at + (center ? big + size * .25 : 0), y);
+  c.fillText('Gully Cric', at + (center ? big + size * .25 : 0), y);
 }
 
 /** shirts: the two jersey drawings on the page, home side first. Returns a PNG blob. */
@@ -60,7 +60,7 @@ export async function poster(m, { style = 'paper', shape = 'story', shirts = [],
     c.fillStyle = '#f3e8cd'; c.fillRect(0, 0, W, H);
     for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(80,55,20,${(i * 7919 % 10) / 160})`; c.fillRect(i * 7907 % W, i * 104729 % H, 2, 2); }            // paper grain, the same every time
     c.fillStyle = ink; const rule = (y, h) => c.fillRect(pad, y, w, h);
-    let y = fit(c, 'The Guly Times', W / 2, tall ? 96 : 40, w, { max: tall ? 118 : 88, lines: 1, font: '900 #px Fraunces', center: true });
+    let y = fit(c, 'The Gully Times', W / 2, tall ? 96 : 40, w, { max: tall ? 118 : 88, lines: 1, font: '900 #px Fraunces', center: true });
     rule(y + 4, 5); rule(y + 13, 2);
     c.font = '500 25px Inter'; c.textAlign = 'left'; c.fillText(date, pad, y + 48); c.textAlign = 'right'; c.fillText(`${GAMES[m.mode].name}. Price: one chai`, W - pad, y + 48); rule(y + 64, 2);
     y += tall ? 104 : 80; c.fillStyle = '#c53524'; y = fit(c, 'Breaking news', W / 2, y, w, { max: tall ? 60 : 40, lines: 1, font: '700 #px Barlow', center: true }) + (tall ? 14 : 4);

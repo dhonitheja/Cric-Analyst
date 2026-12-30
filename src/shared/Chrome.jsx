@@ -28,7 +28,7 @@ export function Chrome({ page, skip = '#main', themes = true }) {
     <div ref={box} className="chrome">
       <a className="skip" href={skip} onClick={jump(skip)}>Skip to the page</a>
       <header className="top">
-        <a className="brand" href="./"><Logo className="brand-mark" /><span>Guly Cric</span></a>
+        <a className="brand" href="./"><Logo className="brand-mark" /><span>Gully Cric</span></a>
         <nav className="menu-bar" aria-label="Main">
           <ul className="menu">
             {PAGES.map(([k, label, to]) => (k === 'analyse' ? (
@@ -60,7 +60,7 @@ export function Chrome({ page, skip = '#main', themes = true }) {
 /** m: the match this page is about. Its own balls and wickets are named, or none if its link does not say. */
 export const Foot = ({ m }) => (
   <footer className="end">
-    <p><b className="painted">Guly Cric</b> {!m ? '12 balls. Three wickets. ' : m.overs && m.wickets ? `${m.overs * 6} balls. ${['One wicket', 'Two wickets', 'Three wickets', 'Four wickets', 'Five wickets'][m.wickets - 1]}. ` : ''}Zero excuses.</p>
+    <p><b className="painted">Gully Cric</b> {!m ? '12 balls. Three wickets. ' : m.overs && m.wickets ? `${m.overs * 6} balls. ${['One wicket', 'Two wickets', 'Three wickets', 'Four wickets', 'Five wickets'][m.wickets - 1]}. ` : ''}Zero excuses.</p>
     <p>Matches here are games between people and the computer on this site. They are never mixed with real IPL statistics, which come from <a href="https://cricsheet.org">Cricsheet</a>. Not connected with the IPL, the BCCI or any team. <a href="privacy.html">Privacy</a></p>
   </footer>
 );

@@ -1,4 +1,4 @@
-# Guly Cric: details and test results
+# Gully Cric: details and test results
 
 Picks an IPL Playing XI, Impact Player, batting order and 20-over bowling plan from a franchise squad, using ball-by-ball data and an exact optimizer. **The math picks the team; an AI layer only explains it.** The IPL selection and bowling rules listed below are hard constraints.
 
@@ -96,7 +96,7 @@ There is no live pitch data. Each ground and day has a pitch note that visitors 
 
 ## The name and the sign
 
-The site is called Guly Cric. Saved data, the match link's salt, the repository and the web addresses keep their old names, because changing them would lose people's records or break links.
+The site is called Gully Cric. Saved data, the match link's salt, the repository and the web addresses keep their old names, because changing them would lose people's records or break links.
 
 - `public/logo.svg` is the only copy of the logo: a bat, a tennis ball and a wicket made of bricks. The menu, the browser tab, the loading screen and the share pictures all use it. `icon-192.png` (iPhone home screen) and `preview.jpg` (link previews) are pictures of it, so make them again if it changes.
 - Page titles and posters use Shrikhand (SIL Open Font License), from sign painting in Gujarat. Newspapers use Fraunces, everything small Barlow and Inter.

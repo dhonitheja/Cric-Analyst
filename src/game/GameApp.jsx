@@ -763,7 +763,7 @@ export function GameApp() {
               <button id="share" className="main" type="button" disabled={!ready} onClick={shareInvite}>
                 {copied ? 'Link copied' : 'Send link'}
               </button>
-              <a className="wa" href={`https://wa.me/?text=${encodeURIComponent(`${slogan(S?.rules.overs)} You and me on Guly Cric: ${invitation}`)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+              <a className="wa" href={`https://wa.me/?text=${encodeURIComponent(`${slogan(S?.rules.overs)} You and me on Gully Cric: ${invitation}`)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
               <p>Match code <b id="room">{me.room}</b></p>
               <p id="waiting" className="note" role="status">
                 {ready ? 'Waiting for them to join. Keep this page open.' : 'Getting the match ready.'}

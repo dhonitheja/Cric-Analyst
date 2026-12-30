@@ -23,7 +23,7 @@ export function FrontPage({ m, heading: H = 'h1' }) {
   const page = frontPage(m), top = hero(m);
   return (
     <div className="front">
-      <p className="front-name">The Guly Times</p>
+      <p className="front-name">The Gully Times</p>
       <p className="front-line"><span>{new Date(m.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span><span>{GAMES[m.mode].name}</span></p>
       <H>{page.head}</H>
       <p className="front-deck">{page.deck}</p>
@@ -38,7 +38,7 @@ export function FrontPage({ m, heading: H = 'h1' }) {
 const FAILED = 'This browser could not draw the picture. The link still works.';
 /** box: a ref to the element that holds the two shirts drawn by Score. */
 export function Share({ m, box }) {
-  const [style, setStyle] = useState('paper'), [shape, setShape] = useState('story'), [pic, setPic] = useState(null), [said, setSaid] = useState(''), wanted = useRef(false), kept = useRef({}), save = useRef(null), of = `${style} ${shape}`, ready = pic?.of === of, link = resultLink(m), text = `${frontPage(m).head}. ${frontPage(m).deck}`, words = `${text} Guly Cric: ${link}`;
+  const [style, setStyle] = useState('paper'), [shape, setShape] = useState('story'), [pic, setPic] = useState(null), [said, setSaid] = useState(''), wanted = useRef(false), kept = useRef({}), save = useRef(null), of = `${style} ${shape}`, ready = pic?.of === of, link = resultLink(m), text = `${frontPage(m).head}. ${frontPage(m).deck}`, words = `${text} Gully Cric: ${link}`;
   useEffect(() => {
     let alive = true, url;
     const drawn = [...(box.current?.querySelectorAll('.jersey') ?? [])], shirts = m.first ? drawn.reverse() : drawn;
@@ -54,7 +54,7 @@ export function Share({ m, box }) {
   useEffect(() => { if (!ready || !wanted.current) return; const t = setTimeout(() => { if (wanted.current) save.current?.click(); }, 300); return () => clearTimeout(t); }, [ready, of]);
   const pick = (list, value, set, label) => <div className="tabs" role="group" aria-label={label}>{Object.entries(list).map(([k, l]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => set(k)}>{l}</button>)}</div>;
   const copy = async () => { try { await navigator.clipboard.writeText(link); setSaid('Link copied.'); } catch { setSaid(link); } };
-  const native = async () => { try { await navigator.share(pic && navigator.canShare?.({ files: [pic.file] }) ? { files: [pic.file], text: words } : { title: 'Guly Cric match result', text, url: link }); } catch { /* closed without sharing */ } };
+  const native = async () => { try { await navigator.share(pic && navigator.canShare?.({ files: [pic.file] }) ? { files: [pic.file], text: words } : { title: 'Gully Cric match result', text, url: link }); } catch { /* closed without sharing */ } };
   return (
     <section className="share" aria-label="Share the result">
       <div className="share-pic">{pic ? <img src={pic.url} alt={`${STYLES[style]} picture of the result: ${text}`} className={shape} /> : <p>Printing the paper&hellip;</p>}</div>

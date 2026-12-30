@@ -51,14 +51,14 @@ function Room({ code, hosting, first, books, onLeave, gift, onGift }) {
   useEffect(() => { if (hosting && first && me && !s.name) send(first); }, [hosting, first, me, s.name, send]);
   useEffect(() => { setShown(0); }, [s.lot?.n]);
   const [read, setRead] = useState(0), side = tab === 'stage' ? 'talk' : tab, news = s.chat.filter(m => m.id > read && m.by !== me).length; useEffect(() => { if (tab === 'talk') setRead(s.chat.at(-1)?.id ?? 0); }, [tab, s.chat]);
-  const link = `${location.origin}${location.pathname}#${code}`, invite = `Watch the IPL auction with me in ${s.name || 'Auction Adda'} on Guly Cric. Bring opinions: ${link}`;
+  const link = `${location.origin}${location.pathname}#${code}`, invite = `Watch the IPL auction with me in ${s.name || 'Auction Adda'} on Gully Cric. Bring opinions: ${link}`;
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { prompt('Copy this link', link); } };
   const say = { joining: 'Finding the hall\u2026', live: '', sync: 'Catching up with the host\u2026', away: 'Lost the host. This page keeps trying. What you send now waits here for up to ten minutes and goes out when they are back.', none: `Nobody is hosting ${code} right now. Check the code, or ask the host to open their page. This page keeps trying.`, off: 'Could not connect. You may be offline, or this network may be blocking it. Try mobile data or another Wi-Fi. This page keeps trying.' }[status];
   const banned = s.banned.includes(me);
   return (
     <Meme.Provider value={ctx}>
       <header className="bar">
-        <a href="./" className="home" aria-label="Guly Cric home"><Logo className="brand-mark" />Guly Cric</a><p className="room-name">{s.name || 'Auction Adda'}</p><p className={`source ${s.source}`}>{SOURCE[s.source]}</p>
+        <a href="./" className="home" aria-label="Gully Cric home"><Logo className="brand-mark" />Gully Cric</a><p className="room-name">{s.name || 'Auction Adda'}</p><p className={`source ${s.source}`}>{SOURCE[s.source]}</p>
         <div className="bar-do"><b className="mono" title="Party code">{code}</b><a className="button" href={`https://wa.me/?text=${encodeURIComponent(invite)}`} target="_blank" rel="noopener noreferrer">Invite on WhatsApp</a><button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button><button type="button" aria-expanded={setup} onClick={() => setSetup(x => !x)}>Settings</button></div>
       </header>
       {setup && <section className="setup" aria-label="Settings"><label className="field">Commentary<select value={p.tone} onChange={e => pref({ tone: e.target.value })}>{Object.entries(TONES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label><label className="field">Language<select value={p.lang} onChange={e => pref({ lang: e.target.value })}>{Object.entries(LANGS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label><label className="tick"><input type="checkbox" checked={p.mute} onChange={e => pref({ mute: e.target.checked })} />Turn jokes off on this screen</label>
@@ -112,7 +112,7 @@ export function Adda() {
     <div className="adda">
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.scrollIntoView(); }}>Skip to the room</a>
       <datalist id="adda-players">{[...books.names.values()].map(p => <option key={p.label} value={p.label} />)}</datalist>
-      {code ? <Room key={code} code={code} hosting={first?.code === code || !!kept(code)?.hosting} first={first?.code === code ? first.room : null} books={books} onLeave={() => go('')} gift={gift?.media ? gift : null} onGift={() => setGift(null)} /> : <><header className="bar"><a href="./" className="home"><Logo className="brand-mark" />Guly Cric</a></header>{gift && <Gift gift={gift} onPick={go} onDrop={() => setGift(null)} />}<Lobby onOpen={(c, room) => { setFirst({ code: c, room }); go(c); }} onJoin={go} /></>}
+      {code ? <Room key={code} code={code} hosting={first?.code === code || !!kept(code)?.hosting} first={first?.code === code ? first.room : null} books={books} onLeave={() => go('')} gift={gift?.media ? gift : null} onGift={() => setGift(null)} /> : <><header className="bar"><a href="./" className="home"><Logo className="brand-mark" />Gully Cric</a></header>{gift && <Gift gift={gift} onPick={go} onDrop={() => setGift(null)} />}<Lobby onOpen={(c, room) => { setFirst({ code: c, room }); go(c); }} onJoin={go} /></>}
       <footer className="foot">A game between friends. Not connected with the IPL, the BCCI or any team. Player records come from <a href="https://cricsheet.org">Cricsheet</a>. <a href="privacy.html">Privacy</a></footer>
     </div>
   );

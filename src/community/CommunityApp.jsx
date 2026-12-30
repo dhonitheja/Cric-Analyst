@@ -69,7 +69,7 @@ function HeadToHead({ members, results }) {
 
 function DressingRoom({ C, dares, onChallenge, onLeave, ask }) {
   const { club, code, me, online, state } = C, members = club.order.map(id => club.members[id]).filter(m => !m.left), results = Object.values(club.results).sort((x, y) => y.at - x.at), done = agreed(club), board = table(done).slice(0, 5), [copied, setCopied] = useState(false), [name, setName] = useState('');
-  const invite = `${location.origin}${location.pathname}#join-${code}`, text = `Join ${club.name || 'my club'} on Guly Cric. Big Talk. Two Overs. ${invite}`;
+  const invite = `${location.origin}${location.pathname}#join-${code}`, text = `Join ${club.name || 'my club'} on Gully Cric. Big Talk. Two Overs. ${invite}`;
   const copy = async () => { try { await navigator.clipboard.writeText(invite); setCopied(true); } catch { prompt('Copy this link', invite); } };
   return (
     <>

@@ -70,7 +70,7 @@ def test_every_page_and_function_has_its_address_on_vercel():
 
 def test_a_wrong_address_gets_our_own_page_and_a_way_home():
     page = (ROOT / "dist/404.html").read_text(encoding="utf-8")
-    assert "Guly Cric" in page and 'href="/"' in page and "<script" not in page and not re.search(r'(?:src|href)="(?!/)', page)
+    assert "Gully Cric" in page and 'href="/"' in page and "<script" not in page and not re.search(r'(?:src|href)="(?!/)', page)
 
 
 def test_codes_are_never_put_in_the_part_of_an_address_that_servers_see():

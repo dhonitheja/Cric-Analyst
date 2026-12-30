@@ -88,8 +88,10 @@ def test_fonts_and_share_image_exist_once():
 
 def test_every_page_carries_the_name_the_sign_and_the_menu():
     pages = {p.name: p.read_text(encoding="utf-8") for p in ROOT.glob("*.html")}
-    assert len(pages) == 8 and all("Guly Cric" in re.search(r"<title>(.*?)</title>", t)[1] and 'href="/logo.svg"' in t for t in pages.values())
-    assert all('og:site_name" content="Guly Cric"' in t for t in pages.values()) and all((PUBLIC / f).exists() for f in ("logo.svg", "icon-192.png"))
+    assert len(pages) == 8 and all("Gully Cric" in re.search(r"<title>(.*?)</title>", t)[1] and 'href="/logo.svg"' in t for t in pages.values())
+    built = [f for f in PUBLIC.parent.joinpath("dist").rglob("*") if f.suffix in {".html", ".js", ".css", ".webmanifest"}]
+    assert built and not [f.name for f in built if re.search(r"\bGuly\b", f.read_text(encoding="utf-8"))]      # the name has two Ls
+    assert all('og:site_name" content="Gully Cric"' in t for t in pages.values()) and all((PUBLIC / f).exists() for f in ("logo.svg", "icon-192.png"))
     shown = [*pages.values(), *(p.read_text(encoding="utf-8") for p in [*(ROOT / "src").rglob("*.js*"), *PUBLIC.glob("*.webmanifest")])]
     assert not [t[:80] for t in shown if re.search(r"IPL AI Analyst|The Dugout\b", re.sub(r"/\*.*?\*/", "", t, flags=re.S))]
     menu = re.search(r"const PAGES = (.*?);\n", (ROOT / "src/shared/Chrome.jsx").read_text(encoding="utf-8"))[1]

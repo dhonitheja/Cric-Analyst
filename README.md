@@ -1,4 +1,4 @@
-# Guly Cric
+# Gully Cric
 
 **Big Talk. Two Overs.** Street cricket in the browser, with a serious IPL analyst at the back of the tea stall.
 

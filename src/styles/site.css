@@ -121,7 +121,7 @@ main { overflow-x: clip; }   /* panels swing in from the side while the page ope
 .recovery h1 { margin: 0 0 .5rem; font-size: clamp(2.2rem, 7vw, 3.6rem); }
 .words { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.1rem 4rem; } .words h2 { margin-top: 2rem; } .words h1 { margin: 1.2rem 0 1rem; } .words li { margin-bottom: .7rem; }
 
-/* ---------- the Guly Cric signs ---------- */
+/* ---------- the Gully Cric signs ---------- */
 :is(.home, .page, .adda .marquee) h1, :is(.home, .page) h2:not(.front *), #start h1 { font-family: var(--painted); font-weight: 400; font-synthesis: none; letter-spacing: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 ::placeholder { color: var(--ink3); opacity: 1; }
