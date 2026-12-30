@@ -36,7 +36,7 @@ def test_no_toss_part_teams_and_other_days_are_not_guessed():
 
 
 def test_the_key_never_leaves_the_function():
-    r, log = js("""const sent = [], out = [], ask = async () => { const x = await F.default(); return [x.status, x.headers.get('netlify-cdn-cache-control'), await x.text(), x.headers.get('vercel-cdn-cache-control')]; };
+    r, log = js("""const sent = [], out = [], ask = async () => { const x = await F.default(); return [x.status, x.headers.get('netlify-cdn-cache-control'), await x.text()]; };
         delete process.env.SPORTMONKS_TOKEN; out.push(await ask());
         process.env.SPORTMONKS_TOKEN = 'secret-key';
         globalThis.fetch = async u => { sent.push(String(u)); return Response.json({ data: [fixture] }); }; out.push(await ask());
@@ -47,7 +47,6 @@ def test_the_key_never_leaves_the_function():
     assert [x[0] for x in out] == [200, 200, 502, 502] and "secret-key" in sent[0]
     assert "secret-key" not in json.dumps(out) + log
     assert json.loads(out[0][2]) == {"connected": False} and "no-store" in out[0][1] and "s-maxage=120" in out[1][1]
-    assert out[0][3] == "no-store" and out[1][3] == "public, s-maxage=120, stale-while-revalidate=120"      # Vercel reads its own name for it
 
 
 def test_names_meet_our_squads():

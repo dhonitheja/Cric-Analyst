@@ -27,7 +27,6 @@ export function tidy(fixtures, day) {
 export const answer = (body, status, seconds) => Response.json(body, { status, headers: {
   'Cache-Control': 'public, max-age=0, must-revalidate',
   'Netlify-CDN-Cache-Control': seconds ? `public, durable, s-maxage=${seconds}, stale-while-revalidate=${seconds}` : 'no-store',
-  'Vercel-CDN-Cache-Control': seconds ? `public, s-maxage=${seconds}, stale-while-revalidate=${seconds}` : 'no-store',
 } });
 
 /** These answers depend on nothing the visitor sends, so only plain GET and HEAD requests are served. */

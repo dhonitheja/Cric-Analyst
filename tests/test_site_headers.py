@@ -63,7 +63,7 @@ def test_every_page_and_function_has_its_address_on_vercel():
     assert "trailingSlash" not in VERCEL and {(r["source"], r["destination"]) for r in VERCEL["redirects"]} == {(r["source"] + "/", r["source"]) for r in VERCEL["rewrites"]}
     assert VERCEL["outputDirectory"] == "dist"
     assert json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["engines"]["node"] == "22.x"
-    assert {p.name for p in (ROOT / "api").iterdir()} == {p.name for p in (ROOT / "netlify/functions").glob("*.mjs")}
+    assert {p.name for p in (ROOT / "api").iterdir() if p.name != "_vercel.mjs"} == {p.name for p in (ROOT / "netlify/functions").glob("*.mjs")}
     start = json.loads((ROOT / "public/adda.webmanifest").read_text(encoding="utf-8"))["start_url"]
     assert start.removeprefix(".") in {r["source"] for r in VERCEL["rewrites"]}
 
