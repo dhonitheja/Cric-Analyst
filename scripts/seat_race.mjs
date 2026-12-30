@@ -13,6 +13,8 @@ import { openRoom } from '../src/rooms/room.js';
 
 const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: open, SUPABASE_SECRET_KEY: secret, SUPABASE_TIDY_KEY: broom, SEATS_ONLY } = process.env, SHORT = process.argv[3] === 'rooms', N = SHORT ? 11 : 50, run = Date.now().toString(36);
 if (!url || !open || !secret) throw new Error('Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY.');
+if (secret?.startsWith('sb_publishable_')) throw new Error('SUPABASE_SECRET_KEY holds the publishable key. It needs the secret key, which starts with sb_secret_.');
+if (process.argv[3] && !SHORT) throw new Error('The only word allowed after the ref is: rooms');
 if (process.argv[2] !== new URL(url).hostname.split('.')[0]) throw new Error('Name the test project: its ref must be the first part of SUPABASE_URL.');
 const nap = ms => new Promise(r => setTimeout(r, ms));
 let stopping = false, stop; const underway = new Set(); process.on('SIGINT', () => { stopping = true; stop?.(new Error('stopped by hand')); console.log('Stopping and cleaning up. This can take a minute.'); });

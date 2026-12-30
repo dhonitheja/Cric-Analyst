@@ -81,7 +81,7 @@ def test_rooms_are_deleted_in_time_with_everything_in_them(r):
 
 def test_the_script_for_the_real_project_waits_for_limits_and_cleans_up(r):
     x = r["script"]
-    assert x["wrong"] == [1, True] and x["code"] == 0 and x["said"].count("PASS") == 6 and "FAIL" not in x["said"] and x["waited"] and x["left"] == 0, x["said"]
+    assert x["wrong"] == [1, True] * 3 and x["code"] == 0 and x["said"].count("PASS") == 6 and "FAIL" not in x["said"] and x["waited"] and x["left"] == 0, x["said"]
     code, said = x["brief"]
     assert code == 0 and said.count("PASS") == 18 and "FAIL" not in said and said.count("SKIP") == 1, said
 
