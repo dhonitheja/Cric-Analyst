@@ -68,7 +68,7 @@ Add another team: `python scripts/make_squad_template.py "Royal Challengers Beng
 
 Play the computer on your own, or a friend live. Two friends play a live match in the browser, on laptops or phones, wherever they are: one bowls, one bats, then they swap. Two overs and three wickets each. Open `game.html` on the website, press "Challenge a friend" and send your friend the link.
 
-- **No server of ours** (`src/engine/link.js`): the page is built to plain static files (`dist/`), so GitHub Pages and Netlify can host it. Moves travel, encrypted with a key made from the match code, through three free public message relays, [HiveMQ](https://www.mqtt-dashboard.com), [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) and [shiftr.io](https://www.shiftr.io/try). Any one is enough. The last one uses port 443, for networks that block unusual ports. They come with no guarantee; if none can be reached, no match can be played.
+- **No server of ours** (`src/engine/link.js`): the page is built to plain static files (`dist/`), so Vercel, Netlify and GitHub Pages can host it. Moves travel, encrypted with a key made from the match code, through three free public message relays, [HiveMQ](https://www.mqtt-dashboard.com), [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) and [shiftr.io](https://www.shiftr.io/try). Any one is enough. The last one uses port 443, for networks that block unusual ports. They come with no guarantee; if none can be reached, no match can be played.
 - **Playing the computer** (`src/engine/bot.js`) needs no connection. It sends the same messages as a second browser, so rules and physics are shared. It mistimes shots like a casual player: in 1,500 simulated innings it scored about 20 in its two overs, usually between 9 and 30.
 - A wrong match code gives up after 30 seconds with "No match found".
 - The player who starts the match must keep the page open. Either player can refresh and carry on.
@@ -87,10 +87,10 @@ The "Toss and teams" section compares the named teams with the model's twelve fo
 To connect it:
 
 1. Start a Sportmonks cricket plan that includes the IPL and create an API token.
-2. In Netlify, open the site's environment variables and add `SPORTMONKS_TOKEN` with that token. Never put it in this repository or in the page.
+2. At the host (Vercel or Netlify), open the site's environment variables and add `SPORTMONKS_TOKEN` with that token. Never put it in this repository or in the page.
 3. Deploy the site again.
 
-This works on Netlify only, because GitHub Pages cannot run the function or hide a key. The format follows the provider's published IPL example and has not been tried with a real key. Teams count as named once exactly eleven starters are listed.
+This works on Vercel and Netlify. GitHub Pages cannot run the function or hide a key. The format follows the provider's published IPL example and has not been tried with a real key. Teams count as named once exactly eleven starters are listed.
 
 There is no live pitch data. Each ground and day has a pitch note that visitors write for themselves; it stays in their own browser and does not change the team sheet.
 
@@ -290,10 +290,15 @@ The chosen team stands on a 3D ground in batting order. You can switch team and 
 
 ### Security headers
 
-`netlify.toml` sends them, so they protect the Netlify copy only: GitHub Pages cannot send headers. The full content policy is report-only at first: a page that would break one of its rules says so in the browser's console and still works. A new outside address, or a change to the small theme script in the page heads, needs a change there too; `tests/test_site_headers.py` fails until both agree.
+`vercel.json` and `netlify.toml` send them; GitHub Pages cannot send headers. Vercel enforces the full content policy. On Netlify it only reports: a page that would break one of its rules says so in the browser's console and still works. A new outside address, or a change to the small theme script in the page heads, needs a change in both files too; `tests/test_site_headers.py` fails until they agree.
+
+### Hosting on Vercel
+
+`vercel.json` holds the build command, the headers and the page addresses without `.html` (`/game`, `/auction-adda` and so on). The three functions are written once, in `netlify/functions`; the files in `api` hand them to Vercel. An unknown address gets `public/404.html`. Vercel does not run the tests itself: `main` accepts only commits that passed them on GitHub.
 
 ### Going back to an earlier version
 
+- **Vercel:** Deployments, open the menu of the previous production deployment, "Instant Rollback". The free plan can go back one deployment only, and after it new merges no longer go live until you promote a deployment.
 - **Netlify:** Deploys, choose the last good production deploy, "Publish deploy". No new build is needed. Then lock publishing, or the next merge replaces it.
 - **GitHub Pages:** open a pull request that reverts the merge (`git revert -m 1 <merge commit>`). It is published after the tests pass on `main`.
 - What people saved is in their own browsers and is not touched by either. Links to matches made by this version have the code after `#`; versions before it only read it after `?` and open the ordinary Play page.

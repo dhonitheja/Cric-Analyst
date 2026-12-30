@@ -4,7 +4,7 @@
 
 Give it an IPL squad and it picks the best team it can: the playing XI, the Impact Player, the batting order and a 20-over bowling plan.
 
-**[Open the website](https://cric-analyst.netlify.app/)**
+**[Open the website](https://cric-anly-7q1k.vercel.app/)**
 
 ## What it does
 
@@ -58,7 +58,7 @@ To run the tests, first `npm run build`, then `python -m pytest -q`.
 
 ### Optional connections
 
-The website works without any of these. Add them to the site's environment variables in Netlify. The two `VITE_` settings also work locally in a `.env.local` file; see `.env.example`.
+The website works without any of these. Add them to the site's environment variables at the host (Vercel or Netlify). The two `VITE_` settings also work locally in a `.env.local` file; see `.env.example`.
 
 | Setting | What it adds |
 | --- | --- |

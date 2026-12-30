@@ -2,6 +2,17 @@
 import * as T from './vendor/three.js';
 import { calm, createGround, ease, prepare, shape, still, v } from './ground.js';
 
+/** Name tags of a row that would touch move apart sideways, away from the middle, by 45 pixels at most, so each stays near its player.
+    tags: [{ x: middle, y: foot, w, h }]. Their x is changed. */
+export function spread(tags, width) {
+  const l = [...tags].sort((a, b) => a.x - b.x), m = l.reduce((k, t, i) => (Math.abs(t.x - width / 2) < Math.abs(l[k].x - width / 2) ? i : k), 0);
+  const push = (i, others, way) => { const a = l[i], was = a.x;
+    for (const b of others) if (a.y - a.h < b.y && b.y - b.h < a.y) a.x = way < 0 ? Math.min(a.x, b.x - (a.w + b.w) / 2 - 2) : Math.max(a.x, b.x + (a.w + b.w) / 2 + 2);
+    a.x = Math.max(a.w / 2 + 2, Math.min(width - a.w / 2 - 2, Math.max(was - 45, Math.min(was + 45, a.x)))); };
+  for (let i = m - 1; i >= 0; i--) push(i, l.slice(i + 1, m + 1), -1);
+  for (let i = m + 1; i < l.length; i++) push(i, l.slice(m, i), 1);
+}
+
 export function createStage(canvas, labels, { onPick }) {
   const { renderer, scene, camera, key, figure, dress, paintCrowd, setTheme: light } = createGround(canvas);
   const setTheme = day => { light(day); wake(); };
@@ -12,7 +23,7 @@ export function createStage(canvas, labels, { onPick }) {
 
   /* ---------- team ---------- */
   const people = new Map();       // player id -> figure
-  let team = null, rival = null, slots = [], focus = null, bowler = null, middle = '', aerial = false, narrow = false;
+  let team = null, rival = null, slots = [], focus = null, bowler = null, middle = '', aerial = false, narrow = false, landing = false;
   const disc = new T.CircleGeometry(.52, 40).rotateX(-Math.PI / 2), halo = new T.RingGeometry(.6, .7, 56).rotateX(-Math.PI / 2);
 
   function makePerson(p, kit = team, tag = 'button') {
@@ -44,7 +55,7 @@ export function createStage(canvas, labels, { onPick }) {
   function runOn(id, i) {         // a new team jogs out from the far side of the pitch
     const p = people.get(id), to = slots[i]; p.at = i;
     p.g.position.set(to.x * 1.5, 0, to.z - 23 - Math.abs(i - 5) * .7); p.g.rotation.y = 0;
-    send(p, to, -to.x * .02, false, 2.9 + i * .06); if (p.move) p.move.jog = true;
+    send(p, to, -to.x * .02, false, 2.9 + i * .06); if (p.move) { p.move.jog = true; landing = true; }
   }
   function send(p, spot, face, instant, dur) {
     const to = spot.clone(), from = p.g.position.clone();
@@ -65,7 +76,7 @@ export function createStage(canvas, labels, { onPick }) {
       if (fresh) people.set(p.id, makePerson(p));
       const f = people.get(p.id);
       if (f.pose !== p.pose) { f.pose = p.pose; dress(f, shape(p.pose)); }
-      f.label.innerHTML = p.label; f.label.setAttribute('aria-label', p.title); f.label.classList.toggle('off', !!p.dim);
+      f.label.innerHTML = p.label; delete f.box; f.label.setAttribute('aria-label', p.title); f.label.classList.toggle('off', !!p.dim);
       labels.append(f.label);      // keep tab order = batting order
       if (fresh && arriving) runOn(p.id, i); else place(p.id, i, fresh);
     });
@@ -278,15 +289,21 @@ export function createStage(canvas, labels, { onPick }) {
       if (shot.t === 1) { shot = null; controls.enabled = true; controls.update(); }
     } else busy = controls.update() || busy;
     renderer.render(scene, camera);
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const w = canvas.clientWidth, h = canvas.clientHeight, row = [];
+    // The names appear when a new team has nearly reached its places, not on top of the heading on the way there.
+    if (landing && !(shot && shot.t < .6) && ![...people.values()].some(p => p.move && p.move.t < .7)) landing = false;
+    labels.classList.toggle('arriving', landing && !middle);
     for (const [id, p] of [...people, ...cast]) {
       tmp.copy(p.g.position); tmp.y += (h < 480 && !focus ? Math.max(p.height, 1.9) : p.height) * p.g.scale.y + .42; tmp.project(camera);
       const hide = tmp.z > 1 || aerial || p.quiet || (p.far && !wide) || (focus && id !== focus) || (middle && !cast.has(id) && id !== bowler);
       p.label.style.visibility = hide ? 'hidden' : 'visible';
       let x = (tmp.x + 1) / 2 * w;
       if (p.far) { const half = (p.wide ||= p.label.offsetWidth) / 2 + 4; x = Math.max(half, Math.min(w - half, x)); }
-      p.label.style.transform = `translate(${x.toFixed(1)}px, ${((1 - tmp.y) / 2 * h).toFixed(1)}px) translate(-50%, -100%)`;
+      const y = (1 - tmp.y) / 2 * h, apart = !hide && !middle && h >= 480; if (apart) p.box ||= [p.label.offsetWidth, p.label.offsetHeight];
+      row.push({ p, x, y, apart, w: p.box?.[0], h: p.box?.[1] });
     }
+    spread(row.filter(t => t.apart), w);              // on a sideways phone the names stand in two rows instead, see style.css
+    for (const { p, x, y } of row) p.label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     idle = busy ? 0 : idle + 1;
     if (idle < 20 && visible && !document.hidden && !disposed) rafId = requestAnimationFrame(tick); else running = false;
   }
@@ -302,6 +319,7 @@ export function createStage(canvas, labels, { onPick }) {
     if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h;
     const was = narrow; narrow = w / h < 1.05; camera.updateProjectionMatrix(); slots = layout();
+    people.forEach(p => { delete p.box; });
     if (sized) {
       cast.forEach(c => { delete c.wide; });
       if (was !== narrow && !middle) people.forEach((p, id) => place(id, p.at, true));
@@ -310,6 +328,7 @@ export function createStage(canvas, labels, { onPick }) {
     sized = true; wake();
   }
   resize();
+  document.fonts?.ready.then(() => { people.forEach(p => { delete p.box; }); if (!disposed) wake(); });   // the tags' own letters make them wider or narrower
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
 
@@ -344,7 +363,7 @@ export function createStage(canvas, labels, { onPick }) {
       enterTimer = setTimeout(() => { if (!disposed) prepare(); }, calm.matches ? 0 : 3500);   // after the opening camera move
       const h = home();
       if (calm.matches || touring) { frame(); return; }
-      camera.position.set(52, 62, 112); controls.target.set(0, 2, 0); fly(h.eye, h.at, 3.4);
+      camera.position.set(52, 62, 112); controls.target.set(0, 2, 0); fly(h.eye, h.at, 3.4); landing = true;
     },
     dispose() {
       disposed = true;

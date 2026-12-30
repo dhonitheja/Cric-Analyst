@@ -157,7 +157,8 @@ a { color: inherit; }
 [data-theme=day] .tag b { color: color-mix(in oklab, var(--accent) 35%, #fff); }
 :is(.reading, .aerial, .playing) .ground::before { opacity: 0 !important; }
 .labels, .intro, .moves, .innings, .no3d { z-index: 1; }
-.labels { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; pointer-events: none; overflow: hidden; }
+.labels { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; pointer-events: none; overflow: hidden; transition: opacity .3s; }
+.labels.arriving { opacity: 0; transition: none; } .labels.arriving .tag { pointer-events: none; }
 .tag {
   position: absolute; left: 0; top: 0; pointer-events: auto;
   display: grid; justify-items: center; padding: .2rem .48rem; border-radius: 6px; line-height: 1.04;
@@ -862,11 +863,13 @@ body:not(.flat) :is(.intro h1, .scene h2) {
   .moves { gap: .25rem; } .moves button { padding-inline: .5rem; font-size: .76rem; }
   .against select { min-width: 0; width: 0; }
 }
-@media (max-height: 49rem) { .hero-kpis { display: none; } }   /* small laptops: they would touch the players' names */
+@media (max-height: 49rem), (max-width: 62rem) and (max-aspect-ratio: 21/20) { .hero-kpis { display: none; } }   /* small laptops and upright tablets: they would touch the players' names */
 @media (max-height: 43rem) { .intro p#lede { display: none; } }
 @media (max-width: 46rem) and (max-height: 47rem) {   /* phones with the browser's bars showing */
   .intro { top: 3.9rem; } .intro p#lede { display: none; } .intro h1 { font-size: 1.9rem; }
 }
+@media (max-width: 22rem) and (max-height: 40rem) { .intro h1 { font-size: 1.5rem; } }
+@media (max-width: 22rem) { .tag { font-size: .85rem; padding-inline: .3rem; } .tag b { font-size: 1rem; } .tag i { font-size: .62rem; } }
 @media (max-height: 30rem) {   /* a phone held sideways */
   .ground { min-height: 0; } .intro { top: 3.6rem; }
   .intro h1 { font-size: 1.6rem; } .moves { top: 5.8rem; bottom: auto; left: 1.1rem; justify-content: start; } .reading .dock { display: none; } .moves button { min-height: 36px; font-size: .8rem; } .dock { bottom: .4rem; }

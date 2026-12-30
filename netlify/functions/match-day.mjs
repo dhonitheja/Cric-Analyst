@@ -1,4 +1,4 @@
-// Today's IPL matches, toss and teams, from Sportmonks. The key stays here: set SPORTMONKS_TOKEN in Netlify, never in the page.
+// Today's IPL matches, toss and teams, from Sportmonks. The key stays here: set SPORTMONKS_TOKEN at the host (Vercel or Netlify), never in the page.
 // Everyone shares one saved answer for two minutes, so visitors do not use up the plan's calls.
 export const IPL = 1, TEAMS = { 2: 'csk', 3: 'dc', 1976: 'gt', 5: 'kkr', 1979: 'lsg', 6: 'mi', 4: 'pbks', 8: 'rcb', 7: 'rr', 9: 'srh' };
 export const dayInIndia = at => new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -27,6 +27,7 @@ export function tidy(fixtures, day) {
 export const answer = (body, status, seconds) => Response.json(body, { status, headers: {
   'Cache-Control': 'public, max-age=0, must-revalidate',
   'Netlify-CDN-Cache-Control': seconds ? `public, durable, s-maxage=${seconds}, stale-while-revalidate=${seconds}` : 'no-store',
+  'Vercel-CDN-Cache-Control': seconds ? `public, s-maxage=${seconds}, stale-while-revalidate=${seconds}` : 'no-store',
 } });
 
 /** These answers depend on nothing the visitor sends, so only plain GET and HEAD requests are served. */

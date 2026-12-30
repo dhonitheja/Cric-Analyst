@@ -89,7 +89,7 @@ def test_fonts_and_share_image_exist_once():
 def test_every_page_carries_the_name_the_sign_and_the_menu():
     pages = {p.name: p.read_text(encoding="utf-8") for p in ROOT.glob("*.html")}
     assert len(pages) == 8 and all("Guly Cric" in re.search(r"<title>(.*?)</title>", t)[1] and 'href="/logo.svg"' in t for t in pages.values())
-    assert all('og:site_name" content="Guly Cric"' in t for n, t in pages.items() if n != "privacy.html") and all((PUBLIC / f).exists() for f in ("logo.svg", "icon-192.png"))
+    assert all('og:site_name" content="Guly Cric"' in t for t in pages.values()) and all((PUBLIC / f).exists() for f in ("logo.svg", "icon-192.png"))
     shown = [*pages.values(), *(p.read_text(encoding="utf-8") for p in [*(ROOT / "src").rglob("*.js*"), *PUBLIC.glob("*.webmanifest")])]
     assert not [t[:80] for t in shown if re.search(r"IPL AI Analyst|The Dugout\b", re.sub(r"/\*.*?\*/", "", t, flags=re.S))]
     menu = re.search(r"const PAGES = (.*?);\n", (ROOT / "src/shared/Chrome.jsx").read_text(encoding="utf-8"))[1]
@@ -180,3 +180,14 @@ def test_photo_rules():
     for bad in (file(title="File:Wedding.jpg"), file(licence="Fair use"), file(licence="CC BY-NC 4.0"), file(artist="Unknown author"),
                 file(artist="Tata Ipl 2022"), file(cats=["Category:License review needed"]), {"title": "File:Asha Rao.jpg"}):
         assert problem(bad, ok)
+
+def test_name_tags_on_the_ground_move_apart_and_stay_near_their_players():
+    import subprocess
+    code = """globalThis.matchMedia = () => ({ matches: true, addEventListener() {} }); const { spread } = await import(%s);
+      const row = (...xs) => xs.map(([x, w, y = 50]) => ({ x, y, w, h: 40 })), done = (l, width) => { spread(l, width); return l.map(t => t.x); };
+      console.log(JSON.stringify([done(row([100, 60], [150, 90], [400, 60]), 800), done(row([100, 60], [150, 90, 200]), 800), done(row([10, 60], [20, 60], [30, 60]), 800), done([], 800)]));""" % json.dumps((ENGINE / "stageController.js").as_uri())
+    r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr[-1500:]
+    near, rows, edge, none = json.loads(r.stdout)
+    assert near == [73, 150, 400] and rows == [100, 150] and none == []      # only the tag that touched another in its row moves
+    assert min(edge[:2]) >= 32      # and none is pushed off the screen

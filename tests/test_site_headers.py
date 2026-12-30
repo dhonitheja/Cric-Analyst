@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGES = sorted(ROOT.glob("*.html"))
 HEADERS = next(h["values"] for h in tomllib.loads((ROOT / "netlify.toml").read_text(encoding="utf-8"))["headers"] if h["for"] == "/*")
 RULES = {r.split()[0]: r.split()[1:] for r in HEADERS["Content-Security-Policy-Report-Only"].split(";")}
+VERCEL = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
 
 
 def node(code: str):
@@ -41,6 +42,32 @@ def test_nobody_can_frame_the_site_and_old_browsers_are_told_too():
     assert HEADERS["X-Content-Type-Options"] == "nosniff" and HEADERS["Referrer-Policy"] == "strict-origin-when-cross-origin"
 
 
+def test_vercel_sends_the_same_rules_as_netlify_and_enforces_them():
+    sent = {h["source"]: {x["key"]: x["value"] for x in h["headers"]} for h in VERCEL["headers"]}
+    ours, policy = sent["/(.*)"], sent["/(.*)"].pop("Content-Security-Policy")
+    assert ours == {k: v for k, v in HEADERS.items() if not k.startswith("Content-Security-Policy")}
+    rules = {r.split()[0]: r.split()[1:] for r in policy.split(";")}
+    assert rules.pop("frame-ancestors") == ["'none'"]
+    assert rules == {k: [x for x in v if x != "https://app.netlify.com"] for k, v in RULES.items()}      # that badge exists on Netlify only
+    assert sent["/assets/(.*)"] == {"Cache-Control": "public, max-age=31536000, immutable"}
+
+
+def test_every_page_and_function_has_its_address_on_vercel():
+    assert {(r["source"], r["destination"]) for r in VERCEL["rewrites"]} == {(f"/{p.stem}", f"/{p.name}") for p in PAGES if p.stem != "index"}
+    # /game/ would look for its files in the wrong folder. Only our own names: a rule for any name could be made to lead to another site.
+    assert "trailingSlash" not in VERCEL and {(r["source"], r["destination"]) for r in VERCEL["redirects"]} == {(r["source"] + "/", r["source"]) for r in VERCEL["rewrites"]}
+    assert VERCEL["outputDirectory"] == "dist"
+    assert json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["engines"]["node"] == "22.x"
+    assert {p.name for p in (ROOT / "api").iterdir()} == {p.name for p in (ROOT / "netlify/functions").glob("*.mjs")}
+    start = json.loads((ROOT / "public/adda.webmanifest").read_text(encoding="utf-8"))["start_url"]
+    assert start.removeprefix(".") in {r["source"] for r in VERCEL["rewrites"]}
+
+
+def test_a_wrong_address_gets_our_own_page_and_a_way_home():
+    page = (ROOT / "dist/404.html").read_text(encoding="utf-8")
+    assert "Guly Cric" in page and 'href="/"' in page and "<script" not in page and not re.search(r'(?:src|href)="(?!/)', page)
+
+
 def test_codes_are_never_put_in_the_part_of_an_address_that_servers_see():
     for f in (ROOT / "src").rglob("*.js*"):
         assert not re.search(r"[?](room|host|watch|club)=\$", f.read_text(encoding="utf-8")), f
@@ -54,10 +81,11 @@ def test_every_foot_leads_to_the_privacy_page():
 
 
 def test_the_site_functions_turn_away_other_methods_and_made_up_addresses_before_asking_anyone():
-    files = {k: (ROOT / f"netlify/functions/{k}.mjs").as_uri() for k in ("match-day", "season", "auction-live")}
+    files = {f"{host} {k}": (ROOT / f"{host}/{k}.mjs").as_uri() for host in ("netlify/functions", "api") for k in ("match-day", "season", "auction-live")}
     got = node(f"""process.env.SPORTMONKS_TOKEN = 'x'; process.env.AUCTION_FEED_URL = 'https://feed.test/'; let asked = 0; globalThis.fetch = async () => {{ asked++; throw new Error('no'); }}; console.error = () => {{}}; const out = {{}};
-      for (const [k, f] of Object.entries({json.dumps(files)})) {{ const run = (await import(f)).default, at = async (method, q = '') => {{ asked = 0; const r = await run(new Request('https://x.test/api/' + k + q, {{ method }})); return [r.status, asked > 0]; }};
+      for (const [k, f] of Object.entries({json.dumps(files)})) {{ const it = (await import(f)).default, run = it.fetch ?? it, at = async (method, q = '') => {{ asked = 0; const r = await run(new Request('https://x.test/api/' + k.split(' ')[1] + q, {{ method }})); return [r.status, asked > 0]; }};
         out[k] = [await at('GET'), await at('HEAD'), await at('POST'), await at('PUT'), await at('DELETE'), await at('GET', '?a=1')]; }}
       console.log(JSON.stringify(out))""")
+    assert len(got) == 6
     for k, answers in got.items():
         assert answers == [[502, True], [502, True], [405, False], [405, False], [405, False], [400, False]], k

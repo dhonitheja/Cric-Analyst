@@ -14,7 +14,7 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
-# What other sites may do with these pages, and what these pages may load. GitHub Pages cannot send headers, so this protects Netlify only.
+# What other sites may do with these pages, and what these pages may load. GitHub Pages cannot send headers. vercel.json sends the same: change both.
 # The long list only reports to the browser's console for now, so that a missing entry breaks nothing. When a release has shown no reports,
 # move it into Content-Security-Policy. The hash is the small theme script in each page's head: tests/test_site_headers.py recomputes it.
 [[headers]]

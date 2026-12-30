@@ -1,5 +1,5 @@
 /* Passes on an authorised live auction feed, if one is connected. There is no free public one, so nothing comes with the site: get a licence
-   from a data provider and set AUCTION_FEED_URL (and AUCTION_FEED_TOKEN if it needs one) in Netlify. They stay on the server.
+   from a data provider and set AUCTION_FEED_URL (and AUCTION_FEED_TOKEN if it needs one) at the host, Vercel or Netlify. They stay on the server.
    The feed, or a small adapter in front of it, answers with amounts in lakh:
    { "at": ISO time, "lot": { "player", "role", "overseas", "base", "bid", "team" } or null, "sold": [{ "player", "role", "overseas", "base", "price", "team" }] }   price 0 is unsold.
    Anything else is dropped. Never invents a value. */
