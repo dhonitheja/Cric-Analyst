@@ -145,7 +145,10 @@ export function createView(canvas, { quality = 'auto', hud, on = {}, clock }) {
 
   /* ---------- every frame ---------- */
   function draw() {
-    if (dead) return; raf = requestAnimationFrame(draw); const real = performance.now() / 1000, dt = Math.min(.05, real - last); times.push(real - last); last = real; frames++;
+    if (dead) return; try { frame(); } catch (e) { dead = true; console.error(e); on.lost?.(); return; } if (!dead) raf = requestAnimationFrame(draw);
+  }
+  function frame() {
+    const real = performance.now() / 1000, dt = Math.min(.05, real - last); times.push(real - last); last = real; frames++;
     const t = clock(); game?.tick(t); const act = game?.act;
     if (game && crew.length) {
       const now = act?.trial ? act.trial.s : game.s, s = act?.out && act.done && !act.trial ? act.was ?? now : now; if (act && !act.done) act.was = now; const m = act?.trial ? act.trial.match : game.match;

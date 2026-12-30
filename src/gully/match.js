@@ -166,15 +166,19 @@ export function add(match, s, m) {
 export function replay(match, i) {
   const s = fold(match, i), m = match.log[i]; return bat(match, s, s.ball, m.shot ?? null);
 }
-/** After a refresh: a ball that had met the bat counts, once, without further running. One that had not is bowled again: it is the same ball. */
+/** After a refresh: a ball that had met the bat counts, once, with the runs that were called. One that a person bowled to the computer goes on as it would have.
+    Any other is bowled again: it is the same ball. */
 export function settle(match) {
   let s = fold(match);
-  if (s.phase === 'live') { if (!s.out.path) s = { ...s, out: bat(match, s, s.ball, match.log.at(-1).shot ?? null) }; return add(match, s, result(match, s, [])); }
+  if (s.phase === 'ball' && !hands(match, s.bat, pair(match, s)[0]) && hands(match, 1 - s.bat, bowlerNo(match, s))) { const r = C.dice(luck(match, s) ^ ANSWER), shot = pickShot(match, s, s.ball, r), o = bat(match, s, s.ball, shot); s = add(match, s, { k: 'hit', by: s.bat, shot, out: o, calls: pickRuns(o, r) }); }
+  if (s.phase === 'live') { if (!s.out.path) s = { ...s, out: bat(match, s, s.ball, match.log.at(-1).shot ?? null) }; return add(match, s, result(match, s, match.log.at(-1).calls ?? [])); }
   if (s.phase === 'runup' || s.phase === 'ball') { while (['runup', 'ball'].includes(match.log.at(-1).k)) match.log.pop(); s = fold(match); }
   return s;
 }
 
 /* ---------- the computer ---------- */
+/** Which dice the computer's batter throws, so that a refresh throws the same. */
+export const ANSWER = 0x5e7;
 const wobble = roll => (roll() + roll() + roll() - 1.5) / 1.5;
 export const ease = match => LEVELS[match.setup.level];
 /** A delivery from the computer. It knows only who is batting. */
@@ -219,7 +223,8 @@ export function star(match) {
 export function card(match, at = Date.now()) {
   const c = cards({ solo: true, seed: match.seed, rules: engineRules(match.setup), level: match.setup.level, resumed: false }, match.log, at, (team, k) => { const l = squad(match, TEAMS.indexOf(team)); return l[k % l.length].name; }).at(-1); if (!c) return c;
   const best = figures(match).map(l => l.filter(p => p.in).reduce((a, p) => (!a || p.runs > a.runs ? p : a), null));   // the engine counts places, not people who take turns
-  return { ...c, id: `gully-${match.id}`, seat: 0, ground: 'hyderabad', agreed: agreed(match.setup.rules, match.setup.size, match.setup.common), sides: c.sides.map((x, i) => ({ ...x, best: best[i] && { name: best[i].name, runs: best[i].runs, balls: best[i].balls } })) };
+  const { side, name, why } = star(match);
+  return { ...c, star: { side, name, why }, id: `gully-${match.id}`, seat: 0, ground: 'hyderabad', agreed: agreed(match.setup.rules, match.setup.size, match.setup.common), sides: c.sides.map((x, i) => ({ ...x, best: best[i] && { name: best[i].name, runs: best[i].runs, balls: best[i].balls } })) };
 }
 
 /* ---------- kept in this browser ---------- */
@@ -235,8 +240,10 @@ export function load(box = () => localStorage) {
 /** False if the browser has no room. The match goes on, but a refresh would lose it, so the page says so. */
 export const save = (match, box = () => localStorage) => attempt(() => { box().setItem(KEY, JSON.stringify(match)); return true; }, false);
 export const forget = (box = () => localStorage) => attempt(() => box().removeItem(KEY));
-/** The number of the match that is kept now: another tab may have started one. */
-export const keptId = (box = () => localStorage) => attempt(() => JSON.parse(box().getItem(KEY))?.id ?? null, null);
+/** Which page wrote the match that is kept now: another tab may have taken it over, or started one. */
+export const keptBy = (box = () => localStorage) => attempt(() => JSON.parse(box().getItem(KEY))?.tab ?? null, null);
+/** Whether somebody, here or in another tab, is in the middle of a match that this one would replace. */
+export const waiting = (id, box = () => localStorage) => { const { match: m } = load(box); return m && m.id !== id && fold(m).phase !== 'over' ? m : null; };
 const PREFER = { quality: 'auto' };
 export const prefs = (box = () => localStorage) => {
   const p = attempt(() => JSON.parse(box().getItem(PREFS)), null) ?? {};

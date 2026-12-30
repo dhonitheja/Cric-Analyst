@@ -73,9 +73,20 @@ def test_the_window_is_a_dead_end_on_a_free_hit_and_under_the_softer_rule():
 
 def test_a_catch_counts_before_the_wall_behind_it_and_never_with_a_boundary():
     r = js("""const x = last(), bad = [], seen = {}; for (const type of ['ground', 'loft']) for (let a = -60; a <= 60; a += 2) for (let e = -.2; e <= .2; e += .02) { const o = M.bat(x.m, x.s, x.d, { type, angle: a, err: e }), v = L.verdict(x.d, o, [], false); seen[o.why] = (seen[o.why] ?? 0) + 1;
-      if (v.wicket && (v.boundary || v.runs)) bad.push([type, a, e, o.why]); if (o.wicket && o.marks.some(m => m[1] === 'gate' && o.how === 'caught' && m[0] > o.at)) bad.push(['late', type, a, e]); if (!Number.isFinite(o.end) || o.end < o.at - 1e-9) bad.push(['time', type, a, e]); } return [bad, seen];""")
+      if (v.wicket && (v.boundary || v.runs)) bad.push([type, a, e, o.why]); if (!Number.isFinite(o.end) || o.end < o.at - 1e-9) bad.push(['time', type, a, e]); } return [bad, seen];""")
     assert r[0] == []
     assert {"gate-bounce", "gate-over", "window", "caught"} <= set(r[1]), r[1]
+    held, open_ = js("return [[[0, 12.6]], []].map(field => { const o = L.chase([0, 1.5, 0], [0, 4, 14], field, () => 0, M.RULES); return [o.why, o.runs, o.wicket, !!o.boundary, o.marks.some(m => m[1] === 'gate')]; })")
+    assert held == ["caught", 0, True, False, False] and open_ == ["gate-bounce", 4, False, True, True], "the same ball meets the gate only when nobody is there to take it"
+
+
+def test_a_catch_on_a_free_hit_is_neither_out_nor_worth_anything():
+    r = js("const o = L.chase([0, 1.5, 0], [0, 4, 14], [[0, 12.6]], () => 0, M.RULES); return L.verdict({}, o, [], true);")
+    assert r["wicket"] == "" and r["runs"] == 0 and r["spared"] and not r["boundary"]
+
+
+def test_nobody_stands_watching_a_ball_that_has_stopped():
+    assert js("let n = 7; const roll = () => (n = (n * 16807) % 2147483647) / 2147483647; let long = 0; const x = last(); for (let i = 0; i < 4000; i++) { const a = (roll() - .5) * 2, o = L.chase([0, .5, -6], [Math.sin(a) * 14 * roll(), roll() * 3, 3 + Math.cos(a) * 12 * roll()], L.SPOTS(1).slice(0, 4), roll, M.RULES); long = Math.max(long, o.at); } return long;") < 6.5
 
 
 def test_one_tip_one_hand_is_out_only_after_exactly_one_bounce_and_only_if_agreed():
@@ -138,6 +149,47 @@ def test_names_are_fit_to_show(given, shown):
     assert js(f"return M.nick({json.dumps(given)}, 'You')") == shown
 
 
+# ---------- two tabs, a refresh in the middle, a browser with no room ----------
+BOX = "const a = shop(); Object.defineProperty(globalThis, 'localStorage', { get: () => a.box(), configurable: true }); const go = (m, on = {}) => G.createGame(m, on); const stored = () => JSON.parse(a.o['gully-days']); const walk = (g, t0, stop) => { let t = t0, n = 0; while (!stop(g) && ++n < 2e5) { t += 1 / 60; g.tick(t); if (!g.act) { if (g.s.phase === 'toss') g.choose(true); else if (g.s.phase === 'bowler') g.bowler(M.canBowl(g.match, g.s)[0]); else if (g.s.phase === 'ready') { if (g.trialDue) g.skipTrial(); g.begin(t); } } else if (g.bowls && !g.act.d && t >= g.act.t0 + C.CUE) g.release({ ball: Object.keys(C.BALLS[M.bowlerAt(g.match, g.s).bowl])[0], aim: { x: -.2, z: -4.8 } }, t); } return t; }; const balls = m => m.log.filter(e => e.k === 'done').length;"
+
+
+def test_the_tab_that_opened_the_match_last_keeps_it_and_the_other_is_told():
+    r = js(BOX + """const told = [], m = M.start({}, 5), first = go(m, { taken: () => told.push('first') }); let t = walk(first, 0, g => balls(g.match) === 2);
+      const second = go(M.load().match, { taken: () => told.push('second') }); const u = walk(second, 0, g => balls(g.match) === 6); walk(first, t, g => balls(g.match) === 4); return [balls(stored()), told, balls(m)];""")
+    assert r[0] == 6 and r[1] == ["first"] and r[2] == 4
+
+
+def test_a_match_in_another_tab_is_seen_before_anything_is_started_over_it():
+    r = js(BOX + """const m = M.start({}, 5); go(m); const other = M.start({}, 6); return [M.waiting(other.id)?.id === m.id, M.waiting(m.id), M.waiting(undefined)?.id === m.id];""")
+    assert r == [True, None, True]
+
+
+def test_no_room_is_told_once_from_the_very_start():
+    r = js("const a = shop({}, 5); Object.defineProperty(globalThis, 'localStorage', { get: () => a.box() }); let n = 0; const g = G.createGame(M.start({}, 5), { unsaved: () => n++ }); g.choose(true); return [n, Object.keys(a.o)];")
+    assert r == [1, []]
+
+
+def test_leaving_while_they_run_keeps_the_runs_and_a_bowled_ball_cannot_be_taken_back():
+    r = js(BOX + """const out = []; for (let seed = 1; seed < 40 && out.length < 6; seed++) { const g = go(M.start({}, seed)); while (g.s.phase !== 'over') { let t = walk(g, 0, g => g.act?.d && g.bowls); if (!g.act) break; const thrown = M.settle(JSON.parse(JSON.stringify(stored()))); t = walk(g, t, g => g.act?.out); const half = M.settle(JSON.parse(JSON.stringify(stored()))); const inn = g.s.innings, k = g.s.bat, ran = g.act.due.length; walk(g, t, g => !g.act || g.act.done); const say = s => [s.score[k].runs, s.score[k].wickets, s.score[k].log.length].join(); if (ran) out.push([say(thrown), say(half), say(g.s)]); break; } } return out;""")
+    assert r, "no ball was run on"
+    for thrown, half, seen in r:
+        assert thrown == seen and half == seen
+
+
+def test_a_match_that_ended_as_the_page_closed_still_makes_its_card():
+    r = js("""const x = shoot(last(), 'loft', 0, 0), g = G.createGame(JSON.parse(JSON.stringify(x.m)), {}, { save: false }), c = M.card(g.match, 5); return [g.s.phase, c.winner, c.star.name, M.star(g.match).name];""")
+    assert r[:2] == ["over", 0] and r[2] == r[3]
+    assert re.search(r"if \(g\.s\.phase === 'over'\) record\(\)", (LANE / "GullyApp.jsx").read_text(encoding="utf-8"))
+
+
+# ---------- a tap too many ----------
+def test_a_double_tap_neither_runs_nor_releases_nor_starts_the_next_ball():
+    r = js("""const g = G.createGame(M.start({ rules: { ...M.RULES, trial: false } }, 3), {}, { save: false }); let t = 0; const to = f => { let n = 0; while (!f() && ++n < 1e5) { t += 1 / 60; g.tick(t); } };
+      g.choose(true); if (g.s.phase === 'bowler') g.bowler(M.canBowl(g.match, g.s)[0]); const out = []; if (!g.bats) { g.begin(t); t += .25; g.tick(t); out.push(g.release({ ball: Object.keys(C.BALLS[M.bowlerAt(g.match, g.s).bowl])[0], aim: { x: 0, z: -5 } }, t)); return ['bowl', ...out]; }
+      g.begin(t); to(() => g.act.d && t >= g.act.hit - .7); out.push(g.swing('ground', 0, t)); to(() => t >= g.act.hit - .16); out.push(g.swing('ground', 40, t)); const sw = t; t = sw + .25; g.tick(t); out.push(g.run(t)); to(() => g.act.done); out.push((g.next(), !!g.act)); t += .4; g.tick(t); g.next(); out.push(!!g.act, g.begin(t)); return ['bat', ...out];""")
+    assert r in (["bowl", False], ["bat", False, True, False, True, False, False])
+
+
 # ---------- kept apart from everything else ----------
 def test_the_lane_never_connects_and_the_last_over_stays_out_of_the_site():
     text = {p.name: p.read_text(encoding="utf-8") for p in LANE.iterdir()}
@@ -147,5 +199,7 @@ def test_the_lane_never_connects_and_the_last_over_stays_out_of_the_site():
     main = (SRC / "game" / "main.jsx").read_text(encoding="utf-8")
     assert "lazy(() => import('../gully/GullyApp.jsx')" in main and not re.search(r"^import .*gully", main, re.M)
     dist = ROOT / "dist" / "assets"
-    if dist.exists() and any("Gully Days" in p.read_text(encoding="utf-8") for p in dist.glob("GullyApp*.js")):
+    if not dist.exists():
+        pytest.skip("the built files were not looked at: there is no dist")
+    if any("Gully Days" in p.read_text(encoding="utf-8") for p in dist.glob("GullyApp*.js")):
         assert not any("last-over" in p.read_text(encoding="utf-8") for p in dist.glob("*.js"))

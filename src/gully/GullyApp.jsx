@@ -47,41 +47,44 @@ export function GullyApp() {
 
   /* ---------- the picture ---------- */
   useEffect(() => {
-    let v; thaw(); setReady(false);
+    let v; setReady(false);
     try {
-      v = createView(canvas.current, { quality: M.prefs().quality, clock: now, hud: { names: names.current, cue: cue.current, get meter() { return meter.current; } }, on: { sound: sound.play, ready: () => setReady(true), lost: () => { freeze(); setPaused(true); setBroken('lost'); } } });
+      v = createView(canvas.current, { quality: M.prefs().quality, clock: now, hud: { names: names.current, cue: cue.current, get meter() { return meter.current; } }, on: { sound: sound.play, ready: () => setReady(true), lost: () => { freeze(); sound.hush(true); setPaused(true); setBroken('lost'); } } });
     } catch (e) { console.error(e); setBroken('none'); return; }
-    view.current = v; if (import.meta.env.DEV) window.gully = { view: v, game, now }; v.set({ labels: M.prefs().labels });
-    if (game.current) { v.play(game.current); v.set({ idle: false }); }
+    view.current = v; if (import.meta.env.DEV) window.gully = { view: v, game, now }; v.set({ labels: M.prefs().labels, aim: live.current.aim ?? 0, spot: live.current.spot ?? null, top: top.current ? top.current.offsetTop + top.current.offsetHeight : 60 });
+    if (game.current) { v.play(game.current); v.set({ idle: false }); if (live.current.show === 'result') v.end(game.current.s.result.winner); }
     return () => { v.dispose(); view.current = null; };
   }, [prefs.quality]);
   useEffect(() => () => { sound.quit(); thaw(); }, []);
   useEffect(() => { sound.setSound(prefs.sound); view.current?.set({ labels: prefs.labels }); }, [prefs.sound, prefs.labels]);
-  useEffect(() => { view.current?.set({ aim, spot }); }, [aim, spot, step]);
+  useEffect(() => { view.current?.set({ aim, spot: live.current.spot }); }, [aim, spot, step, live.current.lefty]);
   useEffect(() => { if (step === 'street') view.current?.rules(street.rules); }, [street.rules, step, ready]);
   useLayoutEffect(() => { const el = top.current; if (!el) return; const o = new ResizeObserver(() => view.current?.set({ top: el.offsetTop + el.offsetHeight })); o.observe(el); return () => o.disconnect(); }, [step]);
 
   /* ---------- a match ---------- */
   const open = useCallback((match, save = true) => {
-    let g; const bat = g => g.s.score[g.s.bat];
+    let g; const bat = g => g.s.score[g.s.bat], record = () => { if (match.fixture || match.setup.play === 'versus') return; const card = M.card(match, match.ended ??= Date.now()); if (card) addMatch(card); }; setNote('');
     g = createGame(match, {
       change: () => { change(); },
       ball: e => {
         setBanner({ ...e.said, trial: e.trial, id: `${match.id}${bat(g).log.length}${g.s.innings}${Date.now()}`, kind: e.r.wicket ? 'out' : e.r.runs === 6 ? 'six' : e.r.boundary ? 'four' : '' });
         const ours = match.setup.play === 'versus' || e.before.bat === 0; if (e.r.wicket) sound.play(match.setup.play === 'versus' || !ours ? 'out' : 'groan'); else if (e.r.runs >= 4) sound.play(ours ? 'cheer' : 'groan'); else if (e.r.runs) sound.play('whistle');
       },
-      over: () => { if (!match.fixture && match.setup.play !== 'versus') { const card = M.card(match, match.ended); if (card) addMatch(card); } },
+      over: record,
       unsaved: () => setNote('This browser would not save the match. You can play on, but a refresh will lose it.'),
       taken: () => setNote('Another tab has started its own match, so this one is no longer being saved.'),
     }, { save });
-    game.current = g; setNote(''); setBanner(null); setAim(0); setSpot({ x: -.2 * (g.s.score[0] && M.squad(match, 0)[0].hand === 'L' ? -1 : 1), z: -4.8 }); setBegun(''); setStep('match'); setPaused(false); thaw();
+    if (g.s.phase === 'over') record();                                          // the page may have closed on the last ball
+    game.current = g; setBanner(null); setAim(0); setSpot({ x: -.2, z: -4.8 }); setBegun(''); setStep('match'); setPaused(false); thaw();
     view.current?.play(g); view.current?.set({ idle: false }); if (g.s.phase === 'over') view.current?.end(g.s.result.winner); scrollTo(0, 0); return g;
   }, []);
   const keepStreet = s => { if (s.play === 'solo') { setSetup(s); keep({ setup: s }); } else { setParty(s); keep({ party: s }); } };
-  const play = () => { sound.wake(); const s = M.tidySetup(street); if (mode === 'solo' && !getMe().name && s.mine[0].name !== 'You') setMe({ name: s.mine[0].name }); keepStreet(s); open(M.start(s)); };
-  const again = () => { sound.wake(); const s = M.rotate(game.current.match.setup); keepStreet(s); open(M.start(s)); }, breakTie = () => { sound.wake(); open(M.superOver(game.current.match)); };
+  /** Another tab may have a match on its way: then that one is shown and nothing is started over it. */
+  const free = () => { if (!M.waiting(game.current?.match.id)) return true; leave(); return false; };
+  const play = () => { sound.wake(); if (!free()) return; const s = M.tidySetup(street); if (mode === 'solo' && !getMe().name && s.mine[0].name !== 'You') setMe({ name: s.mine[0].name }); keepStreet(s); open(M.start(s)); };
+  const again = () => { sound.wake(); if (!free()) return; const s = M.rotate(game.current.match.setup); keepStreet(s); open(M.start(s)); }, breakTie = () => { sound.wake(); if (free()) open(M.superOver(game.current.match)); };
   /** Back to the first screen with the same people and rules, ready to be changed. */
-  const rethink = () => { const s = game.current.match.setup; keepStreet(s); setMode(s.play === 'solo' ? 'solo' : 'party'); M.forget(); leave(); };
+  const rethink = () => { const s = game.current.match.setup; keepStreet(s); setMode(s.play === 'solo' ? 'solo' : 'party'); if (!M.waiting(game.current.match.id)) M.forget(); leave(); };
   const leave = () => { game.current = null; view.current?.play(null); view.current?.set({ idle: true }); thaw(); setPaused(false); setBanner(null); setHeld(M.load()); setStep('street'); };
   /* development only: `?fixture=last-over`. The built site has neither the file nor this line */
   useEffect(() => { if (import.meta.env.DEV && ready && !game.current && new URLSearchParams(location.search).get('fixture') === 'last-over') import('./fixture.js').then(f => open(f.lastOver(), false)); }, [ready, open]);
@@ -90,7 +93,8 @@ export function GullyApp() {
   const pause = useCallback(() => { if (!game.current || game.current.s.phase === 'over') return; freeze(); sound.hush(true); setCount(0); setPaused(true); }, []);
   const carryOn = () => { sound.wake(); setPaused(false); const a = game.current?.act; if (a && !a.done) setCount(3); else thaw(); };
   useEffect(() => { if (!count) return; const t = setTimeout(() => { if (count === 1) thaw(); setCount(count - 1); }, 550); return () => clearTimeout(t); }, [count]);
-  useEffect(() => { const hidden = () => { if (document.hidden) pause(); }; document.addEventListener('visibilitychange', hidden); addEventListener('blur', hidden); return () => { document.removeEventListener('visibilitychange', hidden); removeEventListener('blur', hidden); }; }, [pause]);
+  useEffect(() => { const hidden = () => { sound.hush(document.hidden || live.current.paused); if (document.hidden) pause(); }; document.addEventListener('visibilitychange', hidden); addEventListener('blur', pause); return () => { document.removeEventListener('visibilitychange', hidden); removeEventListener('blur', pause); }; }, [pause]);
+  useEffect(() => { const other = e => { if (!game.current && (e.key === null || e.key === 'gully-days')) setHeld(M.load()); }; addEventListener('storage', other); return () => removeEventListener('storage', other); }, []);
 
   /* ---------- what is on the screen now ---------- */
   const g = game.current, s = g?.s, act = g?.act, S = s?.score[s.bat], bats = g?.bats, bowls = g?.bowls, sealing = g?.sealing, stopped = paused || count > 0;
@@ -100,7 +104,8 @@ export function GullyApp() {
   const lefty = g && s.phase !== 'toss' && M.batterAt(g.match, s)?.hand === 'L';
   useEffect(() => { if (show === 'result') view.current?.end(s.result.winner); else if (show === 'break') view.current?.again(); }, [show]);
   useEffect(() => { if (banner) { const t = setTimeout(() => setBanner(null), 2600); return () => clearTimeout(t); } }, [banner]);
-  useEffect(() => { if (show === 'play' || show === 'pass') go.current?.focus({ preventScroll: true }); }, [show, lesson, act?.done, !act, paused, sealing, g?.pass?.name]);
+  useEffect(() => { const a = document.activeElement; if (step === 'match' && (!a || a === document.body || a.matches('[data-act], .gd-pause, #card, #card *'))) (go.current ?? document.querySelector('#card'))?.focus({ preventScroll: true }); }, [step, show, lesson, act?.done, !act, act?.out, g?.trialDue, paused, sealing, g?.pass?.name]);
+  const learn = k => { if (!prefs.known.includes(k)) keep({ known: [...prefs.known, k] }); };
 
   /* ---------- playing ---------- */
   const press = (e, type) => {
@@ -111,19 +116,20 @@ export function GullyApp() {
     if (G.bats) { if (a.out) G.run(t); else if (type) G.swing(type, live.current.aim, t); }
     else if (G.bowls && !a.d) G.release({ ball: live.current.ball, aim: live.current.spot }, t);
   };
-  live.current = { stopped, show, aim, spot, ball, press, lefty, paused, bats, bowls };
+  const flip = lefty ? -1 : 1, place = { ...spot, x: +clamp(spot.x * flip, ...C.AIM.x).toFixed(2) };       // the spot is kept as it is to a right-hander
+  live.current = { stopped, show, aim, spot: place, ball, press, lefty, paused, bats, bowls };
   const point = e => {
     if (!game.current || stopped || show !== 'play' || (e.type === 'pointermove' && !e.buttons)) return; const p = view.current?.point(e); if (!p) return; e.preventDefault();
-    if (game.current.bats) { if (!act?.out) setAim(Math.round(clamp(Math.atan2(p[0], Math.max(.3, p[1] - L.BAT)) * 180 / Math.PI * (lefty ? -1 : 1), -ANGLE, ANGLE))); }
-    else if (game.current.bowls && !act?.d && !sealing) setSpot({ x: +clamp(p[0], ...C.AIM.x).toFixed(2), z: +clamp(p[1] / L.K, ...C.AIM.z).toFixed(2) });
+    if (game.current.bats) { if (!act?.out) { learn('aim'); setAim(Math.round(clamp(Math.atan2(p[0], Math.max(.3, p[1] - L.BAT)) * 180 / Math.PI * flip, -ANGLE, ANGLE))); } }
+    else if (game.current.bowls && !act?.d && !sealing) { learn('pitch'); setSpot({ x: +(clamp(p[0], ...C.AIM.x) * flip).toFixed(2), z: +clamp(p[1] / L.K, ...C.AIM.z).toFixed(2) }); }
   };
-  const nudge = (dx, dz) => { const l = live.current; if (l.bats) setAim(a => clamp(a + dx * (l.lefty ? 5 : -5), -ANGLE, ANGLE)); else if (l.bowls && !game.current?.sealing) setSpot(q => ({ x: +clamp(q.x + dx * .1, ...C.AIM.x).toFixed(2), z: +clamp(q.z + dz * .4, ...C.AIM.z).toFixed(2) })); };
+  const nudge = (dx, dz) => { const l = live.current; if (l.bats) setAim(a => clamp(a + dx * (l.lefty ? 5 : -5), -ANGLE, ANGLE)); else if (l.bowls && !game.current?.sealing) setSpot(q => ({ x: +(clamp((q.x * (l.lefty ? -1 : 1)) + dx * .1, ...C.AIM.x) * (l.lefty ? -1 : 1)).toFixed(2), z: +clamp(q.z + dz * .4, ...C.AIM.z).toFixed(2) })); };
   useEffect(() => {
     const ours = e => e.target.closest?.('[data-act]') || !e.target.closest?.('button, a, input, select, textarea, summary, [role=dialog]');
     const down = e => {
       const l = live.current; if (l.show !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape' || e.key.toLowerCase() === 'p') { if (!l.paused) { e.preventDefault(); pause(); } return; } if (l.stopped || !ours(e)) return;
-      const k = e.key.toLowerCase(), step = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[k];
+      const k = e.key.toLowerCase(), step = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
       if (step) { e.preventDefault(); nudge(...step); return; }
       const type = k === 'l' ? 'loft' : k === 'd' ? 'ground' : [' ', 'enter'].includes(k) ? e.target.closest?.('[data-act]')?.dataset.act === 'loft' ? 'loft' : 'ground' : k === 'r' ? 'run' : null; if (!type) return; e.preventDefault(); if (e.repeat) return; if (type === 'run' && !game.current?.act?.out) return; l.press(e, type);
     };
@@ -153,7 +159,7 @@ export function GullyApp() {
       <div ref={names} className="names" aria-hidden="true" /><div ref={cue} className="gd-cue" aria-hidden="true" hidden><i /></div>
       {!ready && <p className="gd-load" role="status">Chalking the crease</p>}
 
-      {step === 'street' && <><Chrome page="play" skip="#card" /><Street {...{ setup, setSetup, party, setParty, mode, setMode, held, prefs, keep, play }} carry={() => { sound.wake(); open(held.match); }} start={() => { M.forget(); setHeld({ match: null }); }} /></>}
+      {step === 'street' && <><Chrome page="play" skip="#card" /><Street {...{ setup, setSetup, party, setParty, mode, setMode, held, prefs, keep, play }} carry={() => { sound.wake(); const l = M.load(); open(l.match ?? held.match); }} start={() => { const l = M.load(); if (l.match?.id === held.match.id) M.forget(); setHeld(M.load()); }} /></>}
 
       {step === 'match' && <>
         <header ref={top} className="gd-top" inert={paused || undefined}>
@@ -171,7 +177,7 @@ export function GullyApp() {
         {count > 0 && <p className="gd-count" role="status">{count}</p>}
 
         {show === 'play' && <div className={`gd-play ${bats ? 'bat' : bowls ? 'bowl' : 'watch'}`} inert={paused || undefined}>
-          {lesson ? <section key={lesson} className="lesson" aria-labelledby="tip"><h2 id="tip">{LESSONS[lesson][0]}</h2><p>{LESSONS[lesson][1]}</p><button type="button" onClick={() => keep({ known: [...prefs.known, lesson] })}>Got it</button></section>
+          {lesson ? <section key={lesson} className="lesson" aria-labelledby="tip"><h2 id="tip">{LESSONS[lesson][0]}</h2><p>{LESSONS[lesson][1]}</p><button type="button" onClick={() => learn(lesson)}>Got it</button></section>
             : !act && !sealing && g.trialDue ? <section className="lesson"><h2>Trial ball first</h2><p>A free look for {bats ? 'your batter' : 'your bowler'}. It does not count.</p><button type="button" onClick={g.skipTrial}>Skip the trial ball</button></section>
             : !act && s.freeHit ? <p className="tip">Free hit: only a run out counts</p>
             : fresh ? <p className="tip">{two[1] < 0 && !g.match.setup.rules.turns && M.squad(g.match, s.bat).length > 1 ? `Last one in: ${M.batterAt(g.match, s).name}, all alone` : `${M.batterAt(g.match, s).name} bats now`}</p> : null}
@@ -192,11 +198,11 @@ export function GullyApp() {
           </div>
         </div>}
 
-        {show === 'pass' && <main id="card" className="sheet gd-sheet passing"><p className="line">Give the phone to</p><h1>{g.pass.name}</h1><p>{g.pass.why}</p><button ref={go} type="button" className="main" onClick={() => { sound.wake(); setAim(0); setBanner(null); g.take(); }}>I am {g.pass.name}</button>{s.phase === 'toss' && <Agreed setup={g.match.setup} change={rethink} />}</main>}
-        {show === 'toss' && <main id="card" className="sheet gd-sheet"><h1>The toss</h1>{(k => (g.people(s.tossWon) && M.hands(g.match, s.tossWon, 0) ? <><Coin side={g.match.setup.play === 'versus' ? k : ''} won={s.tossWon === 0} /><p>{k}, your call.</p><div className="two"><button type="button" className="main" onClick={() => { sound.wake(); g.choose(true); }}>Bat first</button><button type="button" className="main alt" onClick={() => { sound.wake(); g.choose(false); }}>Bowl first</button></div></>
+        {show === 'pass' && <main id="card" className="sheet gd-sheet passing" tabIndex={-1}><p className="line">Give the phone to</p><h1>{g.pass.name}</h1><p>{g.pass.why}</p><button ref={go} type="button" className="main" onClick={() => { sound.wake(); setAim(0); setBanner(null); g.take(); }}>I am {g.pass.name}</button>{s.phase === 'toss' && <Agreed setup={g.match.setup} change={rethink} />}</main>}
+        {show === 'toss' && <main id="card" className="sheet gd-sheet" tabIndex={-1}><h1>The toss</h1>{(k => (g.people(s.tossWon) && M.hands(g.match, s.tossWon, 0) ? <><Coin side={g.match.setup.play === 'versus' ? k : ''} won={s.tossWon === 0} /><p>{k}, your call.</p><div className="two"><button type="button" className="main" onClick={() => { sound.wake(); g.choose(true); }}>Bat first</button><button type="button" className="main alt" onClick={() => { sound.wake(); g.choose(false); }}>Bowl first</button></div></>
           : <><Coin side={g.match.setup.play === 'versus' ? k : ''} won={s.tossWon === 0} /><p>{k} will {g.theyBat ? 'bat' : 'bowl'} first, so {g.match.setup.play === 'solo' ? 'you' : side(1 - s.tossWon)} {g.theyBat ? 'bowl' : 'bat'}.</p><button type="button" className="main" onClick={() => { sound.wake(); g.choose(); }}>{g.theyBat ? 'Set the field' : 'Pad up'}</button></>))(M.squad(g.match, s.tossWon)[0].name)}<Agreed setup={g.match.setup} change={rethink} /></main>}
-        {show === 'bowler' && <main id="card" className="sheet gd-sheet"><h2>{g.match.setup.play === 'solo' ? 'Who bowls this over?' : `${side(1 - s.bat)}: who bowls this over?`}</h2><div className="bowlers">{M.squad(g.match, 1 - s.bat).slice(0, g.match.setup.size).map((p, k) => { const f = M.figures(g.match)[1 - s.bat][k], last = !M.canBowl(g.match, s).includes(k); return <button key={k} type="button" disabled={last} onClick={() => { sound.wake(); g.bowler(k); }}><b>{p.name}</b><span>{M.BOWLS[p.bowl]}{p.hand === 'L' ? ', left arm' : ''}</span><small>{last ? 'Bowled the last over' : f.bowled ? `${f.took} for ${f.given}, ${many(f.bowled, 'ball')}` : 'Fresh'}</small></button>; })}</div></main>}
-        {show === 'break' && <main id="card" className="sheet gd-sheet"><h1>{many(need, 'run')} to win</h1><p>{side(1 - s.bat)} made {s.score[1 - s.bat].runs}. {side(s.bat)} has {many(left, 'ball')} to get there.</p><Table g={g} side={1 - s.bat} title={side(1 - s.bat)} /><button type="button" className="main" onClick={() => { sound.wake(); setBegun('second'); }}>{g.match.setup.play === 'versus' || g.people(s.bat) ? 'Start the chase' : 'Defend it'}</button><p className="note">Saved. You can close the page and carry on later.</p></main>}
+        {show === 'bowler' && <main id="card" className="sheet gd-sheet" tabIndex={-1}><h2>{g.match.setup.play === 'solo' ? 'Who bowls this over?' : `${side(1 - s.bat)}: who bowls this over?`}</h2><div className="bowlers">{M.squad(g.match, 1 - s.bat).slice(0, g.match.setup.size).map((p, k) => { const f = M.figures(g.match)[1 - s.bat][k], last = !M.canBowl(g.match, s).includes(k); return <button key={k} type="button" disabled={last} onClick={() => { sound.wake(); g.bowler(k); }}><b>{p.name}</b><span>{M.BOWLS[p.bowl]}{p.hand === 'L' ? ', left arm' : ''}</span><small>{last ? 'Bowled the last over' : f.bowled ? `${f.took} for ${f.given}, ${many(f.bowled, 'ball')}` : 'Fresh'}</small></button>; })}</div></main>}
+        {show === 'break' && <main id="card" className="sheet gd-sheet" tabIndex={-1}><h1>{many(need, 'run')} to win</h1><p>{side(1 - s.bat)} made {s.score[1 - s.bat].runs}. {side(s.bat)} has {many(left, 'ball')} to get there.</p><Table g={g} side={1 - s.bat} title={side(1 - s.bat)} /><button type="button" className="main" onClick={() => { sound.wake(); setBegun('second'); }}>{g.match.setup.play === 'versus' || g.people(s.bat) ? 'Start the chase' : 'Defend it'}</button><p className="note">Saved. You can close the page and carry on later.</p></main>}
         {show === 'result' && <Result {...{ g, side, again, breakTie }} change={rethink} />}
 
         {paused && <Pause {...{ prefs, keep, carryOn, leave }} setup={g.match.setup} />}
@@ -221,7 +227,7 @@ function Table({ g, side, title }) {
 }
 function Result({ g, side, again, change, breakTie }) {
   const { s, match } = g, { setup } = match, tie = s.result.winner === null && setup.rules.super, w = s.result.winner, star = useMemo(() => M.star(match), [match]), [open, setOpen] = useState(false);
-  return <main id="card" className="sheet gd-sheet done"><h1>{w === null ? 'Match tied' : `${side(w)} ${setup.teams[w].name ? 'win' : 'wins'}`}{match.of && w !== null ? <small> in the super over</small> : null}</h1><p className="line">{w === null ? tie ? 'Same score. One more over each decides it.' : 'Same score. Both captains will claim it for years.' : s.result.text}</p>
+  return <main id="card" className="sheet gd-sheet done" tabIndex={-1}><h1>{w === null ? 'Match tied' : `${side(w)} ${setup.teams[w].name ? 'win' : 'wins'}`}{match.of && w !== null ? <small> in the super over</small> : null}</h1><p className="line">{w === null ? tie ? 'Same score. One more over each decides it.' : 'Same score. Both captains will claim it for years.' : s.result.text}</p>
     <p className="star"><span className="face"><Face p={M.squad(match, star.side)[star.k]} pose="cheer" /></span><span><small>Player of the match</small><b>{star.name}</b>{star.why}</span></p>
     {tie && <button type="button" className="main" onClick={breakTie}>Super over</button>}
     <div className="two"><button type="button" className={tie ? '' : 'main'} onClick={again}>Rematch</button><button type="button" onClick={change}>Change teams or rules</button></div>{setup.common && <p className="note">In a rematch {M.rotate(setup).extra.name} bats for both sides.</p>}

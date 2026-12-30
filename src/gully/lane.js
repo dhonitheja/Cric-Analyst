@@ -72,7 +72,7 @@ function meet(p, q) {
     Returns {path: 30 places a second, end, runs, wicket, boundary, why, who, at, throwTo, dropped, marks: [[time, what, x, y, z, fielder]]}. */
 export function chase(p, v, field, roll, rules) {
   p = [...p]; v = [...v];
-  const path = [], marks = [], beaten = new Set();
+  const path = [], marks = [], beaten = new Map();
   const rubber = rules.ball === 'rubber', up = rubber ? .7 : .56, back = rubber ? -.62 : -.5;
   let t = 0, tips = 0, off = false, dropped = false;
   const spot = q => q.map(n => +n.toFixed(3)), note = (what, ...by) => marks.push([+t.toFixed(3), what, ...spot(p), ...by]);
@@ -82,16 +82,16 @@ export function chase(p, v, field, roll, rules) {
     if (path.length <= t * FRAMES + 1e-9) path.push(spot(p));
     /* fielders first: a catch that is complete counts, whatever the ball would have met next */
     for (let i = 0; i < field.length; i++) {
-      if (beaten.has(i) || p[1] > 2.35) continue;
+      if (t - (beaten.get(i) ?? -9) < 1 || p[1] > 2.35) continue;                 // whoever let it past needs a moment to turn round
       const [x, z] = field[i], gap = Math.hypot(p[0] - x, p[2] - z), wait = i ? .3 : .5, run = Math.max(0, gap - REACH), able = covers(Math.max(0, t - wait));
       if (run > able || (t < wait && gap > .5) || t < .12) continue;
       const pace = Math.hypot(...v), stretch = able > .5 ? run / able : run > 0 ? 1 : gap / REACH * .5;
       if (!tips) {
         if (roll() < clamp((rubber ? .84 : .9) - pace * .016 - stretch * .32, .12, .95)) return done({ wicket: true, how: 'caught', why: off ? 'caught-wall' : 'caught', who: i });
-        note('drop', i); beaten.add(i); dropped = true; v = v.map(m => m * .22); continue;
+        note('drop', i); beaten.set(i, t); dropped = true; v = v.map(m => m * .22); continue;
       }
       if (rules.tip && tips === 1 && !dropped && p[1] > .3 && roll() < clamp(.72 - pace * .018 - stretch * .32, .06, .7)) return done({ wicket: true, how: 'one tip, one hand', why: 'tip', who: i });
-      if (roll() < clamp((pace - 5) * .05 + stretch * .16, 0, .82)) { note('past', i); beaten.add(i); continue; }
+      if (roll() < clamp((pace - 5) * .05 + stretch * .16, 0, .82)) { note('past', i); beaten.set(i, t); continue; }
       const far = Math.min(Math.hypot(p[0], p[2] - WICKET), Math.hypot(p[0], p[2] + WICKET));
       return { ...done({ who: i, why: 'field' }), end: t + (dropped ? 1.25 : .8) + far / 17, throwTo: p[2] > 0 ? WICKET : -WICKET };
     }

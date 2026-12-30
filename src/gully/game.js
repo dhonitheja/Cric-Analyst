@@ -9,18 +9,19 @@ export const ANGLE = 60, SETTLE = 1.9;                                          
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 /** match: from start() or load(). on: {change, ball, over, unsaved, taken}. save: false in a test. */
 export function createGame(match, on = {}, { save = true, lucky } = {}) {
+  const tab = Math.random().toString(36).slice(2); let kept = false, ended = -9;
   let s = M.settle(match), act = null, said = null, told = !save, now = 0, off = false;
   const say = (k, ...x) => on[k]?.(...x), rolls = tag => (lucky ? lucky(tag) : C.dice(M.luck(cur().match, cur().s) ^ tag));
   const cur = () => (act?.trial ? act.trial : { match, s });
   const keep = () => {
     if (!save || off) return;
-    const id = M.keptId(); if (id && id !== match.id && match.kept) { off = true; say('taken'); return; }      // another tab has started a match: that one is not written over
-    if (M.save(match)) match.kept = true; else if (!told) { told = true; say('unsaved'); }
+    if (kept && M.keptBy() !== tab) { off = true; say('taken'); return; }        // another tab plays on, or has started a match: what it keeps is not written over
+    match.tab = tab; if (M.save(match)) kept = true; else if (!told) { told = true; say('unsaved'); }
   };
   const put = m => {
     const c = cur(), next = M.add(c.match, c.s, m); if (next === c.s) return false;
     if (act?.trial) { act.trial.s = next; return true; }
-    s = next; if (s.phase === 'over') match.ended ??= Date.now(); if (!['runup', 'ball'].includes(m.k)) keep(); return true;
+    s = next; if (s.phase === 'over') match.ended ??= Date.now(); if (m.k !== 'runup' && (m.k !== 'ball' || !act.role.bat)) keep(); return true;
   };
   const trialDue = () => s.phase === 'ready' && match.setup.rules.trial && !match.trialled[s.innings];
   /** Whose hands bat and bowl now: a key from M.hands, or null for the computer. */
@@ -42,7 +43,7 @@ export function createGame(match, on = {}, { save = true, lucky } = {}) {
   /* ---------- a ball ---------- */
   /** Starts the run-up. trial: a ball that counts for nothing. */
   function begin(t, trial = false) {
-    if (act || s.phase !== 'ready') return false;
+    if (act || s.phase !== 'ready' || t - ended < .35) return false;             // the second half of a double tap starts nothing
     if (trial && !trialDue()) return false;
     const role = roles(); if (role.bat && role.bowl && !sealed) { if (!sealing) { sealing = { t0: t }; say('change'); } return true; }
     act = { t0: t, calls: [], heard: 0, role }; const secret = sealed; sealed = null;
@@ -55,12 +56,12 @@ export function createGame(match, on = {}, { save = true, lucky } = {}) {
     const c = cur(), d = M.bowl(c.match, c.s, pick, act.role.bowl ? M.ease(match) : undefined); act.d = d;
     if (!put({ k: 'ball', by: 1 - c.s.bat, d })) return false;
     act.rel = Math.max(act.t0 + C.RELEASE, t < act.t0 + C.RELEASE + .1 ? 0 : t); act.f = C.flight(d); act.hit = act.rel + act.f.bat / L.slow(d);
-    if (!act.role.bat) { const c2 = cur(), r = rolls(0x5e7); act.answer = M.pickShot(c2.match, c2.s, d, r); act.r = r; }
+    if (!act.role.bat) { const c2 = cur(), r = rolls(M.ANSWER); act.answer = M.pickShot(c2.match, c2.s, d, r); act.r = r; }
     say('change'); return true;
   }
   function meet(shot) {
-    const c = cur(), out = M.bat(c.match, c.s, c.s.ball, shot); if (!put({ k: 'hit', by: c.s.bat, shot, out })) return false;
-    act.shot = shot; act.out = out; if (!act.role.bat) act.due = M.pickRuns(out, act.r); else if (auto) act.due = M.pickRuns(out, () => .5);
+    const c = cur(), out = M.bat(c.match, c.s, c.s.ball, shot), due = !act.role.bat ? M.pickRuns(out, act.r) : auto ? M.pickRuns(out, () => .5) : null;
+    if (!put({ k: 'hit', by: c.s.bat, shot, out, calls: due ? [...due] : [] })) return false; act.shot = shot; act.out = out; act.due = due; act.met = now;
     say('change'); return true;
   }
   function finish() {
@@ -83,11 +84,11 @@ export function createGame(match, on = {}, { save = true, lucky } = {}) {
       const tl = t - act.hit; while (act.due?.length && tl >= act.due[0] && act.due[0] < act.out.end) act.calls.push(act.due.shift());
       if (tl > act.out.end + .1) finish();
     }
-    if (act?.done && t > act.done + SETTLE) { act = null; settleDown(); say('change'); }
+    if (act?.done && t > act.done + SETTLE) { act = null; ended = t; settleDown(); say('change'); }
   }
   /** The bowler lets go. t: when the finger went down. */
   function release(pick, t) {
-    const from = sealing ?? act; if (!from || from.d || (from === act && act.plan)) return false;
+    const from = sealing ?? act; if (!from || from.d || (from === act && act.plan) || (pick && t - from.t0 < .5)) return false;
     const tap = pick ? t - from.t0 - C.CUE : null, ball = { ...(pick ?? { ball: Object.keys(C.BALLS[M.bowlerAt(match, s).bowl])[0], aim: { x: -.2, z: -4.8 } }), tap };
     if (sealing) { sealed = ball; sealing = null; say('change'); return true; }
     act.tap = tap; act.grade = grade(tap, M.ease(match).late); return send(ball, now);
@@ -107,12 +108,14 @@ export function createGame(match, on = {}, { save = true, lucky } = {}) {
     bowler: k => { const ok = s.phase === 'bowler' && !!people(1 - s.bat) && M.canBowl(match, s).includes(k) && put({ k: 'bowler', by: 1 - s.bat, id: k }); if (ok) say('change'); return ok; },
     skipTrial: () => { if (act || sealing || !trialDue()) return; match.trialled[s.innings] = true; keep(); say('change'); },
     /** The player swings. t: when the finger or key went down. angle: degrees from straight, + to the leg side. */
-    swing(type, angle, t) { if (!act?.d || act.out || !act.role.bat || t < act.rel - .05) return false; return meet({ type, angle: clamp(angle, -ANGLE, ANGLE), err: +(t + C.SWING - act.hit).toFixed(4) }); },
+    swing(type, angle, t) { if (!act?.d || act.out || !act.role.bat || t < act.rel - .05 || t + C.SWING < act.hit - .5) return false; return meet({ type, angle: clamp(angle, -ANGLE, ANGLE), err: +(t + C.SWING - act.hit).toFixed(4) }); },
     release,
     /** Calls a run. Only while the ball is in play. */
-    run(t) { if (!act?.out || act.done || !act.role.bat || auto) return false; const tl = t - act.hit, { out } = act; if (!out.path.length || tl < 0 || tl >= (out.boundary || out.wicket ? out.at : out.end)) return false; if (act.calls.length >= 3 || (act.calls.length && tl - act.calls.at(-1) < .25)) return false; act.calls.push(tl); say('change'); return true; },
+    run(t) { if (!act?.out || act.done || !act.role.bat || auto) return false; const tl = t - act.hit, { out } = act; if (!out.path.length || tl < 0 || tl >= (out.boundary || out.wicket ? out.at : out.end)) return false; if (t - act.met < .35 || act.calls.length >= 3) return false;
+      const from = act.calls.reduce((f, c) => Math.max(c, f) + L.RUN, 0); if (act.calls.length && tl < from - L.RUN / 2) return false;      // the next one can be called once this one is half run
+      act.calls.push(tl); const e = cur().match.log.at(-1); if (e.k === 'hit') { e.calls = [...act.calls]; if (!act.trial) keep(); } say('change'); return true; },
     /** Ends the wait after a result at once. */
-    next() { if (act?.done) { act = null; settleDown(); say('change'); } },
+    next() { if (act?.done && now - act.done > .35) { act = null; ended = now; settleDown(); say('change'); } },
     card: () => (s.phase === 'over' ? M.card(match, match.ended ?? match.at) : null),
   };
 }

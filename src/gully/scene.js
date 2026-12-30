@@ -261,6 +261,6 @@ export function buildScene(quality) {
     },
     /** The gate shakes when the ball hits it. */
     rattle: q => { door.position.z = GATE + .03 + (q > 0 && q < .6 ? Math.sin(q * 60) * .03 * (1 - q / .6) : 0); },
-    dispose() { scene.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.bumpMap?.dispose(); m.dispose(); } }); },
+    dispose() { sun.dispose(); scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.bumpMap?.dispose(); m.dispose(); } }); },
   };
 }
