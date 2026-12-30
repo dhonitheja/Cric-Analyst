@@ -105,7 +105,9 @@ body:has(.community) { padding: 0; }
 dialog { margin: auto; overscroll-behavior: contain; width: min(33rem, 100% - 1.5rem); max-height: calc(100dvh - 1.5rem); padding: 1.5rem 1.6rem 1.9rem; border: 2px solid var(--ink); border-radius: 0; background: var(--s1); color: var(--ink2); box-shadow: 0 9px 0 -1px color-mix(in oklab, var(--accent) 38%, var(--s0)), var(--shadow-lg); }
 dialog::backdrop { background: rgb(3 6 14 / .7); }
 dialog[open] { animation: swing .28s cubic-bezier(.2, .8, .2, 1); }
-.dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; } .dialog-head h2 { margin: 0; font-size: 2.1rem; }
+.dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; } .dialog-head h2 { margin: 0; min-width: 0; font-size: clamp(1.5rem, 7vw, 2.1rem); } dialog { overflow-wrap: anywhere; } .dialog-head button { flex: none; }
+/* The bid is in reach of the thumb while the clock runs */
+@media (max-width: 52rem) { .lot .paddle { position: fixed; z-index: 20; inset: auto 1rem calc(var(--bar) + env(safe-area-inset-bottom) + var(--lift) + .6rem); min-height: 56px; } .lot .paddle:disabled { opacity: 1; background: var(--s3); color: var(--ink); border-color: var(--line); } .sale:has(.paddle) { padding-bottom: 5rem; } }
 dialog form { display: grid; gap: 1rem; } dialog label { display: grid; gap: .3rem; font-weight: 600; color: var(--ink); min-width: 0; } dialog select { width: 100%; min-width: 0; }
 dialog .solid[type=submit] { justify-self: start; } dialog .c-card { width: 100%; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }

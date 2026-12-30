@@ -2,7 +2,7 @@
 import { ROOMS } from '../shared/paused.js';
 import { guest, human } from './guest.js';
 import { createClub, createParty, joinClub } from './club.js';
-import { invitationIn } from './invite.js';
+import { invitationFrom } from './invite.js';
 
 let opening;
 /** detectSessionInUrl is off: nobody may sign a friend in to another account with a link. */
@@ -41,7 +41,7 @@ async function made(db, kind) {
   const got = r && await newInvite(r.id); return got?.invite ? { room: r.id, invite: got.invite } : null;
 }
 export const create = (kind, name) => making[kind] ??= safe(async db => { const got = await made(db, kind) ?? await (kind === 'club' ? createClub : createParty)(db, person, { name }).catch(e => { lost[kind] = true; throw e; }); if (got.room) keepInvite(got.room, got.invite); return got; }).finally(() => { delete making[kind]; });
-export const join = (link, name) => safe(async db => { const got = await joinClub(db, person, { link, name }); if (got.room) leads(invitationIn(link.trim().replace(/^[^#]*/, '')), got.room); return got; });
+export const join = (link, name) => safe(async db => { const got = await joinClub(db, person, { link, name }); if (got.room) leads(invitationFrom(link), got.room); return got; });
 /** The room that this browser made or entered with an invitation, or ''. */
 const WENT = 'rooms-went', went = () => { try { return JSON.parse(localStorage.getItem(WENT)) ?? {}; } catch { return {}; } };
 function leads(invite, room) { try { localStorage.setItem(WENT, JSON.stringify({ ...went(), [invite]: room })); } catch { /* they are asked for a name again */ } }

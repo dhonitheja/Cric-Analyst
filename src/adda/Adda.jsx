@@ -20,11 +20,12 @@ import { Logo } from '../shared/Art.jsx';
 import { getMe } from '../shared/me.js';
 import { when } from '../shared/safe.js';
 import { ROOMS } from '../shared/paused.js';
-import { invitationIn, invitationLink } from '../rooms/invite.js';
+import { CUT, cutOff, invitationIn, invitationLink } from '../rooms/invite.js';
 import { PAGES, create, inviteOf, join, keepInvite, kindOf, leaveRoom, myRooms, newInvite, passHost, removeMember, roomOf } from '../rooms/live.js';
 
 const read = ROOMS ? () => /^#room=([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? '' : () => /^#([A-Za-z]{6})$/.exec(location.hash)?.[1].toUpperCase() ?? '';
 const useRoomOf = ROOMS ? useHall : useParty;       // the server's list, or the old way through the host's browser
+const LINK = ROOMS ? '\n\nThe invitation link stops working too. For more friends the host makes a new one, and for a club presses "Invite the club" there again.' : '';
 const LOST = 'Could not reach the server. Try again.';
 const TABS = [['stage', 'Stage', '🔨'], ['memes', 'Memes', '🎭'], ['battle', 'Predict', '🎯'], ['talk', 'Chat', '💬'], ['teams', 'Teams', '📋'], ['fans', 'Fans', '😬'], ['finale', 'Awards', '🏆']];
 const PREFS = 'adda-prefs', prefs = () => { try { return { tone: 'friendly', lang: 'english', mute: false, ...JSON.parse(localStorage.getItem(PREFS)) }; } catch { return { tone: 'friendly', lang: 'english', mute: false }; } };
@@ -32,12 +33,12 @@ const PREFS = 'adda-prefs', prefs = () => { try { return { tone: 'friendly', lan
 /** onKick, onHost: with the server, seats and the host are its business and not an entry on the list. */
 function Guests({ s, me, online, floats, boss, send, onKick, onHost, size, seats = [] }) {
   const [open, setOpen] = useState(false), all = s.order.filter(id => !s.people[id].left), door = seats.filter(p => !all.includes(p.who));      // at the door: they have a seat and can read, but have not said who they are
-  const out = (id, name) => { if (confirm(`Remove ${name} from the party? They cannot come back with this browser.`)) { if (onKick) onKick(id); else send({ k: 'kick', who: id }); } };
+  const out = (id, name) => { if (confirm(`Remove ${name} from the party? They cannot come back with this browser.${LINK}`)) { if (onKick) onKick(id); else send({ k: 'kick', who: id }); } };
   return (
     <section className="hall" aria-labelledby="hall">
       <div className="hall-top"><h2 id="hall">In the hall</h2><p>{online.filter(id => all.includes(id)).length} of {all.length} here{size ? `, ${size - seats.length} seats free` : ''}{door.length > 0 && `, ${door.length} at the door`}</p>{boss && all.length + door.length > 1 && <button type="button" className="quiet" aria-expanded={open} onClick={() => setOpen(o => !o)}>Manage guests</button>}</div>
       <ul className="seats">{all.map(id => <li key={id}><Fan p={s.people[id]} online={online.includes(id)} float={floats.findLast(f => f.by === id)} you={id === me} /></li>)}</ul>
-      {open && <ul className="manage">{all.filter(id => id !== me).map(id => <li key={id}><b>{s.people[id].name}</b><button type="button" onClick={() => send({ k: 'mute', who: id, on: !s.people[id].muted })}>{s.people[id].muted ? 'Let them talk' : 'Mute'}</button><button type="button" className="red" onClick={() => out(id, s.people[id].name)}>Remove</button>{onHost && <button type="button" onClick={() => onHost(id)}>Make host</button>}</li>)}{door.map(p => <li key={p.who}><b>{p.name}</b><span>At the door, and can already read along</span><button type="button" className="red" onClick={() => out(p.who, p.name)}>Remove</button></li>)}</ul>}
+      {open && <ul className="manage">{all.filter(id => id !== me).map(id => <li key={id}><b>{s.people[id].name}</b><button type="button" onClick={() => send({ k: 'mute', who: id, on: !s.people[id].muted })}>{s.people[id].muted ? 'Let them talk' : 'Mute'}</button><button type="button" className="red" onClick={() => out(id, s.people[id].name)}>Remove</button>{onHost && <button type="button" onClick={() => { if (confirm(`Make ${s.people[id].name} the host? You stay in the party.${LINK}`)) onHost(id); }}>Make host</button>}</li>)}{door.map(p => <li key={p.who}><b>{p.name}</b><span>At the door, and can already read along</span><button type="button" className="red" onClick={() => out(p.who, p.name)}>Remove</button></li>)}</ul>}
     </section>
   );
 }
@@ -130,8 +131,8 @@ function Gift({ gift, onPick, onDrop, rooms }) {
     {gift.bad ? <p>The other app sent something without a link. In that app, copy the link, then paste it into Memes or Chat in your party.</p> : <><Meme.Provider value={{ link: none }}><div className="preview"><Media m={gift.media} /></div></Meme.Provider><div className="acts">{list.map(p => <button key={p.code} type="button" onClick={() => onPick(p.code)}>{p.log.findLast(e => e.b.k === 'room')?.b.name ?? p.code}</button>)}</div><p className="fine">{list.length ? 'You add a caption and confirm on the next screen. ' : 'You are not in a party on this device yet. '}Or go in with a code below: the link comes with you.</p></>}</section>;
 }
 export function Adda() {
-  const [code, setCode] = useState(read), [first, setFirst] = useState(null), [gift, setGift] = useState(incoming), books = useBooks(), [mine, setMine] = useState(null), [kit, setKit] = useState(null), [say, setSay] = useState(''), [invited, setInvited] = useState(() => (ROOMS ? invitationIn(location.hash) : null));
-  useEffect(() => { document.documentElement.dataset.theme = 'night'; const on = () => { setCode(read()); if (ROOMS) setInvited(invitationIn(location.hash)); scrollTo(0, 0); }; addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);
+  const [code, setCode] = useState(read), [first, setFirst] = useState(null), [gift, setGift] = useState(incoming), books = useBooks(), [mine, setMine] = useState(null), [kit, setKit] = useState(null), [say, setSay] = useState(() => (ROOMS && cutOff(location.hash) ? CUT : '')), [invited, setInvited] = useState(() => (ROOMS ? invitationIn(location.hash) : null));
+  useEffect(() => { document.documentElement.dataset.theme = 'night'; const on = () => { setCode(read()); if (ROOMS) { setInvited(invitationIn(location.hash)); setSay(cutOff(location.hash) ? CUT : ''); } scrollTo(0, 0); }; addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);
   const go = c => { history.pushState(null, '', c ? `#${ROOMS ? 'room=' : ''}${c}` : location.pathname); setCode(c); setInvited(null); setSay(''); scrollTo(0, 0); };
   useEffect(() => { if (ROOMS && !code) myRooms('party').then(setMine, () => { setMine([]); setSay('Could not reach the server, so your parties are not listed. Check your connection and load the page again.'); }); }, [code]);
   // The same link again, by somebody who has a seat there: straight in

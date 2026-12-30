@@ -36,13 +36,18 @@ export function useRoom(room, { start, step }, onCheer) {
     return () => { over = true; clearTimeout(retry); clearTimeout(drawn); link.current?.close(); link.current = null; };
   }, [room, start, step]);
   /** True when it is on the list. Otherwise the reason is shown. b: an entry, or a function that makes it from the entries there are now. quiet: nobody pressed anything, so nobody is told. */
-  const send = useCallback(async (b, quiet = false) => {
+  const once = useCallback(async (b, quiet) => {
     const l = link.current; if (!l) { tell('Not connected yet. Try again in a moment.'); return false; }
     const body = typeof b === 'function' ? b(entries.current) : b; if (!body) return false;
     setWaiting(n => n + 1); const got = await l.send(body); setWaiting(n => n - 1);
     if (got.how === 'ok' || got.how === 'again') return true;
     if (!quiet) tell(`${got.why ?? WHY[got.how] ?? 'That did not work.'}${got.maybe ? ' The last thing you sent may have arrived: look before you send it again.' : ''}`); return false;
   }, [tell]);
+  // The same thing again while the first is on its way is a double click, not a second order. Both get the one answer
+  const flying = useRef(new Map()), send = useCallback((b, quiet = false) => {
+    const key = typeof b === 'function' ? b : JSON.stringify(b), all = flying.current; if (!all.has(key)) all.set(key, once(b, quiet).finally(() => all.delete(key)));
+    return all.get(key);
+  }, [once]);
   const { people, host, size, banned } = info ?? NONE;
   useEffect(() => { if (me && host && host !== me) keepInvite(room, ''); }, [room, me, host]);      // the link ended with my turn as host
   return { s: v.s, me, people, host, size, banned, boss: !!me && host === me, online: people.filter(p => p.here).map(p => p.who), line, ready, ahead, note, tell, waiting, send, here: () => link.current?.here(), kind: info?.kind };

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SHORT } from '../analyst/helpers.js';
 import { create, inviteOf, join, keepInvite, kindOf, leaveRoom, myRooms, newInvite, PAGES, passHost, removeMember } from '../rooms/live.js';
-import { CLUB_NAME, invitationIn, invitationLink } from '../rooms/invite.js';
+import { CLUB_NAME, CUT, cutOff, invitationIn, invitationLink } from '../rooms/invite.js';
 import { useRoom } from '../rooms/useRoom.js';
 import { Archive } from '../shared/Archive.jsx';
 import { BadgeArt, Jersey } from '../shared/Art.jsx';
@@ -28,6 +28,7 @@ const read = () => { try { return decodeURIComponent(location.hash.slice(1)); } 
 const roomIn = hash => /^room=([0-9a-f-]{36})$/.exec(hash)?.[1] ?? '', isTalk = h => h === 'pavilion' || /^[mp]-/.test(h);
 const TABS = [['', 'Clubhouse'], ['pavilion', 'Talk'], ['adda', 'Auction Adda'], ['auction', 'Mock Auction'], ['predict', 'Predictions'], ['analyst', 'Beat the Analyst']];
 const KIND = { start: fold([]), step: (c, e) => step(c, e, null) };
+const SOME = { pattern: '.*\\S.*', title: 'At least one letter' };       // for a name: not only spaces
 const people = n => `${n} ${n === 1 ? 'player' : 'players'}`;
 
 /** A button that does one thing at a time. A second press while it works is not a second order. */
@@ -54,7 +55,7 @@ function useClubRoom(room, players) {
 
 /* ---------- starting and joining ---------- */
 function Person({ value: { name, team }, set }) {
-  return <div className="pair"><label>Your name<input required maxLength={LIMIT.name} autoComplete="nickname" placeholder="As it goes on the shirt" value={name} onChange={e => set({ name: e.target.value })} /></label>
+  return <div className="pair"><label>Your name<input required {...SOME} maxLength={LIMIT.name} autoComplete="nickname" placeholder="As it goes on the shirt" value={name} onChange={e => set({ name: e.target.value })} /></label>
     <label>Your shirt<select value={team} onChange={e => set({ team: e.target.value })}>{Object.entries(SHORT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label></div>;
 }
 const usePerson = () => { const me = useMe(), [p, setP] = useState({ name: me.name, team: me.team || 'mi' }); return [p, part => setP(x => ({ ...x, ...part })), () => { setMe({ name: p.name.trim() }); pickTeam(p.team); }]; };
@@ -75,7 +76,7 @@ function CreateClub({ onIn }) {
       <form className="pass" aria-label="Create Club" onSubmit={async e => { e.preventDefault(); if (busy || !c.name.trim() || !p.name.trim()) return; setBusy(true); setSay(''); keep(); const got = await create('club', p.name); setBusy(false); if (got.say) setSay(got.say); else onIn(got.room, { k: 'club', ...c, name: c.name.trim() }); }}>
         <fieldset disabled={busy}>
           <legend className="sr-only">Your club</legend>
-          <label>Club name<input required maxLength={CLUB_NAME} placeholder="Block C Cricket Board" autoComplete="off" value={c.name} onChange={e => set({ name: e.target.value })} /></label>
+          <label>Club name<input required {...SOME} maxLength={CLUB_NAME} placeholder="Block C Cricket Board" autoComplete="off" value={c.name} onChange={e => set({ name: e.target.value })} /></label>
           <Colours value={c} set={set} /><Person value={p} set={setP} />
           {say && <p role="alert">{say}</p>}
           <button className="btn red" type="submit">{busy ? 'Opening the club\u2026' : 'Create the club'}</button>
@@ -88,7 +89,7 @@ function CreateClub({ onIn }) {
 }
 
 function JoinClub({ hash, onIn }) {
-  const invited = invitationIn(`#${hash}`), [link, setLink] = useState(invited ? location.href : ''), [p, setP, keep] = usePerson(), [say, setSay] = useState(''), [busy, setBusy] = useState(false);
+  const invited = invitationIn(`#${hash}`), [link, setLink] = useState(invited ? location.href : ''), [p, setP, keep] = usePerson(), [say, setSay] = useState(() => (cutOff(`#${hash}`) ? CUT : '')), [busy, setBusy] = useState(false);
   return (
     <div className="clubdoor">
       <form className="pass" aria-label="Join Club" onSubmit={async e => { e.preventDefault(); if (busy || !p.name.trim()) return; setBusy(true); setSay(''); keep(); const got = await join(link, p.name); if (got.say) { setBusy(false); setSay(got.say); } else onIn(got.room); }}>
@@ -137,7 +138,7 @@ function Home({ C, onLeave, onEdit }) {
       </section>
       <div className="spread">
         <section aria-labelledby="invite"><h2 id="invite">Invite friends</h2>
-          {boss ? <Invite room={code} full={!free} onNote={tell} text={`Join ${name} on Gully Cric. No sign-up, just your name.`} /> : <p>{captain ? `${club.members[host]?.name ?? captain.name} is the captain and has the invitation link.` : 'The captain has the invitation link.'} Ask them to send it on.</p>}</section>
+          {boss ? <Invite room={code} full={!free} onNote={tell} text={`Join ${name} on Gully Cric. No sign-up, just your name.`} /> : <p>{captain ? `${club.members[host]?.name ?? captain.name} is the captain and can invite friends.` : 'The captain can invite friends.'} Ask them for a link.</p>}</section>
         <section aria-labelledby="club-settings"><h2 id="club-settings">The club</h2>
           <div className="btns">{boss && <button type="button" className="btn line" onClick={onEdit}>Change name or flag</button>}{!boss && captain && !captain.here && <Do className="btn line" run={() => act(async () => { const got = await passHost(code, me); if (got.why) tell('The captain was here in the last 30 days. After that, anybody in the club can take over.'); return {}; })}>Take over as captain</Do>}<button type="button" className="btn line" onClick={onLeave}>Leave the club</button></div>
           <p className="fine">The club is kept on this site&rsquo;s server. Only its members can read it, and it is deleted twelve months after anybody last used it.</p></section>
@@ -153,27 +154,33 @@ function Home({ C, onLeave, onEdit }) {
 
 /** Watch parties of this club: the ones friends have opened, and a new one. */
 function ClubAdda({ C }) {
-  const { club, me, send, code } = C, halls = club.halls.filter(h => Date.now() - h.at < DAY * 36e5).reverse(), [mine, setMine] = useState([]), [say, setSay] = useState(''), player = useMe();
-  useEffect(() => { myRooms('party').then(l => setMine(l.filter(p => p.mine && inviteOf(p.id, DAY))), () => {}); }, [code]);
+  const [dead, setDead] = useState([]), { club, me, send, code } = C, halls = club.halls.filter(h => Date.now() - h.at < DAY * 36e5 && !dead.includes(h.invite)).reverse(), [mine, setMine] = useState([]), [say, setSay] = useState(''), player = useMe();
+  useEffect(() => { myRooms('party').then(l => setMine(l.filter(p => p.mine).slice(0, 3)), () => {}); }, [code]);
   const told = new Set(halls.map(h => h.invite)), rest = mine.filter(p => !told.has(inviteOf(p.id, DAY)));
+  // Straight in, with the name they have here. A link that no longer works says so before anybody fills anything in, and goes
+  const enter = async h => { setSay(''); const got = await join(`#invite=${h.invite}`, player.name || 'Guest'); if (got.room) { location.href = `${PAGES.party}#room=${got.room}`; return; } setSay(got.say); if (got.why === 'gone') setDead(l => [...l, h.invite]); };
+  const invite = async p => {
+    setSay(''); let link = inviteOf(p.id, DAY); try { if (!link) link = (await newInvite(p.id)).invite; } catch { /* below */ }
+    if (link) await send({ k: 'hall', invite: link, hall: p.id, name: p.body.name ?? 'Auction Adda' }); else setSay('That did not work. You may not be the host any more, or the server could not be reached.');
+  };
   const start = async () => {
     setSay(''); const got = await create('party', player.name || 'Host'); if (got.say) { setSay(got.say); return; }
-    await send({ k: 'hall', invite: got.invite, name: `${club.name || 'Club'} auction night`.slice(0, LIMIT.title) }); location.href = `${PAGES.party}#room=${got.room}`;
+    await send({ k: 'hall', invite: got.invite, hall: got.room, name: `${club.name || 'Club'} auction night`.slice(0, LIMIT.title) }); location.href = `${PAGES.party}#room=${got.room}`;
   };
   return (
     <>
       <div className="lead"><h1>Auction Adda</h1><p>Watch the real IPL auction together. Up to twenty friends, sealed predictions, and a record of everybody&rsquo;s big talk.</p></div>
       {say && <p className="slip" role="alert">{say}</p>}
-      {halls.length > 0 ? <ul className="halls">{halls.map(h => <li key={h.invite}><p><b>{h.name}</b><small>{h.by === me ? 'You opened it' : `${club.members[h.by]?.name ?? 'A friend'} opened it`}, {when(h.at)}</small></p><a className="btn red" href={`${PAGES.party}#invite=${h.invite}`}>Go in</a></li>)}</ul> : <p>Nobody has opened a hall in the last day.</p>}
+      {halls.length > 0 ? <ul className="halls">{halls.map(h => <li key={h.invite}><p><b>{h.name}</b><small>{h.by === me ? 'You opened it' : `${club.members[h.by]?.name ?? 'A friend'} opened it`}, {when(h.at)}</small></p><Do className="btn red" run={() => enter(h)}>Go in</Do></li>)}</ul> : <p>Nobody has opened a hall in the last day.</p>}
       <div className="btns"><Do className="btn" run={start}>Open a hall and invite the club</Do></div>
-      {rest.length > 0 && <section><h2>Halls you host</h2><ul className="halls">{rest.map(p => <li key={p.id}><p><b>{p.body.name ?? 'Unnamed hall'}</b><small>{people(p.people)} inside</small></p><Do className="btn line" run={() => send({ k: 'hall', invite: inviteOf(p.id, DAY), name: p.body.name ?? 'Auction Adda' })}>Invite the club</Do></li>)}</ul></section>}
+      {rest.length > 0 && <section><h2>Halls you host</h2><ul className="halls">{rest.map(p => <li key={p.id}><p><b>{p.body.name ?? 'Unnamed hall'}</b><small>{people(p.people)} inside</small></p><Do className="btn line" run={() => invite(p)}>Invite the club</Do></li>)}</ul></section>}
       <p className="fine">This is the watch party. To buy a team yourself, with play money, open Mock Auction.</p>
     </>
   );
 }
 
 function Inside({ room, first, onFirst, hash, data, photos, players, mine, open, onGone, onNew }) {
-  const C = useClubRoom(room, players), { club, me, send, line, boss, ready, size } = C, [dialog, setDialog] = useState(''), [edit, setEdit] = useState({}), tab = isTalk(hash) ? 'pavilion' : TABS.some(([k]) => k === hash) ? hash : '';
+  const C = useClubRoom(room, players), { club, me, send, line, boss, ready, size } = C, [dialog, setDialog] = useState(''), [edit, setEdit] = useState({}), [long, setLong] = useState(false), tab = isTalk(hash) ? 'pavilion' : TABS.some(([k]) => k === hash) ? hash : '';
   useEffect(() => { if (first && ready && line === 'live' && boss && C.mine && !club.name) send(first).then(ok => ok && onFirst()); }, [first, ready, line, boss, !!C.mine, club.name]);
   const names = Object.fromEntries(mine.map(c => [c.id, c.body.name])), token = boss ? inviteOf(room, WEEK) : '', shared = { ...C, all: mine.map(c => c.id), open, invite: token && invitationLink(location.href, token) };
   const nav = <nav className="dug-tabs" aria-label="Club">{TABS.map(([k, l]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>;
@@ -185,10 +192,11 @@ function Inside({ room, first, onFirst, hash, data, photos, players, mine, open,
       {line === 'elsewhere' && <p className="slip" role="status">You have this club open in another window, so this one only shows it. <button type="button" className="btn line" onClick={C.here}>Use it here</button></p>}
     </>
   );
+  useEffect(() => { const t = setTimeout(() => setLong(true), 6000); return () => clearTimeout(t); }, []);
   useEffect(() => { document.title = `${club.name || 'Your club'} · Gully Cric`; }, [club.name]);
   useEffect(() => { const at = document.querySelector('.dug-tabs [aria-current]'), bar = at?.parentElement; if (bar) bar.scrollLeft = at.offsetLeft - bar.offsetLeft - (bar.clientWidth - at.offsetWidth) / 2; }, [tab, ready, !!data]);      // a phone does not show all of them
   if (line === 'closed') return <main id="main" className="page dugout"><h1>You are not in this club any more</h1><p>You left, the captain removed you, or the club was deleted after a year without visitors.</p><button type="button" className="btn red" onClick={onGone}>Back to Community</button></main>;
-  if (!data || !ready || !C.mine) return <main id="main" className="page dugout"><p role="status">{C.note || (line === 'connecting' ? 'Walking to the clubhouse\u2026' : 'Hanging up your shirt\u2026')}</p></main>;
+  if (!data || !ready || !C.mine) return <main id="main" className="page dugout"><p role="status">{C.note || (line === 'connecting' ? 'Walking to the clubhouse\u2026' : 'Hanging up your shirt\u2026')}</p>{long && <p>This takes longer than usual. Check your connection: the page keeps trying by itself.</p>}</main>;
   if (tab === 'pavilion') return <main id="main" className="community">{nav}<div className="over-talk">{notes}</div><Rooms data={data} photos={photos} club={club} me={me} asked={hash} go={go} send={send} captain={boss} privacy="Only members of this club can read this. The captain can delete messages." /></main>;
   return (
     <main id="main" className="page dugout">
@@ -203,7 +211,7 @@ function Inside({ room, first, onFirst, hash, data, photos, players, mine, open,
           : tab === 'auction' ? <Auctions data={data} photos={photos} players={C.players} club={club} me={me} online={C.online} send={send} onChair={chair} />
             : tab === 'adda' ? <ClubAdda C={C} />
               : <Home C={C} onLeave={() => setDialog('leave')} onEdit={() => { setEdit({ name: club.name, flag: club.flag, colour: club.colour }); setDialog('edit'); }} />}
-      {dialog === 'edit' && <Dialog title="Name and flag" onClose={() => setDialog('')}><form onSubmit={async e => { e.preventDefault(); if (await send({ k: 'club', ...edit })) setDialog(''); }}><label>Club name<input required maxLength={CLUB_NAME} value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></label><Colours value={edit} set={part => setEdit(x => ({ ...x, ...part }))} /><button className="btn" type="submit">Hoist it</button></form></Dialog>}
+      {dialog === 'edit' && <Dialog title="Name and flag" onClose={() => setDialog('')}><form onSubmit={async e => { e.preventDefault(); if (await send({ k: 'club', ...edit })) setDialog(''); }}><label>Club name<input required {...SOME} maxLength={CLUB_NAME} value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></label><Colours value={edit} set={part => setEdit(x => ({ ...x, ...part }))} /><button className="btn" type="submit">Hoist it</button></form></Dialog>}
       {dialog === 'leave' && <Dialog title={`Leave ${club.name || 'the club'}?`} onClose={() => setDialog('')}><p>Your seat is free for somebody else. What you wrote stays. To come back you need a new link{boss && C.people.length > 1 ? ', and the player who has been here longest becomes captain' : ''}.</p><Do className="btn red" run={async () => { try { await leaveRoom(room); keepInvite(room, ''); onGone(); } catch { setDialog(''); C.tell('Could not reach the server. Try again.'); } }}>Leave the club</Do></Dialog>}
     </main>
   );
@@ -239,7 +247,7 @@ export function Clubhouse() {
   useEffect(() => { const id = roomIn(hash); if (id) open(id); }, [hash, open]);
   /** In. Somebody may have pasted the link of an auction party here: that has its own page. */
   const entered = async (id, club) => { try { const kind = club ? 'club' : await kindOf(id); if (kind === 'party') { location.href = `${PAGES.party}#room=${id}`; return; } } catch { /* it opens and says so itself */ } setFirst(club ?? null); history.replaceState(null, '', location.pathname + location.search); open(id); };
-  const door = hash === 'create' ? 'create' : hash === 'join' || invitationIn(`#${hash}`) ? 'join' : '', front = hash === 'clubs' || !room;
+  const door = hash === 'create' ? 'create' : hash === 'join' || hash.startsWith('invite=') ? 'join' : '', front = hash === 'clubs' || !room;
   return (
     <>
       <Chrome page="community" />

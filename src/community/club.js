@@ -40,7 +40,7 @@ function step(c, { a: by, b, at, n, host }, players) {
   }
   if (!me || me.left) return c;                                                            // say who you are first
   if (b.k === 'club') return !c.founder || by === c.founder ? { ...c, founder: by, name: clean(b.name, LIMIT.title) || c.name, ...(pick(b.flag, FLAGS) && { flag: b.flag }), ...(pick(b.colour, PAINTS.length) && { colour: b.colour }) } : c;
-  if (b.k === 'hall') return /^[0-9a-f]{32}$/.test(b.invite) && clean(b.name, LIMIT.title) ? { ...c, halls: [...c.halls.slice(-4), { by, at, name: clean(b.name, LIMIT.title), invite: b.invite }] } : c;
+  if (b.k === 'hall') return /^[0-9a-f]{32}$/.test(b.invite) && clean(b.name, LIMIT.title) ? { ...c, halls: [...c.halls.filter(h => !b.hall || h.hall !== b.hall).slice(-4), { by, at, name: clean(b.name, LIMIT.title), invite: b.invite, hall: clean(b.hall, 36) }] } : c;
   if (b.k === 'leave') return { ...c, members: { ...c.members, [by]: { ...me, left: true } } };
   const inRoom = fn => { const list = c.rooms[b.room] ?? [], next = fn(list); return next === list ? c : { ...c, rooms: { ...c.rooms, [b.room]: next } }; };
   const change = fn => inRoom(l => (l.some(m => m.id === b.id) ? l.map(m => (m.id === b.id ? fn(m) : m)) : l));
