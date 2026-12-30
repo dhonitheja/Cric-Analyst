@@ -100,7 +100,7 @@ The site is called Guly Cric. Saved data, the match link's salt, the repository 
 
 - `public/logo.svg` is the only copy of the logo: a bat, a tennis ball and a wicket made of bricks. The menu, the browser tab, the loading screen and the share pictures all use it. `icon-192.png` (iPhone home screen) and `preview.jpg` (link previews) are pictures of it, so make them again if it changes.
 - Page titles and posters use Shrikhand (SIL Open Font License), from sign painting in Gujarat. Newspapers use Fraunces, everything small Barlow and Inter.
-- Link previews need a full address, so the eight pages name the Vercel site in `og:image`. Change it there if the main address changes.
+- Link previews need a full address, so seven pages name the Vercel site in `og:image`. Change it there if the main address changes.
 
 ## Community (`community.html`)
 

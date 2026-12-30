@@ -20,7 +20,7 @@ Give it an IPL squad and it picks the best team it can: the playing XI, the Impa
 
 ### Play and meet friends
 
-- **A short match in 3D**, against the computer or a friend online: two overs, a super over, gully cricket, a best of three, or practice in the nets.
+- **A short match in 3D**, against the computer (friends online are paused for now): two overs, a super over, gully cricket, a best of three, or practice in the nets.
 - **Community**, private clubs for friends (paused for now, the page shows what is coming): chat, stickers, predictions on real IPL matches, leagues, mock auctions, badges and rivalries.
 - **Auction Adda** (paused for now), a watch party for the real IPL auction. Join with a six-letter code, seal your predictions before each sale, react, roast and collect awards. The host enters each sale, and a rehearsal with made-up players is always labelled.
 - **Meme Dugout**, inside Auction Adda. Share Instagram, X, YouTube and GIF links that play in their own official players, make memes, and hold 60-second meme battles.

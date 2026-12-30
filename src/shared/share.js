@@ -64,7 +64,7 @@ export async function poster(m, { style = 'paper', shape = 'story', shirts = [],
     rule(y + 4, 5); rule(y + 13, 2);
     c.font = '500 25px Inter'; c.textAlign = 'left'; c.fillText(date, pad, y + 48); c.textAlign = 'right'; c.fillText(`${GAMES[m.mode].name}. Price: one chai`, W - pad, y + 48); rule(y + 64, 2);
     y += tall ? 104 : 80; c.fillStyle = '#c53524'; y = fit(c, 'Breaking news', W / 2, y, w, { max: tall ? 60 : 40, lines: 1, font: '700 #px Barlow', center: true }) + (tall ? 14 : 4);
-    c.fillStyle = ink; y = fit(c, `${page.head}.`, W / 2, y, w, { max: tall ? 132 : 84, lines: tall ? 3 : 2, font: '900 #px Fraunces', center: true, gap: 1 }) + (tall ? 22 : 8);
+    c.fillStyle = ink; y = fit(c, `${page.head}.`, W / 2, y, w, { max: tall ? 132 : 84, lines: tall ? 3 : 2, font: '900 #px Fraunces', center: true, gap: 1.03 }) + (tall ? 22 : 8);
     c.fillStyle = '#3f382b'; y = fit(c, page.deck, W / 2, y, w - 60, { max: tall ? 44 : 32, lines: 3, font: '500 #px Inter', center: true, gap: 1.3 }) + (tall ? 30 : 12);
     const foot = H - (tall ? 130 : 78), said = tall ? [`Player of the match: ${top.name}, ${top.why}`, ...notes].map(t => `${t}.`) : [];
     const box = Math.max(tall ? 250 : 150, Math.min(tall ? 430 : 270, foot - y - (tall ? 44 + 168 + 14 + said.length * 62 : 30 + 132)));      // the drawing gives way to a long headline

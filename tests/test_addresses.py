@@ -11,6 +11,14 @@ def test_an_old_link_still_opens_and_its_code_leaves_the_part_servers_see(tmp_pa
     assert r["fresh"] == ["", "#room=QWERTY", "Strategic timeout!"] and r["plain"][:2] == ["?mode=super", ""] and r["once"]
 
 
+def test_skipping_the_menu_keeps_the_address_and_what_it_opened(tmp_path):
+    r = drive(tmp_path, r"""
+      const skip = async a => { await cmd('Page.navigate', { url: 'about:blank' }); await cmd('Page.navigate', { url: site + '/' + a }); await until(`document.querySelector('.chrome .skip') && document.querySelector('main h1')`);
+        await js(`window.was = [location.hash, document.querySelector('main h1').innerText]; document.querySelector('.chrome .skip').click()`); await nap(300); return js(`return [location.hash === was[0], document.querySelector('main h1').innerText === was[1], document.activeElement.id]`); };
+      out.create = await skip('community.html#create'); out.invited = await skip('community.html#invite=' + 'ab'.repeat(16)); out.party = await skip('auction-adda.html#QWERTY');""")
+    assert r == {k: [True, True, "main"] for k in ("create", "invited", "party")}
+
+
 def test_the_heading_comes_before_the_data_and_the_names_wait_for_the_ground(tmp_path):
     r = drive(tmp_path, r"""
       // the data and the graphics programs arrive only when the test says so

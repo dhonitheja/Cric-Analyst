@@ -17,7 +17,7 @@ export function Closed() {
       <main id="main" className="lobby closed">
         <section className="marquee">
           <div className="marquee-text"><h1>Auction Adda</h1><p className="pitch">Watch the real IPL auction with friends. Shout at the screen together.</p></div>
-          <Hammer swing />
+          <Hammer className="swing" />
         </section>
         <div className="tape-in"><Notice>{guest ? 'Your invitation is fine, but the hall is shut for now. ' : ''}Nobody can start or join a party. Your old parties are still here to read.{incoming ? ' The link you shared was not sent to anyone.' : ''}</Notice></div>
         <div className="doors">

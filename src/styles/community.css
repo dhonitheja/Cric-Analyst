@@ -165,5 +165,5 @@ dialog .tick { display: flex; align-items: center; gap: .5rem; min-height: 44px;
 #my-clubs { margin-top: 3.5rem; scroll-margin-top: 5rem; } .way-back a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 /* Create Club and Join Club */
 .clubdoor { display: grid; grid-template-columns: minmax(0, 32rem) minmax(0, 1fr); gap: 2.5rem 4rem; align-items: start; margin-top: 1.8rem; } .clubdoor h2 { font-size: 1.8rem; } .clubdoor li { margin-bottom: .6rem; max-width: 52ch; }
-.dugout form.pass { gap: 0; background: var(--s1); border: 2px solid var(--ink); box-shadow: 7px 7px 0 #c53524; } .pass-state { margin: 0; padding: .8rem 1.3rem; background: #063e31; color: #fcf6e7; } .pass fieldset { display: grid; gap: 1.1rem; padding: 1.4rem 1.3rem 1.6rem; min-width: 0; } .pass .btn { justify-self: start; } .pass input::placeholder { color: var(--ink3); opacity: 1; }
+.dugout form.pass { gap: 0; background: var(--s1); border: 2px solid var(--ink); box-shadow: 7px 7px 0 #c53524; } .pass-state { margin: 0; padding: .8rem 1.3rem; background: #063e31; color: #fcf6e7; } .pass fieldset { display: grid; gap: 1.1rem; padding: 1.4rem 1.3rem 1.6rem; min-width: 0; } .pass .btn { justify-self: start; }
 @media (max-width: 52rem) { .clubdoor { grid-template-columns: minmax(0, 1fr); } }

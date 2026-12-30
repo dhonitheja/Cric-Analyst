@@ -1,6 +1,7 @@
 /* Tries src/rooms on a test project. Never built: vite.config.js does not list it. */
 import { createClient } from '@supabase/supabase-js';
-import { guest, human, invitationIn, invitationLink } from '../src/rooms/guest.js';
+import { guest, human } from '../src/rooms/guest.js';
+import { invitationIn, invitationLink } from '../src/rooms/invite.js';
 import { openRoom } from '../src/rooms/room.js';
 
 const { VITE_ROOMS_URL: url, VITE_ROOMS_KEY: key, VITE_TURNSTILE_SITEKEY: sitekey } = import.meta.env, $ = id => document.getElementById(id);

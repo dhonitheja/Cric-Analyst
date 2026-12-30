@@ -25,12 +25,12 @@ html:not(:has(.game, .community)) { scrollbar-gutter: stable; }
 @keyframes roll { from { transform: translateX(-2rem); } to { transform: translateX(101vw); } } @keyframes turn { to { rotate: 1500deg; } }
 .tabbar, .sheet-up { display: none; }
 @media (max-width: 62rem) {
-  :root { --bar: 4rem; }
+  :root { --bar: 4rem; scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom) + var(--lift)); }
   .menu-bar { display: none; } .top { justify-content: flex-end; gap: .3rem; padding: .3rem .9rem; } .top .brand { margin-right: auto; }
   .you span { display: none; } .you { justify-content: center; min-width: 44px; }
   .tabbar { position: fixed; z-index: 21; inset: auto 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); height: calc(var(--bar) + env(safe-area-inset-bottom) + var(--lift)); padding-bottom: calc(env(safe-area-inset-bottom) + var(--lift)); background: var(--s1); border-top: 2px solid var(--ink); }
   .tabbar :is(a, button) { display: grid; place-content: center; justify-items: center; gap: .2rem; color: var(--ink2); text-decoration: none; font: 600 .82rem/.95 var(--sport); text-align: center; min-width: 0; }
-  .tabbar [aria-current], .tabbar [aria-expanded=true] { color: var(--brand); box-shadow: inset 0 4px 0 var(--brand); }
+  .tabbar span { width: min-content; } .tabbar [aria-current], .tabbar [aria-expanded=true] { color: var(--brand); box-shadow: inset 0 4px 0 var(--brand); }
   .tabbar .big .icon { width: 2.1rem; height: 2.1rem; padding: .35rem; margin: -.35rem 0; background: var(--red); color: #fff; border-radius: 50%; } [data-theme=night] .tabbar .big .icon { color: #1a0a00; }
   .sheet-up { display: block; position: fixed; z-index: 21; inset: auto 0 calc(var(--bar) + env(safe-area-inset-bottom) + var(--lift)); padding: .8rem; border-width: 2px 0 0; animation: rise .2s; }
   body.playing :is(.tabbar, .sheet-up) { display: none; }
@@ -107,7 +107,7 @@ html:not(:has(.game, .community)) { scrollbar-gutter: stable; }
   .clothesline { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem .3rem; } .street svg { height: 15rem; } .street { margin-top: .5rem; }
   .btns .btn { flex: 1 1 100%; } .street-score { font-size: .82rem; white-space: normal; width: max-content; max-width: 94%; text-align: center; }
 }
-@media (max-width: 30rem) { .index { columns: 1; } .book :is(th, td) { padding: .5rem; font-size: .9rem; } .nothing { grid-template-columns: 5.5rem 1fr; } .slip { padding: 1.2rem 1rem; } .top .brand { font-size: 1.2rem; } }
+@media (max-width: 30rem) { .index { columns: 1; } .book :is(th, td) { padding: .5rem; font-size: .9rem; } .nothing { grid-template-columns: 5.5rem 1fr; } .page .nothing h1 { font-size: 8.6vw; } .slip { padding: 1.2rem 1rem; } .top .brand { font-size: 1.2rem; } }
 @media (prefers-reduced-motion: reduce) { .roll, .confetti { display: none; } @view-transition { navigation: none; } }
 .chrome > .top { overflow-x: clip; } .washing { overflow-x: clip; } .nothing .btn { margin-top: 1rem; }
 main { overflow-x: clip; }   /* panels swing in from the side while the page opens */
@@ -124,6 +124,8 @@ main { overflow-x: clip; }   /* panels swing in from the side while the page ope
 /* ---------- the Guly Cric signs ---------- */
 :is(.home, .page, .adda .marquee) h1, :is(.home, .page) h2:not(.front *), #start h1 { font-family: var(--painted); font-weight: 400; font-synthesis: none; letter-spacing: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+::placeholder { color: var(--ink3); opacity: 1; }
+[tabindex='-1']:focus-visible { outline: 0; box-shadow: none; }   /* where the skip link lands: a place to read from, not a control */
 /* while the page loads. It waits a moment, so a quick page never shows it */
 .splash { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: .8rem; margin: 0; font: 400 2rem/1 var(--painted); color: var(--ink); animation: splash .3s .4s both; } .splash img { animation: hop .7s cubic-bezier(.3, 0, .6, 1) infinite alternate; }
 @keyframes splash { from { opacity: 0; } } @keyframes hop { from { transform: translateY(.3rem) rotate(-5deg); } to { transform: translateY(-.7rem) rotate(6deg); } }

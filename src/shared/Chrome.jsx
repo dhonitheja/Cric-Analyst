@@ -10,6 +10,9 @@ export const ANALYSE = [
 export const analyseLink = (team, hash = '') => `./?team=${team || 'mi'}${hash}`;
 const PAGES = [['home', 'Home', './', 'home'], ['play', 'Play', 'game.html', 'play'], ['analyse', 'IPL Analytics', '', 'analyse'], ['community', 'Community', 'community.html', 'dugout'], ['adda', 'Auction Adda', 'auction-adda.html', 'hammer'], ['leaderboard', 'Leaderboard', 'leaderboard.html', 'board']];
 
+/** Moves past the menu without touching the address: the part after # says which form, invitation or scorecard is open. */
+const jump = to => e => { e.preventDefault(); const at = document.querySelector(to); if (at) { at.tabIndex = -1; at.focus(); at.scrollIntoView(); } };
+
 /** themes: false on a page that is always dark. */
 export function Chrome({ page, skip = '#main', themes = true }) {
   const me = useMe(), day = useDay(), [open, setOpen] = useState(''), box = useRef(null), here = page === 'analyse';
@@ -23,7 +26,7 @@ export function Chrome({ page, skip = '#main', themes = true }) {
   const sections = <ul className="sections">{ANALYSE.map(([hash, label]) => <li key={hash}><a href={href(hash)} onClick={() => setOpen('')}>{label}</a></li>)}</ul>;
   return (
     <div ref={box} className="chrome">
-      <a className="skip" href={skip}>Skip to the page</a>
+      <a className="skip" href={skip} onClick={jump(skip)}>Skip to the page</a>
       <header className="top">
         <a className="brand" href="./"><Logo className="brand-mark" /><span>Guly Cric</span></a>
         <nav className="menu-bar" aria-label="Main">

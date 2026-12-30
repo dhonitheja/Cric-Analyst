@@ -121,7 +121,7 @@ a { color: inherit; }
   font-weight: 700; font-size: 1.38rem; letter-spacing: .01em;
   color: var(--ink); text-decoration: none; white-space: nowrap;
 }
-.brand, .painted { font-family: var(--painted); font-weight: 400; font-synthesis: none; } .brand-mark { width: 2.2rem; height: 2.2rem; flex: none; transition: rotate .25s cubic-bezier(.3, 1.6, .5, 1); } .brand:hover .brand-mark { rotate: -14deg; }
+.brand { min-height: 44px; } .brand, .painted { font-family: var(--painted); font-weight: 400; font-synthesis: none; } .brand-mark { width: 2.2rem; height: 2.2rem; flex: none; transition: rotate .25s cubic-bezier(.3, 1.6, .5, 1); } .brand:hover .brand-mark { rotate: -14deg; }
 
 
 .quiet, .solid {
