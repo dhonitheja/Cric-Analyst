@@ -7,7 +7,7 @@ import { G, dice, flight, hitsStumps, isWide, lbw, slow } from '../engine/sim.js
 export const K = .72;
 export const LANE = {
   half: 4.2, gate: 14, back: -12.6, gateTop: 2.9, wallTop: 3.6, roofTop: 6.4, backTop: 2.6,
-  window: { z: [.8, 4.8], y: [1.1, 2.9] },
+  window: { z: [.8, 4.8], y: [1.1, 2.9] }, balcony: { z: [-.6, 3.9], y: 3.15 },
 };
 export const BAT = -8.6 * K, WICKET = 10.06 * K, R = .036;
 /** Things in the lane that turn a ball aside, as boxes: [from, to] along each axis. */
@@ -19,15 +19,18 @@ export const SOLIDS = {
   tank: { x: [-4.2, -3.25], y: [0, 3.5], z: [9.4, 11.2] },
 };
 /** Where the other side stands: the bowler after the follow-through, one at the gate, one by the window wall and one by the houses. */
-export const SPOTS = arm => [[-.5 * arm, 4.3], [1.5, 12.2], [-2.7, 7.6], [2.5, 7]];
+export const SPOTS = arm => [[-.5 * arm, 4.3], [1.5, 12.2], [-2.7, 7.6], [2.5, 7], [-2.4, 11.9]];
 
-export const HOUSE = {
-  tip: { name: 'One tip, one hand is out', on: true },
-  last: { name: 'Last batter carries on alone', on: true },
-  trial: { name: 'Trial ball before each innings', on: true },
-  lbw: { name: 'Leg before counts', on: false },
+/** What the players may agree about each place. The first word is what a match starts from. */
+export const MARKS = {
+  gap: { name: 'Gap in the gate', options: { shut: 'Shut', six: '6' }, about: { shut: 'The gate is closed: four on the bounce, six over it', six: 'A straight one through the open half counts six' } },
+  window: { name: 'Window', options: { out: 'Out', dead: 'Dead ball' }, about: { out: 'Break it and you are out', dead: 'Break it and the ball is dead, no run' } },
+  house: { name: 'Neighbour\u2019s house', options: { dead: 'Dead ball', six: '6', out: 'Out' }, about: { dead: 'Over the right wall: no run', six: 'Over the right wall counts six', out: 'Over the right wall and you are out' } },
+  roof: { name: 'Terrace', options: { dead: 'Dead ball', six: '6', out: 'Out' }, about: { dead: 'On to the terrace or the roof at the left: no run', six: 'On to the terrace or the roof at the left counts six', out: 'On to the terrace or the roof at the left and you are out' } },
+  scooter: { name: 'Scooter', options: { play: 'Play on', two: '2 runs' }, about: { play: 'The ball comes off it and play goes on', two: 'Hit the scooter for two' } },
+  drain: { name: 'Drain', options: { play: 'Covered', dead: 'Dead ball', lost: 'Lost ball: 2' }, about: { play: 'The ball rolls over it', dead: 'In the drain: no run', lost: 'Lost in the drain: two runs while they look for it' } },
 };
-export const WINDOW = { out: 'Out', dead: 'Dead ball' }, OVER = { dead: 'Dead ball', six: 'Six', out: 'Out' };
+export const GAP = { half: .6, top: 2.05 }, DRAIN = { x: -3.72, z: [-9, 9.3] };
 export const RULES = 1;                                                        // goes up when the meaning of a rule changes, so an old match keeps its own
 
 /* ---------- where the ball goes ---------- */
@@ -49,7 +52,7 @@ function meet(p, q) {
     const f = Math.max(0, cross(0, R - LANE.half)), [, y, z] = at(f), { window: w } = LANE;
     offer(f, y > LANE.wallTop ? 'over' : z >= w.z[0] && z <= w.z[1] && y >= w.y[0] && y <= w.y[1] ? 'window' : 'wall', 0, 'right');
   }
-  if (q[0] > LANE.half - R) { const f = Math.max(0, cross(0, LANE.half - R)); offer(f, at(f)[1] > LANE.roofTop ? 'over' : 'wall', 0, 'left'); }
+  if (q[0] > LANE.half - R) { const f = Math.max(0, cross(0, LANE.half - R)); const [, y, z] = at(f), { balcony: b } = LANE; offer(f, y > LANE.roofTop || (y > b.y && z > b.z[0] && z < b.z[1]) ? 'over' : 'wall', 0, 'left'); }
   for (const [id, box] of Object.entries(SOLIDS)) {
     const sides = [box.x, box.y, box.z].map(([a, b]) => [a - R, b + R]);
     let near = 0, far = 1, axis = -1;
@@ -70,6 +73,7 @@ function meet(p, q) {
 export function chase(p, v, field, roll, rules) {
   p = [...p]; v = [...v];
   const path = [], marks = [], beaten = new Set();
+  const rubber = rules.ball === 'rubber', up = rubber ? .7 : .56, back = rubber ? -.62 : -.5;
   let t = 0, tips = 0, off = false, dropped = false;
   const spot = q => q.map(n => +n.toFixed(3)), note = (what, ...by) => marks.push([+t.toFixed(3), what, ...spot(p), ...by]);
   const done = (more, hold = .6) => { path.push(spot(p)); return { path, marks, end: t + hold, at: t, runs: 0, wicket: false, dropped, ...more }; };
@@ -83,13 +87,13 @@ export function chase(p, v, field, roll, rules) {
       if (run > able || (t < wait && gap > .5) || t < .12) continue;
       const pace = Math.hypot(...v), stretch = able > .5 ? run / able : run > 0 ? 1 : gap / REACH * .5;
       if (!tips) {
-        if (roll() < clamp(.9 - pace * .016 - stretch * .32, .12, .95)) return done({ wicket: true, how: 'caught', why: off ? 'caught-wall' : 'caught', who: i });
+        if (roll() < clamp((rubber ? .84 : .9) - pace * .016 - stretch * .32, .12, .95)) return done({ wicket: true, how: 'caught', why: off ? 'caught-wall' : 'caught', who: i });
         note('drop', i); beaten.add(i); dropped = true; v = v.map(m => m * .22); continue;
       }
       if (rules.tip && tips === 1 && !dropped && p[1] > .3 && roll() < clamp(.72 - pace * .018 - stretch * .32, .06, .7)) return done({ wicket: true, how: 'one tip, one hand', why: 'tip', who: i });
       if (roll() < clamp((pace - 5) * .05 + stretch * .16, 0, .82)) { note('past', i); beaten.add(i); continue; }
-      const back = Math.min(Math.hypot(p[0], p[2] - WICKET), Math.hypot(p[0], p[2] + WICKET));
-      return { ...done({ who: i, why: 'field' }), end: t + (dropped ? 1.25 : .8) + back / 17, throwTo: p[2] > 0 ? WICKET : -WICKET };
+      const far = Math.min(Math.hypot(p[0], p[2] - WICKET), Math.hypot(p[0], p[2] + WICKET));
+      return { ...done({ who: i, why: 'field' }), end: t + (dropped ? 1.25 : .8) + far / 17, throwTo: p[2] > 0 ? WICKET : -WICKET };
     }
     const s = Math.hypot(...v), rolling = p[1] <= R + .004 && Math.abs(v[1]) < .5;
     for (const i of [0, 1, 2]) v[i] -= DRAG * s * v[i] * STEP;
@@ -101,20 +105,23 @@ export function chase(p, v, field, roll, rules) {
       p = p.map((m, i) => m + (q[i] - m) * hit.f); left *= 1 - hit.f;
       if (hit.what === 'ground') {
         p[1] = R; tips++; if (Math.abs(v[1]) > .8) note('ground');
-        v[1] = Math.abs(v[1]) < .5 ? 0 : -v[1] * .56; v[0] *= .93; v[2] *= .93; if (!v[1]) break; continue;
+        v[1] = Math.abs(v[1]) < .5 ? 0 : -v[1] * up; v[0] *= .93; v[2] *= .93; if (!v[1]) break; continue;
       }
+      if (hit.what === 'gate' && rules.gap === 'six' && Math.abs(p[0]) < GAP.half && p[1] < GAP.top) return dead('gap', { runs: 6, mark: 'gap' });
       if (hit.what === 'gate') { note('gate'); return dead(tips ? 'gate-bounce' : 'gate-full', { runs: 4, mark: 'gate' }); }
       if (hit.what === 'window') { note('window'); return dead('window', { wicket: rules.window !== 'dead', how: 'window', mark: 'window' }); }
       if (hit.what === 'over') {
         if (hit.id === 'gate') return dead(tips ? 'gate-hop' : 'gate-over', { runs: tips ? 4 : 6, mark: 'gate' });
         if (hit.id === 'back') return dead('behind', { mark: 'back' });
-        return dead(`over-${rules.over}`, { runs: rules.over === 'six' ? 6 : 0, wicket: rules.over === 'out', how: 'over the wall', mark: hit.id });
+        const place = hit.id === 'right' ? 'house' : 'roof', worth = rules[place]; return dead(`${place}-${worth}`, { runs: worth === 'six' ? 6 : 0, wicket: worth === 'out', how: place === 'house' ? 'into the house' : 'on the roof', mark: place });
       }
+      if (hit.id === 'scooter' && rules.scooter === 'two') { note('scooter'); return dead('scooter', { runs: 2, mark: 'scooter' }); }
       note(hit.what === 'wall' ? 'wall' : hit.id); off ||= hit.what === 'wall' || hit.id !== 'steps';
-      v[hit.axis] *= hit.what === 'wall' ? -.5 : -.36;
+      v[hit.axis] *= hit.what === 'wall' ? back : -.36;
       for (const i of [0, 1, 2]) if (i !== hit.axis) v[i] *= .86;
       p[hit.axis] += Math.sign(v[hit.axis]) * 1e-4;
     }
+    if (rules.drain !== 'play' && rules.drain && p[1] <= R + .01 && p[0] < DRAIN.x && p[2] > DRAIN.z[0] && p[2] < DRAIN.z[1]) { note('drain'); return dead(`drain-${rules.drain}`, { runs: rules.drain === 'lost' ? 2 : 0, mark: 'drain' }); }
   }
   return done({ why: 'field' }, .2);
 }
@@ -171,14 +178,15 @@ export function verdict(d, out, calls, freeHit) {
 }
 const WHY = {
   'gate-bounce': 'Gate on the bounce', 'gate-full': 'Straight into the gate', 'gate-over': 'Clean over the gate', 'gate-hop': 'Bounced over the gate',
-  window: 'Broke the window', 'over-six': 'Over the wall', 'over-out': 'Into the neighbour\u2019s house', 'over-dead': 'Into the neighbour\u2019s house. Dead ball', behind: 'Over the back wall. Dead ball',
+  gap: 'Through the gap in the gate', scooter: 'Hit the scooter', 'drain-dead': 'Down the drain. Dead ball', 'drain-lost': 'Lost in the drain', window: 'Broke the window',
+  'house-six': 'Into the neighbour\u2019s house', 'house-out': 'Into the neighbour\u2019s house', 'house-dead': 'Into the neighbour\u2019s house. Dead ball', 'roof-six': 'On to the terrace', 'roof-out': 'On to the terrace', 'roof-dead': 'On to the terrace. Dead ball', behind: 'Over the back wall. Dead ball',
   caught: 'Caught before it bounced', 'caught-wall': 'Caught off the wall, no bounce', tip: 'One tip, one hand', bowled: 'Hit the bricks', 'played on': 'Off the bat, on to the bricks',
   lbw: 'Leg before', pads: 'Off the leg', 'run-out': 'The throw got there first', missed: 'Swing and a miss', left: 'Left alone', wide: 'Too wide to reach',
 };
 /** What to put up after a ball: a word, and the reason for it. */
 export function ruling(r) {
-  const word = r.wicket ? 'OUT' : r.runs === 6 ? 'SIX' : r.boundary ? 'FOUR' : r.runs ? ['', '1 RUN', '2 RUNS', '3 RUNS', '4 RUNS'][r.runs] ?? `${r.runs} RUNS` : r.extra === 'wide' ? 'WIDE' : r.extra ? 'NO-BALL' : 'NO RUN';
+  const word = r.wicket ? 'OUT' : r.runs === 6 ? 'SIX' : r.boundary && r.runs === 4 ? 'FOUR' : r.runs ? ['', '1 RUN', '2 RUNS', '3 RUNS', '4 RUNS'][r.runs] ?? `${r.runs} RUNS` : r.extra === 'wide' ? 'WIDE' : r.extra ? 'NO-BALL' : 'NO RUN';
   const why = WHY[r.why] ?? (r.dropped ? 'Dropped' : r.runs ? 'Good running' : 'Fielded');
-  const tail = r.wicket ? 'out' : r.boundary || r.why === 'window' || /^over/.test(r.why) ? r.runs : null;
+  const tail = r.wicket ? 'out' : r.boundary || r.why === 'window' || /^(house|roof|drain)/.test(r.why) ? r.runs : null;
   return { word, why: [r.extra === 'no-ball' && word !== 'NO-BALL' && 'No-ball', why, r.spared && 'not out: free hit or no-ball'].filter(Boolean).join(', ') + (tail === null ? '' : ` \u00b7 ${tail}`) };
 }

@@ -23,35 +23,44 @@ export function createGame(match, on = {}, { save = true, lucky } = {}) {
     s = next; if (s.phase === 'over') match.ended ??= Date.now(); if (!['runup', 'ball'].includes(m.k)) keep(); return true;
   };
   const trialDue = () => s.phase === 'ready' && match.setup.rules.trial && !match.trialled[s.innings];
-  const human = () => ({ bats: s.bat === 0 });
+  /** Whose hands bat and bowl now: a key from M.hands, or null for the computer. */
+  const roles = () => { const c = cur(); if (!['ready', 'runup', 'ball', 'live'].includes(c.s.phase)) return { bat: null, bowl: null }; return { bat: M.hands(c.match, c.s.bat, M.pair(c.match, c.s)[0]), bowl: M.hands(c.match, 1 - c.s.bat, M.bowlerNo(c.match, c.s)) }; };
+  const people = side => M.squad(match, side).map((_, k) => M.hands(match, side, k)).find(Boolean) ?? null, auto = match.setup.rules.turns && match.setup.size > 1;
+  /* With friends on both sides of one phone the ball is chosen in secret first: sealed, then the phone goes to the batter. */
+  let sealed = null, sealing = null, holder = match.setup.play === 'solo' ? 'me' : null;
+  const turn = () => {
+    if (act || sealing) return null; if (s.phase === 'toss') { const key = M.hands(match, s.tossWon, 0); return key && { key, why: 'You won the toss.' }; } if (s.phase !== 'ready') return null;
+    const r = roles(); if (r.bowl && !sealed) return { key: r.bowl, why: r.bat ? 'You bowl. Nobody else looks.' : 'You bowl.' }; return r.bat && { key: r.bat, why: sealed ? 'You bat. The ball is chosen and stays a secret.' : 'You bat.' };
+  };
   keep();
 
   /* ---------- the computer's quiet decisions ---------- */
   function settleDown() {
-    const { bats } = human();
-    if (s.phase === 'bowler' && bats) { const last = s.score[s.bat].bowlers.at(-1), free = [0, 1, 2, 3].filter(k => k !== last), r = C.dice(M.luck(match, s) ^ 0xb0); put({ k: 'bowler', by: 1, id: free[Math.floor(r() * free.length)] }); }
+    if (s.phase !== 'bowler') return; const free = M.canBowl(match, s), last = s.score[s.bat].bowlers.at(-1) ?? -1; if (free.length > 1 && !auto && people(1 - s.bat)) return;
+    const id = auto ? (last + 1) % match.setup.size : free[Math.floor(C.dice(M.luck(match, s) ^ 0xb0)() * free.length)]; put({ k: 'bowler', by: 1 - s.bat, id });
   }
   /* ---------- a ball ---------- */
   /** Starts the run-up. trial: a ball that counts for nothing. */
   function begin(t, trial = false) {
     if (act || s.phase !== 'ready') return false;
     if (trial && !trialDue()) return false;
-    act = { t0: t, calls: [], heard: 0 };
+    const role = roles(); if (role.bat && role.bowl && !sealed) { if (!sealing) { sealing = { t0: t }; say('change'); } return true; }
+    act = { t0: t, calls: [], heard: 0, role }; const secret = sealed; sealed = null;
     if (trial) { const copy = { ...match, id: `trial-${s.innings}`, seed: match.seed ^ 0x7e1a1 ^ s.innings, log: [...match.log] }; act.trial = { match: copy, s }; }
     put({ k: 'runup', by: 1 - s.bat }); act.id = M.ballId(cur().match, cur().s);
-    if (human().bats) act.plan = M.pickDelivery(cur().match, cur().s, rolls(0xba11));
+    act.plan = secret ?? (role.bowl ? null : M.pickDelivery(cur().match, cur().s, rolls(0xba11)));
     say('change'); return true;
   }
   function send(pick, t) {
-    const c = cur(), d = M.bowl(c.match, c.s, pick, human().bats ? undefined : M.ease(match)); act.d = d;
+    const c = cur(), d = M.bowl(c.match, c.s, pick, act.role.bowl ? M.ease(match) : undefined); act.d = d;
     if (!put({ k: 'ball', by: 1 - c.s.bat, d })) return false;
     act.rel = Math.max(act.t0 + C.RELEASE, t < act.t0 + C.RELEASE + .1 ? 0 : t); act.f = C.flight(d); act.hit = act.rel + act.f.bat / L.slow(d);
-    if (!human().bats) { const c2 = cur(), r = rolls(0x5e7); act.answer = M.pickShot(c2.match, c2.s, d, r); act.r = r; }
+    if (!act.role.bat) { const c2 = cur(), r = rolls(0x5e7); act.answer = M.pickShot(c2.match, c2.s, d, r); act.r = r; }
     say('change'); return true;
   }
   function meet(shot) {
     const c = cur(), out = M.bat(c.match, c.s, c.s.ball, shot); if (!put({ k: 'hit', by: c.s.bat, shot, out })) return false;
-    act.shot = shot; act.out = out; if (!human().bats) act.due = M.pickRuns(out, act.r);
+    act.shot = shot; act.out = out; if (!act.role.bat) act.due = M.pickRuns(out, act.r); else if (auto) act.due = M.pickRuns(out, () => .5);
     say('change'); return true;
   }
   function finish() {
@@ -61,11 +70,12 @@ export function createGame(match, on = {}, { save = true, lucky } = {}) {
   }
   /** Moves everything on to time t, in seconds. frames: how many were drawn since the last call, for slow phones. */
   function tick(t) {
-    now = t; if (!act) return;
-    const { bats } = human(), run = t - act.t0;
+    now = t; const { late = C.LATE } = M.ease(match), slow = (o, run) => { if (run > C.CUE + late) o.waited = (o.waited ?? 0) + 1; return overdue(run, o.waited ?? 0, late); };
+    if (sealing && slow(sealing, t - sealing.t0)) release(null, t); if (!act) return;
+    const bats = !!act.role.bat, run = t - act.t0;
     if (!act.d) {
-      if (bats) { const at = C.CUE + act.plan.tap; if (run >= at) send(act.plan, act.t0 + at); }
-      else { const late = M.ease(match).late ?? C.LATE; if (run > C.CUE + late) act.waited = (act.waited ?? 0) + 1; if (overdue(run, act.waited ?? 0, late)) release(null, t); }
+      if (act.plan) { const at = C.CUE + (act.role.bowl ? Math.max(-.2, act.plan.tap ?? late) : act.plan.tap); if (run >= at) send(act.plan, act.t0 + at); }
+      else if (slow(act, run)) release(null, t);
     }
     if (!act.d) return;
     if (!act.out) { if (bats) { if (t > act.hit + .02 && t > act.hit + (act.grace ?? .1)) meet(null); } else if (t >= act.hit - C.SWING) meet(act.answer); }
@@ -77,22 +87,30 @@ export function createGame(match, on = {}, { save = true, lucky } = {}) {
   }
   /** The bowler lets go. t: when the finger went down. */
   function release(pick, t) {
-    if (!act || act.d || human().bats) return false;
-    const tap = pick ? t - act.t0 - C.CUE : null; act.tap = tap; act.grade = grade(tap, M.ease(match).late); return send({ ...(pick ?? act.pick ?? { ball: Object.keys(C.BALLS[M.bowlerAt(match, s).bowl])[0], aim: { x: -.2, z: -4.8 } }), tap }, now);
+    const from = sealing ?? act; if (!from || from.d || (from === act && act.plan)) return false;
+    const tap = pick ? t - from.t0 - C.CUE : null, ball = { ...(pick ?? { ball: Object.keys(C.BALLS[M.bowlerAt(match, s).bowl])[0], aim: { x: -.2, z: -4.8 } }), tap };
+    if (sealing) { sealed = ball; sealing = null; say('change'); return true; }
+    act.tap = tap; act.grade = grade(tap, M.ease(match).late); return send(ball, now);
   }
   settleDown();
   return {
-    match, tick, begin, get s() { return s; }, get act() { return act; }, get said() { return said; }, get bats() { return human().bats; }, get trialDue() { return !act && trialDue(); }, get now() { return now; },
+    match, tick, begin, get s() { return s; }, get act() { return act; }, get said() { return said; }, /** What the person holding the phone does now. Neither: the computer plays both parts and the friends watch. */
+    get bats() { const r = act?.role ?? roles(); return !!r.bat && (!r.bowl || !!act || !!sealed); }, get bowls() { const r = act?.role ?? roles(); return !!r.bowl && !(r.bat && (act || sealed)); }, get runs() { return !!act?.role.bat && !auto; },
+    get sealing() { return sealing; }, get secret() { const r = roles(); return !act && !!r.bat && !!r.bowl && !sealed; },
+    /** Who has to be given the phone before anything goes on: {name, why}, or null. */
+    get pass() { const q = turn(); return q && q.key !== holder ? { name: M.handName(match, q.key), why: q.why } : null; }, take() { holder = turn()?.key ?? holder; say('change'); },
+    /** Whether people, and not the computer, decide for a side. */
+    people: side => !!people(side), get trialDue() { return !act && trialDue(); }, get now() { return now; },
     /** Whether the computer, having won the toss, bats. */
     theyBat: C.dice(match.seed ^ 0x70551)() < .5,
-    choose(bat) { if (s.phase !== 'toss') return false; const ok = put({ k: 'choose', by: s.tossWon, bat: s.tossWon ? this.theyBat : bat }); settleDown(); say('change'); return ok; },
-    bowler: k => { const ok = s.phase === 'bowler' && s.bat === 1 && put({ k: 'bowler', by: 0, id: k }); if (ok) say('change'); return ok; },
-    skipTrial: () => { if (act || !trialDue()) return; match.trialled[s.innings] = true; keep(); say('change'); },
+    choose(bat) { if (s.phase !== 'toss') return false; const ok = put({ k: 'choose', by: s.tossWon, bat: M.hands(match, s.tossWon, 0) ? bat : this.theyBat }); settleDown(); say('change'); return ok; },
+    bowler: k => { const ok = s.phase === 'bowler' && !!people(1 - s.bat) && M.canBowl(match, s).includes(k) && put({ k: 'bowler', by: 1 - s.bat, id: k }); if (ok) say('change'); return ok; },
+    skipTrial: () => { if (act || sealing || !trialDue()) return; match.trialled[s.innings] = true; keep(); say('change'); },
     /** The player swings. t: when the finger or key went down. angle: degrees from straight, + to the leg side. */
-    swing(type, angle, t) { if (!act?.d || act.out || !human().bats || t < act.rel - .05) return false; return meet({ type, angle: clamp(angle, -ANGLE, ANGLE), err: +(t + C.SWING - act.hit).toFixed(4) }); },
+    swing(type, angle, t) { if (!act?.d || act.out || !act.role.bat || t < act.rel - .05) return false; return meet({ type, angle: clamp(angle, -ANGLE, ANGLE), err: +(t + C.SWING - act.hit).toFixed(4) }); },
     release,
     /** Calls a run. Only while the ball is in play. */
-    run(t) { if (!act?.out || act.done || !human().bats) return false; const tl = t - act.hit, { out } = act; if (!out.path.length || tl < 0 || tl >= (out.boundary || out.wicket ? out.at : out.end)) return false; if (act.calls.length >= 3 || (act.calls.length && tl - act.calls.at(-1) < .25)) return false; act.calls.push(tl); say('change'); return true; },
+    run(t) { if (!act?.out || act.done || !act.role.bat || auto) return false; const tl = t - act.hit, { out } = act; if (!out.path.length || tl < 0 || tl >= (out.boundary || out.wicket ? out.at : out.end)) return false; if (act.calls.length >= 3 || (act.calls.length && tl - act.calls.at(-1) < .25)) return false; act.calls.push(tl); say('change'); return true; },
     /** Ends the wait after a result at once. */
     next() { if (act?.done) { act = null; settleDown(); say('change'); } },
     card: () => (s.phase === 'over' ? M.card(match, match.ended ?? match.at) : null),

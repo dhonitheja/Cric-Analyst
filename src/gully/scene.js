@@ -1,7 +1,7 @@
 /* The Hyderabad lane as you see it. Everything the ball can meet stands where lane.js says it is; the rest is the street around it.
    All of it is built and painted here, so nothing is fetched. Metres. */
 import * as T from '../engine/vendor/three.js';
-import { LANE, SOLIDS, WICKET } from './lane.js';
+import { DRAIN, GAP, LANE, SOLIDS, WICKET } from './lane.js';
 
 const { half: W, gate: GATE, back: BACK, gateTop, wallTop, roofTop, backTop, window: PANE } = LANE, LONG = GATE - BACK;
 let seed = 7; const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647, among = (a, b) => a + (b - a) * roll();
@@ -196,6 +196,13 @@ export function buildScene(quality) {
   }
   const kite = new T.Mesh(new T.PlaneGeometry(.5, .5).rotateZ(Math.PI / 4), new T.MeshStandardMaterial({ side: T.DoubleSide, map: sheet(64, 64, (x) => { x.fillStyle = '#d8342c'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#f0c231'; x.fillRect(0, 0, 32, 32); x.fillRect(32, 32, 32, 32); }) })); kite.position.set(-1.3, 6.15, 11.2); kite.rotation.set(.3, .5, .5); kite.castShadow = true; scene.add(kite); y.pipe([[-1.3, 5.8, 11.2], [-1.2, 5.4, 11.3], [-1.4, 5, 11.2], [-1.25, 4.6, 11.3]], .012, '#d8342c', 4);
   scooter(y); cycle(y);
+  /* what the chalk rules can open: one leaf of the gate, and the slabs over the drain */
+  const gapDoor = new T.Group(), ditch = new T.Group(); gapDoor.visible = ditch.visible = false; scene.add(gapDoor, ditch);
+  { const add = (g, geometry, mat, at, ry = 0) => { const m = new T.Mesh(geometry, mat); m.position.set(...at); m.rotation.y = ry; g.add(m); return m; }, w = GAP.half * 2;
+    add(gapDoor, new T.PlaneGeometry(w, GAP.top), new T.MeshBasicMaterial({ map: sheet(128, 220, (x, a, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#e9c58d'); g.addColorStop(.55, '#c98f5c'); g.addColorStop(.62, '#8f7358'); g.addColorStop(1, '#a88e70'); x.fillStyle = g; x.fillRect(0, 0, a, h); x.fillStyle = '#7d4a35'; x.fillRect(0, 40, 34, 100); x.fillStyle = '#5b6f5a'; x.fillRect(92, 60, 36, 80); }) }), [0, GAP.top / 2, GATE - .13], Math.PI);
+    add(gapDoor, new T.BoxGeometry(.05, GAP.top, w * .8), new T.MeshStandardMaterial({ color: '#2f9a94', roughness: .6, metalness: .25 }), [GAP.half + .02, GAP.top / 2, GATE - .1 - w * .4]).castShadow = true;
+    const long = DRAIN.z[1] - DRAIN.z[0], wide = DRAIN.x - D, mid = (DRAIN.z[0] + DRAIN.z[1]) / 2; add(ditch, new T.PlaneGeometry(wide, long).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#1b1a16', roughness: .35 }), [D + wide / 2, .012, mid]);
+    add(ditch, new T.BoxGeometry(.07, .05, long), new T.MeshStandardMaterial({ color: '#8d8478', roughness: 1 }), [DRAIN.x, .025, mid]); }
 
   /* ---------- trees ---------- */
   const tufts = [], tree = (path, radii, limbs, spread, n, tint) => {
@@ -231,8 +238,9 @@ export function buildScene(quality) {
   const tags = {}, tag = (id, lines, back, ink, at, size) => { const s = plate(lines, back, ink); s.position.set(...at); s.scale.set(size * 1.6, size, 1); s.size = size; scene.add(s); (tags[id] ??= []).push(s); };
   function setTags(rules) {
     for (const l of Object.values(tags)) for (const s of l) { scene.remove(s); s.material.map.dispose(); s.material.dispose(); } for (const k in tags) delete tags[k];
-    tag('gate', ['4', 'GATE'], '#f2b705', '#1d1a14', [0, 1.75, GATE - .2], 1.05); tag('six', ['6', 'OVER IT'], '#1f8a4c', '#fffbe9', [0, 3.75, GATE - .1], 1.05); tag('window', rules.window === 'out' ? ['OUT', 'WINDOW'] : ['0', 'DEAD BALL'], '#c62b22', '#fffbe9', [D + .95, 3.25, 2.8], .72);
-    const o = { dead: ['0', 'DEAD BALL', '#3f4a52'], six: ['6', 'OVER IT', '#1f8a4c'], out: ['OUT', 'OVER IT', '#c62b22'] }[rules.over]; tag('over', o.slice(0, 2), o[2], '#fffbe9', [D - .2, 4.35, -.5], .62);
+    tag('gate', ['4', 'GATE'], '#f2b705', '#1d1a14', [0, 1.75, GATE - .2], 1.05); tag('six', ['6', 'OVER IT'], '#1f8a4c', '#fffbe9', [0, 3.75, GATE - .1], 1.05); if (rules.gap === 'six') tag('gap', ['6', 'GAP'], '#1f8a4c', '#fffbe9', [-1.55, 1.75, GATE - .2], .8); gapDoor.visible = rules.gap === 'six'; ditch.visible = rules.drain !== 'play';
+    if (rules.scooter === 'two') tag('scooter', ['2', 'SCOOTER'], '#2d5f8f', '#fffbe9', [2.75, 1.65, -.25], .5); if (rules.drain !== 'play') tag('drain', rules.drain === 'lost' ? ['2', 'LOST'] : ['0', 'DRAIN'], '#3f4a52', '#fffbe9', [D + .55, .55, -2.6], .42); tag('window', rules.window === 'out' ? ['OUT', 'WINDOW'] : ['0', 'DEAD BALL'], '#c62b22', '#fffbe9', [D + .95, 3.25, 2.8], .72);
+    for (const [id, name, at, size] of [['house', 'HOUSE', [D - .2, 4.35, -.5], .62], ['roof', 'TERRACE', [X - 1.3, 3.95, 1.65], .62]]) { const o = { dead: ['0', name, '#3f4a52'], six: ['6', name, '#1f8a4c'], out: ['OUT', name, '#c62b22'] }[rules[id]]; tag(id, o.slice(0, 2), o[2], '#fffbe9', at, size); }
   }
 
   /* ---------- glass that flies ---------- */

@@ -24,6 +24,13 @@
 .game .street { top: calc(50% + 1.6rem); max-height: calc(100dvh - 5.5rem - var(--bar)); }
 @media (max-width: 720px) { .game .street { top: calc(3.6rem + (100dvh - 3.6rem - var(--bar)) / 2); max-height: calc(100dvh - 4.6rem - var(--bar)); } }
 
+/* the chalkboard */
+.chalk-rules { display: grid; gap: .8rem; } .board { position: relative; max-width: 22rem; width: 100%; margin-inline: auto; border: 8px solid #7a5230; } .board svg { display: block; width: 100%; } .fixed-mark { position: absolute; margin: 0; translate: -50% -50%; white-space: nowrap; font: 700 1.05rem/1 var(--sport); color: #f4efe0; }
+.game .board button { position: absolute; translate: -50% -50%; min-width: 5.4rem; min-height: 46px; padding: .2rem .5rem; display: grid; justify-items: center; background: #24362f; border: 2px dashed #f4efe0; color: #f4efe0; font: 700 1.05rem/1.05 var(--sport); } .board button small { font: 600 .82rem/1.1 var(--sport); } .game .board .good { border-color: #7be0a6; color: #a9f0c6; } .game .board .bad { border-color: #ff9d8a; color: #ffb9ab; }
+.chalk-rules .said { margin: 0; min-height: 2.7em; font-weight: 600; color: var(--ink); } .chalk-rules .save { align-items: end; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; } .game .pair button { display: grid; gap: .15rem; text-align: left; border: 3px solid transparent; } .pair b { font: 700 1.25rem/1.1 var(--sport); } .pair small { font-weight: 400; } .game .pair [aria-checked=true] { border-color: #0f7a4f; }
+.side { border-top: 8px solid var(--line); padding-top: .2rem; display: grid; gap: .5rem; } .passing { text-align: center; } .passing .deal { text-align: left; } .deal { display: grid; gap: .4rem; } .deal h2 { font-size: 1.25rem; }
+
 /* plates */
 .gd-top { position: absolute; inset: 0 0 auto; padding: max(.7rem, env(safe-area-inset-top)) max(.9rem, env(safe-area-inset-right)) 0 max(.9rem, env(safe-area-inset-left)); display: grid; grid-template-columns: auto 1fr; gap: .4rem .8rem; align-items: start; pointer-events: none; } .gd-top button { pointer-events: auto; }
 .plate { position: relative; isolation: isolate; margin: 0 .4rem; padding: .45rem 1.2rem .5rem; color: var(--chalk); width: max-content; } .plate::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--leaf); border: 3px solid var(--auto); transform: skewX(-9deg); box-shadow: 4px 5px 0 rgb(0 0 0 / .35); }
@@ -34,7 +41,7 @@
 .game .gd-pause { flex: none; width: 46px; min-height: 46px; padding: 0; display: grid; place-items: center; background: rgb(29 23 18 / .82); } .gd-pause i { width: 14px; height: 18px; border: solid var(--chalk); border-width: 0 5px; }
 
 /* names, ring, results */
-.names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .names span { position: absolute; left: 0; top: 0; padding: .08rem .4rem; white-space: nowrap; font: 700 1rem/1.15 var(--sport); color: #fff; background: rgb(29 23 18 / .78); } .names .us { border-bottom: 3px solid var(--auto); } .names .them { border-bottom: 3px solid #e8674c; }
+.names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .names span { position: absolute; left: 0; top: 0; padding: .08rem .4rem; white-space: nowrap; font: 700 1rem/1.15 var(--sport); color: #fff; background: rgb(29 23 18 / .78); } .names span { border-bottom: 3px solid var(--auto); }
 .gd-cue { position: absolute; width: 70px; height: 70px; margin: -35px; border: 4px solid #fff; border-radius: 50%; pointer-events: none; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000); } .gd-cue i { position: absolute; inset: -4px; border: 4px solid var(--auto); border-radius: 50%; } .gd-cue.now { background: rgb(246 195 36 / .5); }
 .gd-call { position: absolute; inset: 27% 0 auto; pointer-events: none; display: grid; justify-items: center; } .gd-call p { margin: 0; position: relative; isolation: isolate; padding: .5rem 2.2rem .7rem; text-align: center; color: #fff; } .gd-call p::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgb(29 23 18 / .86); transform: skewX(-9deg); }
 .gd-call b { display: block; font: 700 clamp(2.4rem, 7vw, 4.4rem)/1 var(--sport); } .gd-call span { font: 600 1.25rem/1.25 var(--sport); } .gd-call .four::before { background: var(--auto); } .gd-call .four { color: #2b1c00; } .gd-call .six::before { background: #14794c; } .gd-call .out::before { background: #a83220; }

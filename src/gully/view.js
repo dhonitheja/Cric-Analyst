@@ -3,11 +3,11 @@ import * as T from '../engine/vendor/three.js';
 import * as C from '../engine/sim.js';
 import * as F from './figure.js';
 import * as L from './lane.js';
-import { LOOKS, fielders, squad } from './match.js';
+import { COLOURS, KIDS, LOOKS, RULES, fielders, pair, squad } from './match.js';
 import { buildScene } from './scene.js';
 
 const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), ease = k => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k;
-const CRISP = 1.75, SEATS = [[3.52, -5.72, -1.75, .22], [3.52, -4.35, -1.35, .22]], AMMA = { ...LOOKS[4], cut: 'tail', top: '#b23a6b', trim: '#f0c24a', legs: '#5a2f62', stripe: '', number: false }, UNCLE = { ...LOOKS[1], top: '#e9e2cf', trim: '#c9bfa6', legs: '#e6dfcc', cut: 'side', hair: '#6d6a66' };
+const CRISP = 1.75, SEATS = [[3.52, -5.72, -1.75, .22], [3.52, -4.35, -1.35, .22], [3.1, -7.4, -1.9], [3.35, -8.7, -1.6]], AMMA = { ...LOOKS[4], cut: 'tail', top: '#b23a6b', trim: '#f0c24a', legs: '#5a2f62', stripe: '', number: false }, UNCLE = { ...LOOKS[1], top: '#e9e2cf', trim: '#c9bfa6', legs: '#e6dfcc', cut: 'side', hair: '#6d6a66' };
 /** hud: {names, cue, meter}: elements this moves about. on: {sound(name), lost(), ready()}. */
 export function createView(canvas, { quality = 'auto', hud, on = {}, clock }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)').matches, weak = quality === 'low' || (quality === 'auto' && ((navigator.hardwareConcurrency ?? 8) <= 4 && coarse || (navigator.deviceMemory ?? 8) <= 3));
@@ -29,12 +29,12 @@ export function createView(canvas, { quality = 'auto', hud, on = {}, clock }) {
 
   /** People are made once for a match and keep their places in the squads. */
   function people() {
-    const list = [0, 1].flatMap(side => squad(game.match, side).map((p, k) => ({ p, side, k }))), key = JSON.stringify(list.map(x => x.p)); if (key === roster) return; roster = key;
+    const list = [0, 1].flatMap(side => squad(game.match, side).map((p, k) => ({ p, side, k }))).concat(KIDS.slice(0, Math.max(0, 4 - game.match.setup.size)).map((p, i) => ({ p, side: -1, k: 10 + i }))), { teams, play } = game.match.setup, key = JSON.stringify([list.map(x => x.p), teams, play]); if (key === roster) return; roster = key;
     for (const c of crew) { scene.remove(c.f.g); c.f.free(); c.tag.remove(); }
-    crew = list.map(({ p, side, k }, i) => { const f = F.figure(LOOKS[p.look], { number: p.number, name: p.name, kind: i + 1, bat: true, tall: [1, .97, 1.03, .94][k] * (side ? 1 : 1.01) }), tag = document.createElement('span'); tag.textContent = p.name; tag.className = side ? 'them' : 'us'; tag.hidden = true; hud.names.append(tag); scene.add(f.g); return { p, side, k, f, tag, left: p.hand === 'L', skip: i % 3 }; });
-    if (level === 'low') { while (blobs.length < 10) { const m = flat(new T.CircleGeometry(.34, 16), '#1a130c', .38); blobs.push(m); } }
+    crew = list.map(({ p, side, k }, i) => { const f = F.figure(LOOKS[p.look], { number: p.number, name: p.name, kind: i + 1, bat: true, tall: side < 0 ? .84 : [1, .97, 1.03, .94, .99][k % 5] * (side ? 1 : 1.01) }), tag = document.createElement('span'); tag.textContent = p.bot && play !== 'solo' ? `${p.name} (computer)` : p.name; if (side >= 0) tag.style.borderColor = COLOURS[teams[side].colour]; tag.hidden = true; hud.names.append(tag); scene.add(f.g); return { p, side, k, f, tag, left: p.hand === 'L', skip: i % 3 }; });
+    if (level === 'low') { while (blobs.length < 15) { const m = flat(new T.CircleGeometry(.34, 16), '#1a130c', .38); blobs.push(m); } }
   }
-  const at = (side, k) => crew[side * 4 + k], stand = (c, x, z, ry, pose, y = 0) => { c.f.g.position.set(x, y, z); c.f.g.rotation.y = ry; c.pose = pose; c.f.g.visible = true; }, facing = (x, z, X, Z) => Math.atan2(X - x, Z - z), hand = (c, p) => (c.left ? F.mirror(p) : p);
+  const at = (side, k) => crew.find(c => c.k === k && (c.side === side || k > 9)), stand = (c, x, z, ry, pose, y = 0) => { c.f.g.position.set(x, y, z); c.f.g.rotation.y = ry; c.pose = pose; c.f.g.visible = true; }, facing = (x, z, X, Z) => Math.atan2(X - x, Z - z), hand = (c, p) => (c.left ? F.mirror(p) : p);
 
   /* ---------- one frame of a ball ---------- */
   const HOME = L.WICKET;
@@ -46,7 +46,7 @@ export function createView(canvas, { quality = 'auto', hud, on = {}, clock }) {
     if (tl > out.at) {
       if (out.throwTo) { const e = out.path.at(-1), far = Math.hypot(e[0], e[2] - out.throwTo) / 17, from = out.end - far, h = part(tl, from, out.end); if (h > 0) return [mix(e[0], 0, h), mix(1.5, .5, h) + Math.sin(h * Math.PI) * far * 1.4, mix(e[2], out.throwTo, h)]; }
       const c = out.who !== undefined && crew.length && game ? holder(act, out.who) : null; if (c && (out.wicket || out.throwTo)) { const h = c.f.hand(c.left ? 0 : 1); return [h.x, h.y, h.z]; }
-      if (out.boundary) { const q = tl - out.at, e = out.path.at(-1); if (/over|hop/.test(out.why)) { const z = out.path.at(-2) ?? e, w = e.map((m, j) => (m - z[j]) * 30); return [e[0] + w[0] * q, Math.max(L.R, e[1] + w[1] * q - 4.9 * q * q), e[2] + w[2] * q]; } const dir = out.mark === 'gate' ? [e[0] * .3, -4 * q] : [2.2 * q, 0]; return out.why === 'window' ? [e[0] - q * 3, Math.max(.5, e[1] - q), e[2]] : [e[0] + dir[0] * q * .2, Math.max(L.R, e[1] - 4.9 * q * q), Math.min(e[2], L.LANE.gate - .1) + dir[1] * .5]; }
+      if (out.boundary) { const q = tl - out.at, e = out.path.at(-1); if (out.mark === 'roof' && e[1] < L.LANE.roofTop) return [e[0] - .25, Math.max(L.LANE.balcony.y + .06, e[1] - 4.9 * q * q), e[2] + .5 * Math.min(q, 1)]; if (/^(gate-(over|hop)|house|roof|behind)/.test(out.why)) { const z = out.path.at(-2) ?? e, w = e.map((m, j) => (m - z[j]) * 30); return [e[0] + w[0] * q, Math.max(L.R, e[1] + w[1] * q - 4.9 * q * q), e[2] + w[2] * q]; } if (out.mark === 'gap') return [e[0], Math.max(L.R, e[1] - 4.9 * q * q), e[2] + 6 * Math.min(q, 1)]; if (out.mark === 'drain') return [e[0], e[1] - Math.min(.3, q), e[2]]; const dir = out.mark === 'gate' ? [e[0] * .3, -4 * q] : [2.2 * q, 0]; return out.why === 'window' ? [e[0] - q * 3, Math.max(.5, e[1] - q), e[2]] : [e[0] + dir[0] * q * .2, Math.max(L.R, e[1] - 4.9 * q * q), Math.min(e[2], L.LANE.gate - .1) + dir[1] * .5]; }
     }
     return p;
   }
@@ -80,7 +80,7 @@ export function createView(canvas, { quality = 'auto', hud, on = {}, clock }) {
     });
   }
   function batters(act, t, s) {
-    const S = s.score[s.bat], tl = act?.hit ? t - act.hit : -9, out = act?.out, a = at(s.bat, S.striker), b = S.partner >= 0 ? at(s.bat, S.partner) : null, side = a.left ? -1 : 1, line = act?.f ? L.place(act.f.at(act.f.bat))[0] : 0, arm = men[0]?.left ? 1 : -1;
+    const tl = act?.hit ? t - act.hit : -9, out = act?.out, two = pair(game.match, s), a = at(s.bat, two[0]), b = two[1] >= 0 ? at(s.bat, two[1]) : null, side = a.left ? -1 : 1, line = act?.f ? L.place(act.f.at(act.f.bat))[0] : 0, arm = men[0]?.left ? 1 : -1;
     const want = act?.f ? Math.max(-.75, Math.min(.5, line * side)) : -.12, shuffle = act?.f ? ease(part(tl, -.55, -.12)) : 0, X = (mix(-.12, want, shuffle) + .46) * side;
     let pose = F.GUARD; if (act) { const since = tl + C.SWING; pose = act.shot && since > 0 ? F.play(out && ['missed', 'bowled', 'pads', 'lbw', 'wide'].includes(out.how) ? F.AIR : act.shot.type === 'loft' ? F.LOFT : F.DRIVE, since) : t - act.t0 > 1.15 && !(out && !act.shot && tl > .5) ? F.play(F.BACKLIFT, part(t, act.t0 + 1.15, act.t0 + 1.7)) : F.GUARD; }
     const turn = act?.shot && tl > -.16 ? act.shot.angle * Math.PI / 180 * .5 * side * ease(part(tl, -.16, .12)) : 0; stand(a, X, L.BAT - .02, -Math.PI / 2 * side + turn, hand(a, pose));
@@ -92,7 +92,7 @@ export function createView(canvas, { quality = 'auto', hud, on = {}, clock }) {
     }
     if (act?.done && act.result) { const q = t - act.done; if (act.result.wicket) { a.pose = F.blend(hand(a, F.GUARD), F.SORRY, ease(part(q, .1, .5))); } else if (act.result.runs === 6 && b) b.pose = F.blend(F.HIPSHOT, F.CHEER, ease(part(q, 0, .4))); }
     if (cheer && !act) for (const p of [a, b]) if (p) p.pose = cheer.side === s.bat ? F.CHEER : F.SORRY;
-    squad(game.match, s.bat).forEach((_, k) => { if (k === S.striker || k === S.partner) return; const i = [0, 1, 2, 3].filter(q => q !== S.striker && q !== S.partner).indexOf(k), c = at(s.bat, k), seat = SEATS[i]; if (!seat) { stand(c, 3.1, -7.4, -1.9, F.HIPSHOT); return; } const clap = act?.done && act.result?.runs >= 4 || cheer?.side === s.bat; stand(c, seat[0], seat[1], seat[2], clap ? F.blend(F.SIT, F.CLAP, .5 + .5 * Math.sin(t * 14 + i)) : F.SIT, seat[3]); });
+    let i = -1; squad(game.match, s.bat).forEach((_, k) => { if (two.includes(k) || k === game.match.setup.size) return; const c = at(s.bat, k), seat = SEATS[++i % 4]; const clap = act?.done && act.result?.runs >= 4 || cheer?.side === s.bat; if (!seat[3]) stand(c, seat[0], seat[1], seat[2], clap ? F.CHEER : F.HIPSHOT); else stand(c, seat[0], seat[1], seat[2], clap ? F.blend(F.SIT, F.CLAP, .5 + .5 * Math.sin(t * 14 + i)) : F.SIT, seat[3]); });
   }
 
   /* ---------- the ball, sounds and marks ---------- */
@@ -106,7 +106,7 @@ export function createView(canvas, { quality = 'auto', hud, on = {}, clock }) {
     const ev = act.ev ??= events(act); while (ev.length && t >= ev[0][0]) { const [, name, q] = ev.shift(); if (name === 'window') { W.smash(q[2], q[1], clock()); on.sound?.('window'); } else on.sound?.(name); if (name === 'ground' && q) { dust.position.set(q[0], .03, q[2]); act.dust = t; } if (name === 'gate') act.gate = t; }
     if (act.out && !act.evOut) { act.evOut = true; act.ev = events(act).filter(e => e[0] > t - .12); }
     dust.visible = act.dust !== undefined && t - act.dust < .35; if (dust.visible) { const k = (t - act.dust) / .35; dust.scale.setScalar(.05 + k * .3); dust.material.opacity = .5 * (1 - k); }
-    W.rattle(act.gate !== undefined ? t - act.gate : -1); const id = { gate: out?.why === 'gate-over' ? 'six' : 'gate', window: 'window', left: 'over', right: 'over', back: '' }[out?.mark]; if (id && tl > out.at) W.pulse(id, Math.max(0, 1 - (tl - out.at) / 1.2)); else for (const k of ['gate', 'six', 'window', 'over']) W.pulse(k, 0);
+    W.rattle(act.gate !== undefined ? t - act.gate : -1); const id = out?.mark === 'gate' && out.why === 'gate-over' ? 'six' : out?.mark === 'back' ? '' : out?.mark; if (id && tl > out.at) W.pulse(id, Math.max(0, 1 - (tl - out.at) / 1.2)); else for (const k of ['gate', 'six', 'gap', 'window', 'house', 'roof', 'scooter', 'drain']) W.pulse(k, 0);
     const struck = out && ['bowled', 'played on'].includes(out.how); W.topple(0, struck ? t - (act.rel + act.f.stumps / L.slow(act.d)) : act.done && act.result?.wicket === 'run out' && out.throwTo < 0 ? t - out.end - act.hit : -1); W.topple(1, act.done && act.result?.wicket === 'run out' && out.throwTo > 0 ? t - out.end - act.hit : -1, 1);
   }
   function events(act) {
@@ -117,7 +117,7 @@ export function createView(canvas, { quality = 'auto', hud, on = {}, clock }) {
 
   /* ---------- the camera ---------- */
   function shoot(act, t, dt, s) {
-    const tall = camera.aspect < .85, wide = camera.aspect > 1.9, bats = game?.bats, tl = act?.hit ? t - act.hit : -9, out = act?.out, p = ballPlace.last, side = s && at(s.bat, s.score[s.bat].striker)?.left ? -1 : 1; let fov = 46, quick = 3, key;
+    const tall = camera.aspect < .85, wide = camera.aspect > 1.9, bats = game?.bats, tl = act?.hit ? t - act.hit : -9, out = act?.out, p = ballPlace.last, side = s && at(s.bat, pair(game.match, s)[0])?.left ? -1 : 1; let fov = 46, quick = 3, key;
     if (!game || ui.idle) { key = 'idle'; const a = calm.matches ? 0 : Math.sin(clock() * .06) * .9; to.set(-1.6 + a * 1.2, 2.5, -10.9 + Math.abs(a) * .8); aimAt.set(1.1 - a * .5, tall ? 2.5 : 1.9, 5); fov = tall ? 74 : 54; }
     else if (out?.path.length && tl > 0 || (cheer && !act)) {
       key = 'chase'; const q = p ?? [0, 1.4, 4]; to.set(-.5 * side * (bats ? 1 : .6), bats ? 2.15 : 3.3, bats ? -10.9 : -11.7); if (cheer && !act) { to.set(-1.2, 2.3, -9.4); aimAt.set(.4, 1.1, 3); fov = tall ? 70 : 50; }
@@ -130,10 +130,10 @@ export function createView(canvas, { quality = 'auto', hud, on = {}, clock }) {
   }
   const proj = v(0, 0, 0), onScreen = (x, y, z) => { proj.set(x, y, z).project(camera); return proj.z < 1 ? [(proj.x + 1) / 2 * canvas.clientWidth, (1 - proj.y) / 2 * canvas.clientHeight] : null; };
   function names(act, t) {
-    const taken = [], striker = game && at(game.s.bat, game.s.score[game.s.bat].striker), after = act?.out && t > act.hit, w = canvas.clientWidth;
+    const taken = [], striker = game && at(game.s.bat, pair(game.match, game.s)[0]), after = act?.out && t > act.hit, w = canvas.clientWidth;
     const order = [...crew].sort((a, b) => (b === striker) - (a === striker) || a.f.g.position.distanceTo(camera.position) - b.f.g.position.distanceTo(camera.position));
     for (const c of order) {
-      const g = c.f.g.position, sit = c.pose === F.SIT; let show = !!game && !ui.idle && c.f.g.visible && (!after || men[act.out.who] === c || c === striker); const p = show && onScreen(g.x - (c === striker ? (c.left ? -.32 : .32) : 0), g.y + (sit ? 1.45 : c === striker && !after ? 1.68 : 1.95), g.z);
+      const g = c.f.g.position, sit = c.pose === F.SIT; let show = !!game && !ui.idle && c.side >= 0 && c.f.g.visible && (!after || men[act.out.who] === c || c === striker); const p = show && onScreen(g.x - (c === striker ? (c.left ? -.32 : .32) : 0), g.y + (sit ? 1.45 : c === striker && !after ? 1.68 : 1.84), g.z);
       if (p) { const wd = c.wide ??= c.tag.offsetWidth || c.p.name.length * 8 + 12, x = Math.max(wd / 2 + 4, Math.min(w - wd / 2 - 4, p[0])), box = [x - wd / 2 - 3, p[1] - 22, x + wd / 2 + 3, p[1] + 2]; show = p[0] > -20 && p[0] < w + 20 && p[1] > (ui.top ?? 60) && p[1] < canvas.clientHeight - 30 && !taken.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]); if (show) { taken.push(box); c.tag.style.transform = `translate(${(x - wd / 2).toFixed(1)}px,${(p[1] - 22).toFixed(1)}px)`; } }
       if (c.tag.hidden === !!(show && p)) { c.tag.hidden = !(show && p); if (show && p) c.wide = 0; if (!c.wide) c.wide = c.tag.offsetWidth || undefined; }
     }
@@ -149,23 +149,23 @@ export function createView(canvas, { quality = 'auto', hud, on = {}, clock }) {
     const t = clock(); game?.tick(t); const act = game?.act;
     if (game && crew.length) {
       const now = act?.trial ? act.trial.s : game.s, s = act?.out && act.done && !act.trial ? act.was ?? now : now; if (act && !act.done) act.was = now; const m = act?.trial ? act.trial.match : game.match;
-      if (s.score[s.bat].bowlers.length || s.phase !== 'toss') { ballPlace.last = act ? ballPlace(act, t) : null; field(act, t, s, m); batters(act, t, s); }
+      if (s.score[s.bat].bowlers.length || s.phase !== 'toss') { ballPlace.last = act ? ballPlace(act, t) : null; for (const c of crew) c.f.g.visible = false; field(act, t, s, m); batters(act, t, s); }
       for (const c of crew) { if (!c.pose) continue; const far = c.f.g.position.distanceTo(camera.position) > 13; if (c.drawn === c.pose && c.still) continue; if ((far || level === 'low') && (frames + c.skip) % (level === 'low' ? 2 : 2) && act?.out?.who === undefined) continue; c.f.set(c.pose); c.drawn = c.pose; }
       toss(act, t, s); shoot(act, t, dt, s); names(act, t); cue(act, t);
-      const bats = game.bats, wait = game.s.phase === 'ready' && !act, spotOn = act?.d ? t < act.hit && !act.d.pro : !bats && (wait || act) && ui.spot; spot.visible = !!spotOn; if (spotOn) { const [x, z] = act?.d ? [act.d.x, act.d.z * L.K] : [ui.spot.x, ui.spot.z * L.K]; spot.position.set(x, .035, z); spot.scale.setScalar((bats ? 1 : 2.1) * (calm.matches ? 1 : 1 + Math.sin(real * 6) * .08)); }
-      arrow.visible = !ui.idle && bats && (wait || act && !act.out); if (arrow.visible) { const left = at(game.s.bat, game.s.score[game.s.bat].striker)?.left; arrow.rotation.y = ui.aim * Math.PI / 180 * (left ? -1 : 1); }
+      const bats = game.bats, wait = game.s.phase === 'ready' && !act, spotOn = act?.d ? t < act.hit && !act.d.pro : game.bowls && (wait || act) && !game.pass && ui.spot; spot.visible = !!spotOn; if (spotOn) { const [x, z] = act?.d ? [act.d.x, act.d.z * L.K] : [ui.spot.x, ui.spot.z * L.K]; spot.position.set(x, .035, z); spot.scale.setScalar((bats ? 1 : 2.1) * (calm.matches ? 1 : 1 + Math.sin(real * 6) * .08)); }
+      arrow.visible = !ui.idle && bats && !game.pass && (wait || act && !act.out); if (arrow.visible) { const left = at(game.s.bat, pair(game.match, game.s)[0])?.left; arrow.rotation.y = ui.aim * Math.PI / 180 * (left ? -1 : 1); }
       if (blobs.length) crew.forEach((c, i) => { const b = blobs[i]; b.visible = c.f.g.visible && c.f.g.position.y < .1; b.position.set(c.f.g.position.x, .015, c.f.g.position.z); });
-      if (hud.meter) hud.meter.style.width = `${act && !bats && !act.d ? part(t - act.t0, ...C.METER) * 100 : 0}%`;
+      if (hud.meter) hud.meter.style.width = `${(act && !act.d) || game.sealing ? part(t - (game.sealing ?? act).t0, ...C.METER) * 100 : 0}%`;
     } else { ball.visible = trail.visible = spot.visible = arrow.visible = under.visible = false; shoot(null, t, dt, null); }
     if (frames % 3 === 0) { const q = real * .9; amma.set(F.blend(F.RAIL, F.WAVE, act?.done && act.result?.runs === 6 ? 1 : 0)); uncle.g.rotation.y = -Math.PI / 2 - .5 + Math.sin(q * .3) * .15; }
     W.tick(real, calm.matches); renderer.render(scene, camera);
     if (frames === 2) on.ready?.();
     /* on a slow device: fewer pixels first, then no shadows */
-    if (times.length >= 90) { const slow = [...times].sort((a, b) => a - b)[45]; times = []; if (quality !== 'high' && slow > .03 && !document.hidden) { if (sharp > .75) { sharp = Math.max(.75, sharp - .25); renderer.setPixelRatio(sharp); size(); } else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; W.sun.castShadow = false; level = 'low'; while (blobs.length < 10) blobs.push(flat(new T.CircleGeometry(.34, 16), '#1a130c', .38)); } } }
+    if (times.length >= 90) { const slow = [...times].sort((a, b) => a - b)[45]; times = []; if (quality !== 'high' && slow > .03 && !document.hidden) { if (sharp > .75) { sharp = Math.max(.75, sharp - .25); renderer.setPixelRatio(sharp); size(); } else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; W.sun.castShadow = false; level = 'low'; while (blobs.length < 15) blobs.push(flat(new T.CircleGeometry(.34, 16), '#1a130c', .38)); } } }
   }
   function size() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); cut = true; }
   const watch = new ResizeObserver(size); watch.observe(canvas); size();
-  const lost = e => { e.preventDefault(); dead = true; cancelAnimationFrame(raf); on.lost?.(); }; canvas.addEventListener('webglcontextlost', lost); W.setTags({ window: 'out', over: 'dead' }); raf = requestAnimationFrame(draw); last = performance.now() / 1000;
+  const lost = e => { e.preventDefault(); dead = true; cancelAnimationFrame(raf); on.lost?.(); }; canvas.addEventListener('webglcontextlost', lost); W.setTags(RULES); raf = requestAnimationFrame(draw); last = performance.now() / 1000;
 
   const ray = new T.Raycaster(), pt = new T.Vector2();
   return {

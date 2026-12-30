@@ -57,7 +57,7 @@ def test_four_and_then_a_dot_is_a_tie_and_four_and_a_single_wins():
 
 # ---------- what the ball touches decides ----------
 def test_over_the_house_follows_the_rule_that_was_agreed():
-    r = js("""const hits = over => { const x = last({ over }); for (let a = -60; a <= 60; a += 2) for (const err of [-.05, 0, .05]) { const o = M.bat(x.m, x.s, x.d, { type: 'loft', angle: a, err }); if (/^over/.test(o.why)) return done(shoot(last({ over }), 'loft', a, err)); } return null; }; return ['six', 'out', 'dead'].map(hits);""")
+    r = js("""const hits = house => { const x = last({ house }); for (let a = -60; a <= 60; a += 2) for (const err of [-.05, 0, .05]) { const o = M.bat(x.m, x.s, x.d, { type: 'loft', angle: a, err }); if (/^house/.test(o.why)) return done(shoot(last({ house }), 'loft', a, err)); } return null; }; return ['six', 'out', 'dead'].map(hits);""")
     assert all(r), "no shot reaches a roof"
     assert r[0]["runs"] == 6 and not r[0]["wicket"]
     assert r[1]["wicket"] and r[1]["runs"] == 0
@@ -128,9 +128,9 @@ def test_no_room_is_said_and_never_loses_the_damaged_original():
 
 
 def test_the_agreed_rules_are_a_copy_that_later_changes_cannot_reach():
-    r = js("""const setup = M.tidySetup({ rules: { ...M.RULES, window: 'out' } }), m = M.start(setup, 4); setup.rules.window = 'dead'; setup.mine[0].name = 'Changed'; const n = M.start(m.setup, 4); return [m.setup.rules.window, m.setup.mine[0].name, n.id !== m.id, M.agreed(m.setup.rules).some(x => /Window: out/.test(x)), M.tidyRules({ overs: 4, tip: 'yes', window: '<b>', over: 'x', evil: 1 })];""")
+    r = js("""const setup = M.tidySetup({ rules: { ...M.RULES, window: 'out' } }), m = M.start(setup, 4); setup.rules.window = 'dead'; setup.mine[0].name = 'Changed'; const n = M.start(m.setup, 4); return [m.setup.rules.window, m.setup.mine[0].name, n.id !== m.id, M.agreed(m.setup.rules).some(x => /Window: out/.test(x)), M.tidyRules({ street: '<b>x\u202e', overs: 9, tip: 'yes', window: '<b>', roof: 'x', evil: 1 }), M.RULES];""")
     assert r[:4] == ["out", "You", True, True]
-    assert r[4] == {"overs": 2, "tip": True, "last": True, "trial": True, "lbw": False, "window": "out", "over": "dead"}
+    assert r[4] == {**r[5], "street": "<b>x"}, "unknown words fall back to the preset; the name is shown as plain text"
 
 
 @pytest.mark.parametrize("given, shown", [("  Sai  ", "Sai"), ("", "You"), ("\u202eevil", "evil"), ("a\nb", "ab"), ("\u0c38\u0c3e\u0c2f\u0c3f", "\u0c38\u0c3e\u0c2f\u0c3f"), ("X" * 40, "X" * 12), ("\u200b", "You")])
