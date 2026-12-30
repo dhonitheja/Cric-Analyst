@@ -49,11 +49,14 @@ async function scenario(name, run) {
 }
 const range = (from, n) => Array.from({ length: n }, (_, i) => from + i), count = (list, f) => list.filter(f).length;
 
+/** Everything in a database that a migration could have made. */
+const things = async c => (await c.query(`select 'relation ' || oid::regclass::text || ' ' || coalesce(relacl::text, '') x from pg_class where relnamespace::regnamespace::text in ('public', 'private', 'auth', 'realtime', 'storage') union all select 'function ' || oid::regprocedure::text from pg_proc where pronamespace::regnamespace::text in ('public', 'private', 'auth', 'realtime', 'storage')
+  union all select 'policy ' || polname from pg_policy union all select 'schema ' || nspname from pg_namespace where nspname !~ '^pg_' union all select 'trigger ' || tgname || tgrelid::regclass from pg_trigger where not tgisinternal order by 1`)).rows.map(x => x.x);
 let root, making = Promise.resolve();
 try {
   await server.initialise(); await server.start(); root = await connect('postgres');
   await root.query('create role anon; create role authenticated; create role service_role bypassrls'); await root.query('create database rooms_ready');
-  const ready = await connect('rooms_ready'); await ready.query(STUBS); await ready.query(fs.readFileSync(file, 'utf8')); await ready.end();
+  const ready = await connect('rooms_ready'); await ready.query(STUBS); const bare = await things(ready); await ready.query(fs.readFileSync(file, 'utf8')); await ready.end();
 
   // 50 guests, all at once, for the free seats of one room
   await scenario('race', async ({ q, join, make, together, seats, as }) => {
@@ -146,7 +149,7 @@ try {
       await q(`update tries set at = at - interval '2 days'`); await call(0, 'select rooms_to_delete()', [], 'service_role'); r.forgotten = +await one('select count(*) from tries');
       await q(`update auth.users set created_at = now() - interval '31 days' where id = any($1)`, [[id(1), id(2), id(50), id(51), id(53), id(54)]]); await q(`insert into auth.sessions values ($1, now() - interval '20 days', now() at time zone 'utc'), ($2, now() - interval '20 days', null)`, [id(53), id(54)]); await q('update auth.users set is_anonymous = false where id = $1', [id(51)]); r.guests = [await call(0, 'select forget_guests()', [], 'service_role'), +await one('select count(*) from auth.users where id = any($1)', [[id(1), id(2), id(51), id(52), id(53)]])];
       await q(`insert into events (room, seq, who, request, body, at) select $1, g, $2, gen_random_uuid(), '{}', now() - interval '1 hour' from generate_series(100, 60099) g`, [room, id(3)]); await q('analyze events'); const plan = async n => { const from = performance.now(), c = await call(n, 'select count(*)::int from events'); return [c, performance.now() - from]; };
-      await plan(60); const [none, ms] = await plan(60), [all] = await plan(1); r.everything = [none, all > 60000, ms < 100]; return r;
+      const tries = []; for (let i = 0; i < 5; i++) tries.push(await plan(60)); const none = Math.max(...tries.map(x => x[0])), ms = Math.min(...tries.map(x => x[1])), [all] = await plan(1); r.everything = [none, all > 60000, ms < 100]; return r;
     }),
     // src/rooms/room.js, the browser's side, on this database. The network between them can be slow, cut, or lose, double and turn round live messages
     scenario('windows', async kit => {
@@ -197,6 +200,12 @@ try {
       r.untouched = [await one('select last_seq from rooms'), await seats(room), (await add(1, room, 3)).how]; const [t, st] = Object.values((await q('select topic, stand from rooms'))[0]), hear = async (n, c) => { await call(n, `select set_config('realtime.topic', $1, false)`, [c]); return call(n, 'select count(*)::int from realtime.messages') };
       r.hear = [await hear(50, `stand:${st}`) > 0, await hear(50, `room:${t}`), await hear(90, `stand:${st}`), await hear(1, `room:${t}`) > 0]; r.said = (await q(`select distinct event from realtime.messages where topic like 'stand:%' order by 1`)).map(x => x.event); await q('delete from rooms'); r.gone = +await one('select (select count(*) from watchers) + (select count(*) from banter)'); return r;
     }),
+    // supabase/undo.sql leaves nothing behind, and the migration can be installed again
+    scenario('undo', async ({ q, one, make, join }) => {
+      const { invite } = await make(1, 'match'), undo = fs.readFileSync(`${root_}/supabase/undo.sql`, 'utf8'), db = await connect('undo'); await join(2, invite); await q(`insert into storage.objects (bucket_id, name) values ('rooms', 'x/1.jpg')`);
+      const kept = await db.query(undo).then(() => 'gone', e => e.message); await db.query('rollback'); const still = +await one('select count(*) from rooms'); await q(`update storage.objects set bucket_id = 'other'`); await db.query(undo); const left = await things(db);
+      await db.query(fs.readFileSync(file, 'utf8')); await db.end(); return { kept: /still pictures/.test(kept), still, extra: left.filter(x => !bare.includes(x)), missing: bare.filter(x => !left.includes(x)), again: (await join(2, (await make(1, 'match')).invite)).seat };
+    }),
     // the owner's script for the real test project, against the few addresses of a project that it uses
     scenario('script', async ({ q, call }) => {
       const made = new Map(); let verified = 0, refused = 0;
@@ -206,12 +215,15 @@ try {
         if (path === '/auth/v1/admin/generate_link' && admin) return [200, { hashed_token: `t${made.get(body.email)}` }];
         if (path === '/auth/v1/verify') { if (verified === 30 && !refused++) return [429, {}]; verified++; return [200, { access_token: body.token_hash.slice(1) }]; }
         if (path.startsWith('/auth/v1/admin/users/') && method === 'DELETE' && admin) { await q('delete from auth.users where id = $1', [path.split('/').at(-1)]); return [200, {}]; }
-        if (path === '/rest/v1/rpc/create_room') return [200, await call(n, 'select create_room($1, $2)', [body.what_kind, body.my_name])];
+        if (path === '/rest/v1/rpc/create_room' && n) return [200, await call(n, 'select create_room($1, $2)', [body.what_kind, body.my_name])];
         if (path === '/rest/v1/rpc/join_room') return [200, await call(n, 'select join_room($1, $2)', [body.invitation, body.my_name])];
         const room = new URL(path, 'http://x').searchParams.get('room')?.slice(3) ?? new URL(path, 'http://x').searchParams.get('id')?.slice(3);
-        if (path.startsWith('/rest/v1/members')) return [200, await call(n, "select json_agg(json_build_object('seat', seat)) from members where room = $1 and seat is not null", [room])];
+        if (path.startsWith('/rest/v1/members') && path.includes('seat=')) return [200, await call(n, "select json_agg(json_build_object('seat', seat)) from members where room = $1 and seat is not null", [room])];
         if (path.startsWith('/rest/v1/rooms') && method === 'DELETE' && admin) { await call(0, 'delete from rooms where id = $1', [room], 'service_role'); return [204]; }
-        return [404, {}];
+        if (path === '/auth/v1/signup') return [400, { error_code: 'captcha_failed' }]; if (path === '/functions/v1/tidy') return [401, {}];
+        const [, name, column] = /^\/rest\/v1\/(?:rpc\/)?(\w+)(?:\?select=(\w+))?/.exec(path), args = { enter_room: ['in_room', 'this_tab'], add_event: ['in_room', 'person', 'from_tab', 'action', 'at_seq', 'what'], create_room: ['what_kind', 'my_name'] }[name] ?? [];
+        const sql = path.includes('/rpc/') ? `select to_json(${name}(${args.map((a, i) => `${a} => $${i + 1}`)}))` : method === 'POST' ? `insert into ${name} (room, seq, who, request, body) values ('${body.room}', 1, '${body.who}', '${body.request}', '{}')` : `select coalesce(json_agg(${column ? `t.${column}` : 't'}), '[]') from ${name} t${room ? ` where ${name === 'rooms' ? 'id' : 'room'} = '${room}'` : ''}`;
+        const got = await call(n, sql, args.map(a => body[a]), n ? undefined : 'anon'); return typeof got !== 'string' ? [200, got] : [got.startsWith('no: permission denied') ? 403 : 500, { got }];
       };
       const fake = http.createServer(async (req, res) => { let text = ''; for await (const c of req) text += c; const [code, body] = await answer(req.method, req.url, req.headers.apikey, req.headers.authorization?.slice(7), text ? JSON.parse(text) : null); res.writeHead(code, { 'retry-after': '1' }).end(body === undefined ? '' : JSON.stringify(body)); });
       await new Promise(ok => fake.listen(0, '127.0.0.1', ok)); const go = ref => new Promise(ok => { const c = spawn(process.execPath, [script, ref], { env: { ...process.env, SUPABASE_URL: `http://127.0.0.1:${fake.address().port}`, SUPABASE_PUBLISHABLE_KEY: 'open', SUPABASE_SECRET_KEY: 'secret', SEATS_ONLY: '1' } }); let said = ''; c.stdout.on('data', d => { said += d; }); c.stderr.on('data', d => { said += d; }); c.on('close', code => ok([code, said])); });

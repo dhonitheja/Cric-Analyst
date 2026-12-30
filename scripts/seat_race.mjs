@@ -3,7 +3,9 @@
      node --env-file=.env.race scripts/seat_race.mjs <project ref>
    .env.race (Git ignores it) holds SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY. The secret key stays on that computer and is never printed.
    Nothing is switched off for this: guest sign-in, Turnstile and all limits stay as they are. The secret key makes 51 test accounts and a one-time sign-in for
-   each. Signing in is limited to 30 at once and then 6 a minute, so getting ready takes about four minutes. The accounts and rooms are deleted at the end. */
+   each. Signing in is limited to 30 at once and then 6 a minute, so getting ready takes about four minutes. Every sign-in is tried out, and then the race waits
+   for Enter. The sign-ins last an hour, are kept in memory only and never written to a file. The accounts and rooms are deleted at the end.
+   Between two runs wait ten minutes: one network may try 200 times to join in that time, and a run needs about half of that. */
 import { createClient } from '@supabase/supabase-js';
 import { openRoom } from '../src/rooms/room.js';
 
@@ -32,12 +34,16 @@ const tidyUp = async () => {
 };
 console.log(`Test accounts of this run are called race-${run}-…@example.com. Stopping with Ctrl+C deletes them too.`);
 const until = async f => { for (let i = 0; i < 150 && !stopping; i++) { if (f()) return true; await nap(200); } return false; };
+const refused = call => call.then(() => false, e => /: 40[13] /.test(e.message));
 async function work() {
   for (let i = 0; i <= N; i++) {
     const email = `race-${run}-${i}@example.com`, { id } = await ask('POST', '/auth/v1/admin/users', { email, email_confirm: true }); people.push({ id });
     const link = await ask('POST', '/auth/v1/admin/generate_link', { type: 'magiclink', email });
     people[i].token = (await ask('POST', '/auth/v1/verify', { type: 'magiclink', token_hash: link.hashed_token ?? link.properties?.hashed_token }, open)).access_token;
   }
+  const ready = await Promise.all(people.map(p => rpc(p.token, 'enter_room', { in_room: crypto.randomUUID(), this_tab: crypto.randomUUID() })));      // a sign-in that is not accepted ends in an error here, not in the race
+  say(`${N} players and a host are signed in beforehand`, new Set(people.map(p => p.token)).size === N + 1 && ready.every(x => x.why === 'no'));
+  if (process.stdin.isTTY) { console.log('Everybody is ready. Press Enter to start.'); await new Promise(ok => process.stdin.once('data', ok)); process.stdin.pause(); }
   const [host, ...guests] = people;
   for (const [kind, free] of [['match', 1], ['party', 19]]) {
     const { room, invite } = await rpc(host.token, 'create_room', { what_kind: kind, my_name: 'Host' }); rooms.push(room);
@@ -46,6 +52,14 @@ async function work() {
     say(`${kind}, ${N} people, ${free} free`, first === free && full === N - free && seats.join() === Array.from({ length: free + 1 }, (_, i) => i).join(), `${first} got in, ${full} were told it is full, seats ${seats.join(' ')}, ${ms} ms`);
     if (kind === 'match') host.guest = guests[got.findIndex(x => x.seat > 0)];
   }
+  // Somebody signed in who is in no room of ours, and somebody not signed in at all
+  const none = guests.find(g => g !== host.guest), get = (path, token) => ask('GET', `/rest/v1/${path}`, null, open, token), act = { in_room: rooms[0], person: none.id, from_tab: crypto.randomUUID(), action: crypto.randomUUID(), at_seq: 1, what: {} };
+  const seen = (await Promise.all(['rooms?select=id&id', 'members?select=who&room', 'events?select=seq&room'].map(t => get(`${t}=eq.${rooms[0]}`, none.token)))).flat().length;
+  const no = await Promise.all([...['invites', 'secrets', 'tries', 'members?select=tab'].map(t => refused(get(t, host.token))), refused(ask('POST', '/rest/v1/events', { room: rooms[0], seq: 1, who: host.id, request: crypto.randomUUID(), body: {} }, open, host.token)),
+    refused(rpc(none.token, 'add_event', act)), refused(rpc(none.token, 'rooms_to_delete', {})), refused(rpc(none.token, 'forget_guests', {})), refused(rpc(null, 'create_room', { what_kind: 'match', my_name: 'x' })), refused(get('rooms'))]);
+  say('outsiders see no room, and no browser reads secrets, writes a table or calls server functions', seen === 0 && no.every(Boolean), `${seen} rows, ${no.filter(Boolean).length} of ${no.length} refused`);
+  say('a guest sign-in without the Turnstile check is refused', await ask('POST', '/auth/v1/signup', {}, open).then(x => { if (x.user) people.push({ id: x.user.id }); return false; }, e => /captcha/i.test(e.message)));
+  say('the clean-up refuses every key but its own', (await Promise.all([open, secret].map(k => refused(ask('POST', '/functions/v1/tidy', {}, k))))).every(Boolean));
   if (!SEATS_ONLY) {
     // Which address does the server count? Seen only through the secret key, and as a hash. A made-up address must not give a new one.
     const [a, b] = guests; const knock = x => rpc(a.token, 'join_room', { invitation: '0'.repeat(32), my_name: 'x' }, x); for (const x of [{}, { 'x-forwarded-for': '198.51.100.7' }, { 'x-real-ip': '198.51.100.8' }]) await knock(x); await knock({ 'cf-connecting-ip': '198.51.100.9' }).catch(() => {});      // Cloudflare may refuse the last one

@@ -130,7 +130,8 @@ Friends' matches, clubs and auction parties are paused. They will return on a se
 - `supabase/schedule.sql`: runs that once a day.
 - `src/rooms`: the browser's side: guest sign-in, invitation links, and one room that stays right when the connection drops or a second window opens. No page uses it yet.
 - `dev/rooms.html`: a page to try it with `npm run dev` on a test project. It is not part of the site.
-- `scripts/seat_race.mjs`: 50 people join one room at the same moment, and more, on a test project.
+- `supabase/undo.sql`: takes all of it back on a test project, with every room.
+- `scripts/seat_race.mjs`: signs in 50 players beforehand, then lets them join one room at the same moment, and more, on a test project.
 - `tests/rooms_later.sql`: shows that people watching, reactions and banter can be added without changing what is there. An entry is only what changes the game; talk gets its own table, watchers their own channel.
 - `supabase/old`: the first design. Do not set it up on any project. It stays only because its tests check match and auction rules that are still used.
 

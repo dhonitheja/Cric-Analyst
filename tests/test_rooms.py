@@ -81,7 +81,11 @@ def test_rooms_are_deleted_in_time_with_everything_in_them(r):
 
 def test_the_script_for_the_real_project_waits_for_limits_and_cleans_up(r):
     x = r["script"]
-    assert x["wrong"] == [1, True] and x["code"] == 0 and x["said"].count("PASS") == 2 and x["waited"] and x["left"] == 0
+    assert x["wrong"] == [1, True] and x["code"] == 0 and x["said"].count("PASS") == 6 and "FAIL" not in x["said"] and x["waited"] and x["left"] == 0, x["said"]
+
+
+def test_undo_leaves_nothing_behind_and_can_be_followed_by_a_new_installation(r):
+    assert r["undo"] == {"kept": True, "still": 1, "extra": [], "missing": [], "again": 1}, "all of it or nothing, and not while there are pictures"
 
 
 def test_limits_count_the_network_too_and_never_keep_an_address(r):
