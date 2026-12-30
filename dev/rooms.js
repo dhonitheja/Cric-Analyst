@@ -13,7 +13,7 @@ else {
   const link = invite => { if (invite) log(`Invitation, for a private window: ${invitationLink(location.href, invite)}`); };
   const go = f => async () => { try { me ??= await guest(db, () => human(sitekey, $('human'))); await f(); } catch (e) { log(`Did not work: ${e.message}`); } };
   const enter = got => { if (!got.room) return; room?.close(); id = got.room; link(got.invite); room = openRoom(db, id, { state: s => { $('state').textContent = s; }, members: () => log('somebody came or went'), entry: log }, { me, post: async () => ({ how: 'no' }) }); };
-  $('make').onclick = go(async () => enter(await ask('create_room', { what_kind: 'match', my_name: $('name').value })));
+  $('make').onclick = go(async () => enter(await ask('create_room', { what_kind: $('kind').value, my_name: $('name').value })));
   $('join').onclick = go(async () => { const invitation = invitationIn(location.hash); if (!invitation) return log('No invitation in the address.'); history.replaceState(null, '', location.pathname); enter(await ask('join_room', { invitation, my_name: $('name').value })); });
   $('here').onclick = () => room?.here();
   $('invite').onclick = go(async () => link((await ask('change_invite', { to_room: id })).invite));
