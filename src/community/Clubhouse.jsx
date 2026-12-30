@@ -107,16 +107,16 @@ function JoinClub({ hash, onIn }) {
 
 /* ---------- inside a club ---------- */
 /** WhatsApp, copying, a new link and none at all, for whoever holds the captain's band. */
-export function Invite({ room, hours, page, text, full, onNote }) {
-  const [token, setToken] = useState(() => inviteOf(room, hours)), [copied, setCopied] = useState(false), link = token && invitationLink(new URL(page, location.href).href, token);
-  const ask = async cancel => { try { const got = await newInvite(room, cancel); if (got.why) onNote(got.why === 'slow' ? 'That was a lot of new links. Wait a little and try again.' : 'Only the captain or the host can do that.'); else setToken(got.invite ?? ''); } catch { onNote('Could not reach the server. Try again.'); } };
+function Invite({ room, text, full, onNote }) {
+  const [, look] = useState(0), [copied, setCopied] = useState(false), token = inviteOf(room, WEEK), link = token && invitationLink(new URL(PAGES.club, location.href).href, token);      // read each time: removing somebody ends it
+  const ask = async cancel => { try { const got = await newInvite(room, cancel); if (got.why) onNote(got.why === 'slow' ? 'That was a lot of new links. Wait a little and try again.' : 'Only the captain can do that.'); else look(n => n + 1); } catch { onNote('Could not reach the server. Try again.'); } };
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { prompt('Copy this link', link); } };
   if (full) return <p>Every seat is taken. When somebody leaves, you can invite again.</p>;
   return link ? (
     <>
       <div className="btns"><a className="btn red" href={`https://wa.me/?text=${encodeURIComponent(`${text} ${link}`)}`} target="_blank" rel="noopener noreferrer">Invite on WhatsApp</a><button type="button" className="btn" onClick={copy}>{copied ? 'Link copied' : 'Copy Link'}</button></div>
       <input className="mono the-link" readOnly aria-label="Invitation link" value={link} onFocus={e => e.target.select()} />
-      <p className="fine">Anyone with this link can take a seat, so send it only to friends. It works for {hours === WEEK ? 'seven days' : '24 hours'}.</p><div className="btns"><Do className="quiet" run={() => ask(false)}>Make a new link</Do><Do className="quiet" run={() => ask(true)}>Cancel the link</Do></div>
+      <p className="fine">Anyone with this link can take a seat, so send it only to friends. It works for seven days.</p><div className="btns"><Do className="quiet" run={() => ask(false)}>Make a new link</Do><Do className="quiet" run={() => ask(true)}>Cancel the link</Do></div>
     </>
   ) : <><p>There is no link out right now.</p><Do run={() => ask(false)}>Make an invitation link</Do></>;
 }
@@ -137,7 +137,7 @@ function Home({ C, onLeave, onEdit }) {
       </section>
       <div className="spread">
         <section aria-labelledby="invite"><h2 id="invite">Invite friends</h2>
-          {boss ? <Invite key={`${code}${free > 0}`} room={code} hours={WEEK} page={PAGES.club} full={!free} onNote={tell} text={`Join ${name} on Gully Cric. No sign-up, just your name.`} /> : <p>{captain ? `${club.members[host]?.name ?? captain.name} is the captain and has the invitation link.` : 'The captain has the invitation link.'} Ask them to send it on.</p>}</section>
+          {boss ? <Invite room={code} full={!free} onNote={tell} text={`Join ${name} on Gully Cric. No sign-up, just your name.`} /> : <p>{captain ? `${club.members[host]?.name ?? captain.name} is the captain and has the invitation link.` : 'The captain has the invitation link.'} Ask them to send it on.</p>}</section>
         <section aria-labelledby="club-settings"><h2 id="club-settings">The club</h2>
           <div className="btns">{boss && <button type="button" className="btn line" onClick={onEdit}>Change name or flag</button>}{!boss && captain && !captain.here && <Do className="btn line" run={() => act(async () => { const got = await passHost(code, me); if (got.why) tell('The captain was here in the last 30 days. After that, anybody in the club can take over.'); return {}; })}>Take over as captain</Do>}<button type="button" className="btn line" onClick={onLeave}>Leave the club</button></div>
           <p className="fine">The club is kept on this site&rsquo;s server. Only its members can read it, and it is deleted twelve months after anybody last used it.</p></section>

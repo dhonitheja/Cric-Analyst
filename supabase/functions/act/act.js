@@ -8,7 +8,9 @@ import { plain } from '../../../src/rooms/invite.js';
 import { LOTS } from './lots.js';
 
 const PLAYERS = new Map(Object.entries(LOTS).map(([id, [base, overseas]]) => [id, { id, base, p: { overseas: !!overseas } }]));
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, MOST = 3600;      // bytes of one entry. The table takes 4,000
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, MOST = 3600, LITTLE = 700, FEW = ['me', 'club', 'hall', 'vote', 'react', 'del', 'match', 'match-off', 'enter', 'lot', 'bid', 'gone', 'chair', 'close-sale'];      // bytes of one entry. The table takes 4,000. These kinds are a few words, so nobody fills a club with them
+/** Without what PostgreSQL cannot keep: the sign with number zero, and half of an emoji that was cut in two. */
+const sound = x => JSON.parse(JSON.stringify(x).replace(/(\\\\)|\\u(?:0000|d[89a-f][0-9a-f]{2})/g, (_, slash) => slash ?? ''));
 const GONE = 'You are not in this room any more.';
 
 /** Each kind of room: its empty state, one entry applied, and the decision: {no: why} or {list: entries, hidden: what nobody may see yet}. */
@@ -48,13 +50,13 @@ export async function act(db, { person, room, tab, request, body, address = '' }
       for (const e of view.events) if (e.seq === was.seq + 1) was = { seq: e.seq, state: kind.step(was.state, { ...e, who: e.who ?? e.body.was ?? '', at: Date.parse(e.at) }) };
       remember(room, was); if (was.seq >= view.last || !view.events.length) break;
     }
-    const { boss: _, was: __, ...b } = body; if ('name' in b) b.name = plain(b.name, 40);
+    const { boss: _, was: __, ...b } = sound(body); if ('name' in b) b.name = plain(b.name, 40);
     const host = view.host === person, got = KINDS[view.kind].decide(was.state, { by: person, at: view.now, b, view });
     if (got.no) return { how: 'no', why: got.no };
-    const list = got.list.map(x => (host ? { ...x, boss: true } : x)); if (list.some(x => new TextEncoder().encode(JSON.stringify(x)).length > MOST)) return { how: 'no', why: 'That is too long.' };
+    const list = sound(got.list).map(x => (host ? { ...x, boss: true } : x)); if (list.some(x => new TextEncoder().encode(JSON.stringify(x)).length > (FEW.includes(x.k) ? LITTLE : MOST))) return { how: 'no', why: 'That is too long.' };
     try {
-      const put = await rpc('add_events', { in_room: room, person, from_tab: tab, action: request, at_seq: was.seq + 1, what: list, hidden: got.hidden ?? null, as_host: host, address });
-      if (put.how === 'no') return { how: 'no', why: GONE }; if (put.how !== 'late') return put;      // late: somebody else was first. Judge again on what is there now
+      const put = await rpc('add_events', { in_room: room, person, from_tab: tab, action: request, at_seq: was.seq + 1, what: list, hidden: sound(got.hidden ?? null), as_host: host, address });
+      if (put.how === 'no') return { how: 'no', why: GONE }; if (put.how === 'long') return { how: 'no', why: 'That is too long.' }; if (put.how !== 'late') return put;      // late: somebody else was first. Judge again on what is there now
     } catch (e) { if (e.code !== '40P01') throw e; }                                                  // two calls waited for each other: the database let this one go
   }
   return { how: 'slow' };

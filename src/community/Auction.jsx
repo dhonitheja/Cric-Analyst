@@ -14,7 +14,7 @@ function useHammer(a, boss, players, send) {
   latest.current = { a, boss };
   useEffect(() => {
     const timer = setInterval(async () => {
-      const { a, boss } = latest.current, L = a.lot, key = `${L?.n ?? 0}/${L?.bids.length ?? 0}/${L?.gone}`, me = at.current;
+      const { a, boss } = latest.current, L = a.lot, key = `${L?.n ?? 0}/${L?.bids.length ?? 0}/${L?.gone}/${a.by}`, me = at.current;
       if (key !== me.key) { if (!L || L.bids.length === 0) me.limits = {}; me.key = key; me.t = Date.now(); me.next = Date.now() + 1300 + Math.random() * 1700; }
       const wait = L && !L.gone && L.bid ? Math.min(a.cfg.secs, 8) : a.cfg.secs, gap = (Date.now() - me.t) / 1000;
       setLeft(a.phase === 'live' && L && !L.gone ? Math.max(0, wait - gap) : 0);

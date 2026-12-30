@@ -30,13 +30,14 @@ const TABS = [['stage', 'Stage', '🔨'], ['memes', 'Memes', '🎭'], ['battle',
 const PREFS = 'adda-prefs', prefs = () => { try { return { tone: 'friendly', lang: 'english', mute: false, ...JSON.parse(localStorage.getItem(PREFS)) }; } catch { return { tone: 'friendly', lang: 'english', mute: false }; } };
 
 /** onKick, onHost: with the server, seats and the host are its business and not an entry on the list. */
-function Guests({ s, me, online, floats, boss, send, onKick, onHost, size }) {
-  const [open, setOpen] = useState(false), all = s.order.filter(id => !s.people[id].left);
+function Guests({ s, me, online, floats, boss, send, onKick, onHost, size, seats = [] }) {
+  const [open, setOpen] = useState(false), all = s.order.filter(id => !s.people[id].left), door = seats.filter(p => !all.includes(p.who));      // at the door: they have a seat and can read, but have not said who they are
+  const out = (id, name) => { if (confirm(`Remove ${name} from the party? They cannot come back with this browser.`)) { if (onKick) onKick(id); else send({ k: 'kick', who: id }); } };
   return (
     <section className="hall" aria-labelledby="hall">
-      <div className="hall-top"><h2 id="hall">In the hall</h2><p>{online.filter(id => all.includes(id)).length} of {all.length} here{size ? `, ${size - all.length} seats free` : ''}</p>{boss && all.length > 1 && <button type="button" className="quiet" aria-expanded={open} onClick={() => setOpen(o => !o)}>Manage guests</button>}</div>
+      <div className="hall-top"><h2 id="hall">In the hall</h2><p>{online.filter(id => all.includes(id)).length} of {all.length} here{size ? `, ${size - seats.length} seats free` : ''}{door.length > 0 && `, ${door.length} at the door`}</p>{boss && all.length + door.length > 1 && <button type="button" className="quiet" aria-expanded={open} onClick={() => setOpen(o => !o)}>Manage guests</button>}</div>
       <ul className="seats">{all.map(id => <li key={id}><Fan p={s.people[id]} online={online.includes(id)} float={floats.findLast(f => f.by === id)} you={id === me} /></li>)}</ul>
-      {open && <ul className="manage">{all.filter(id => id !== me).map(id => <li key={id}><b>{s.people[id].name}</b><button type="button" onClick={() => send({ k: 'mute', who: id, on: !s.people[id].muted })}>{s.people[id].muted ? 'Let them talk' : 'Mute'}</button><button type="button" className="red" onClick={() => { if (confirm(`Remove ${s.people[id].name} from the party? They cannot come back with this browser.`)) { if (onKick) onKick(id); else send({ k: 'kick', who: id }); } }}>Remove</button>{onHost && <button type="button" onClick={() => onHost(id)}>Make host</button>}</li>)}</ul>}
+      {open && <ul className="manage">{all.filter(id => id !== me).map(id => <li key={id}><b>{s.people[id].name}</b><button type="button" onClick={() => send({ k: 'mute', who: id, on: !s.people[id].muted })}>{s.people[id].muted ? 'Let them talk' : 'Mute'}</button><button type="button" className="red" onClick={() => out(id, s.people[id].name)}>Remove</button>{onHost && <button type="button" onClick={() => onHost(id)}>Make host</button>}</li>)}{door.map(p => <li key={p.who}><b>{p.name}</b><span>At the door, and can already read along</span><button type="button" className="red" onClick={() => out(p.who, p.name)}>Remove</button></li>)}</ul>}
     </section>
   );
 }
@@ -49,8 +50,8 @@ export function Install() {
 }
 /** The link that lets friends in, for the host of a party on the server. */
 function Ticket({ room, name, full, tell }) {
-  const [token, setToken] = useState(() => inviteOf(room, 24)), [copied, setCopied] = useState(false), link = token && invitationLink(new URL(PAGES.party, location.href).href, token);
-  const fresh = async () => { try { const got = await newInvite(room); if (got.why) tell(got.why === 'slow' ? 'That was a lot of new links. Wait a little.' : 'Only the host can do that.'); else setToken(got.invite); } catch { tell(LOST); } };
+  const [, look] = useState(0), token = inviteOf(room, 24), [copied, setCopied] = useState(false), link = token && invitationLink(new URL(PAGES.party, location.href).href, token);
+  const fresh = async () => { try { const got = await newInvite(room); if (got.why) tell(got.why === 'slow' ? 'That was a lot of new links. Wait a little.' : 'Only the host can do that.'); else look(n => n + 1); } catch { tell(LOST); } };
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { prompt('Copy this link', link); } };
   if (full) return <b>Hall full</b>;
   return link ? <><a className="button" href={`https://wa.me/?text=${encodeURIComponent(`Watch the IPL auction with me in ${name || 'Auction Adda'} on Gully Cric. Bring opinions: ${link}`)}`} target="_blank" rel="noopener noreferrer">Invite on WhatsApp</a><button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy Link'}</button></> : <button type="button" onClick={fresh}>Make an invitation link</button>;
@@ -101,7 +102,7 @@ function Room({ code, hosting, first, books, onLeave, gift, onGift, kit }) {
             <div className="col-mid">
               <div className="stage-floor"><div className="beams" aria-hidden="true"><i /><i /><i /></div><Stage s={s} me={me} books={books} ahead={ahead} send={send} code={code} roasts={jokes} tone={p.tone} mute={p.mute} boss={boss} shown={shown} onShow={setShown} /><div className="floats" aria-hidden="true">{floats.map(f => <i key={f.id} style={{ left: `${f.x}%` }}>{f.e}</i>)}</div></div>
               {boss && <Desk s={s} books={books} send={send} />}
-              <Guests s={s} me={me} online={online} floats={floats} boss={boss} send={send} size={P.size} {...(ROOMS && { onKick: id => ask(() => removeMember(code, id), () => keepInvite(code, '')), onHost: id => ask(() => passHost(code, id), () => keepInvite(code, '')) })} />
+              <Guests s={s} me={me} online={online} floats={floats} boss={boss} send={send} size={P.size} seats={P.people} {...(ROOMS && { onKick: id => ask(() => removeMember(code, id), () => keepInvite(code, '')), onHost: id => ask(() => passHost(code, id), () => keepInvite(code, '')) })} />
               <History s={s} shown={shown} onShow={n => { setShown(n); setTab('stage'); document.querySelector('.stage-floor')?.scrollIntoView({ block: 'start' }); }} />
             </div>
             <section className="col-side" aria-label="The room">

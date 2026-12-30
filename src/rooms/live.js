@@ -13,8 +13,9 @@ export async function whoami(db) { const { data: { session }, error } = await db
 /** Cloudflare's check in a small window of its own. The server on this computer (dev/friends.mjs) has no such check. */
 async function person() {
   if (!ROOMS.sitekey) return undefined;
-  const box = document.createElement('dialog'), words = document.createElement('p'), at = document.createElement('div'); words.textContent = 'One quick check that you are a person.'; box.append(words, at); document.body.append(box); box.showModal();
-  try { return await human(ROOMS.sitekey, at); } finally { box.remove(); }
+  const box = document.createElement('dialog'), words = document.createElement('p'), at = document.createElement('div'); words.textContent = 'One quick check that you are a person.'; box.setAttribute('aria-label', 'Are you a person?'); box.append(words, at); document.body.append(box); box.showModal();
+  // Escape closes the window: that is an answer too, or the button and every other tab would wait for ever
+  try { return await Promise.race([human(ROOMS.sitekey, at), new Promise((_, no) => box.addEventListener('close', () => no(new Error('captcha closed')), { once: true }))]); } finally { box.remove(); }
 }
 
 /** What the server is asked for directly. It answers { why } when it refuses; a lost line throws. */
@@ -27,18 +28,24 @@ export const passHost = (room, who) => call('pass_host', { in_room: room, person
 const KEPT = 'rooms-invites', invites = () => { try { return JSON.parse(localStorage.getItem(KEPT)) ?? {}; } catch { return {}; } };
 /** hours: how long an invitation to this kind of room works. */
 export const inviteOf = (room, hours) => { const i = invites()[room]; return i && Date.now() - i.at < hours * 36e5 ? i.invite : ''; };
-export function keepInvite(room, invite) { const all = invites(); if (invite) all[room] = { invite, at: Date.now() }; else delete all[room]; try { localStorage.setItem(KEPT, JSON.stringify(all)); } catch { /* a new one can be made */ } }
+export function keepInvite(room, invite) { const all = invites(); if (invite) { all[room] = { invite, at: Date.now() }; leads(invite, room); } else delete all[room]; try { localStorage.setItem(KEPT, JSON.stringify(all)); } catch { /* a new one can be made */ } }
 export async function newInvite(room, cancel = false) { const got = await call('change_invite', { to_room: room, cancel_only: cancel }); if (got.why) return got; keepInvite(room, got.invite); return got; }
 
 const DOWN = 'Could not reach the server. Check your connection and try again.';
 const safe = async f => { try { return await f(await connect()); } catch (e) { console.warn(e?.message); return { say: /captcha|turnstile/i.test(e?.message) ? 'The check did not work. Load the page again and try once more.' : DOWN }; } };
-/** Both answer { room } or { say }. kind: 'club' or 'party'. A second press while the first is on its way gets the same room. */
-const making = {};
-export const create = (kind, name) => making[kind] ??= safe(async db => { const got = await (kind === 'club' ? createClub : createParty)(db, person, { name }); if (got.room) keepInvite(got.room, got.invite); return got; }).finally(() => { delete making[kind]; });
-export const join = (link, name) => safe(async db => { const got = await joinClub(db, person, { link, name }); if (got.room) try { localStorage.setItem(WENT, JSON.stringify({ ...went(), [invitationIn(link.trim().replace(/^[^#]*/, ''))]: got.room })); } catch { /* they are asked for a name again */ } return got; });
+/** Both answer { room } or { say }. kind: 'club' or 'party'. A second press while the first is on its way gets the same room. So does a try after one
+    whose answer was lost: a room of mine that nobody has named or entered is the one. */
+const making = {}, lost = {};
+async function made(db, kind) {
+  const r = lost[kind] && (await myRooms(kind)).find(r => r.mine && !r.body.name && r.people === 1); lost[kind] = false;
+  const got = r && await newInvite(r.id); return got?.invite ? { room: r.id, invite: got.invite } : null;
+}
+export const create = (kind, name) => making[kind] ??= safe(async db => { const got = await made(db, kind) ?? await (kind === 'club' ? createClub : createParty)(db, person, { name }).catch(e => { lost[kind] = true; throw e; }); if (got.room) keepInvite(got.room, got.invite); return got; }).finally(() => { delete making[kind]; });
+export const join = (link, name) => safe(async db => { const got = await joinClub(db, person, { link, name }); if (got.room) leads(invitationIn(link.trim().replace(/^[^#]*/, '')), got.room); return got; });
 /** The room that this browser made or entered with an invitation, or ''. */
 const WENT = 'rooms-went', went = () => { try { return JSON.parse(localStorage.getItem(WENT)) ?? {}; } catch { return {}; } };
-export const roomOf = invite => went()[invite] ?? Object.entries(invites()).find(([, i]) => i.invite === invite)?.[0] ?? '';
+function leads(invite, room) { try { localStorage.setItem(WENT, JSON.stringify({ ...went(), [invite]: room })); } catch { /* they are asked for a name again */ } }
+export const roomOf = invite => went()[invite] ?? '';
 
 /** The rooms of one kind that this guest sits in: [{ id, host, body, people }]. body: the last entry of the kind that carries the room's name. */
 export async function myRooms(kind) {

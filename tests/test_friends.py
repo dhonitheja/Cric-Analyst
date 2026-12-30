@@ -25,6 +25,7 @@ def test_two_friends_make_and_join_one_club(r):
 
 
 def test_the_same_two_in_one_auction_party(r):
+    assert r["door"], "a seat taken without a word is on the host's screen, and removing somebody takes the dead link away"
     assert r["hallsMade"] == {"rooms": 1, "told": 1} and r["hidden"], "a sealed prediction is not on the host's screen"
     assert r["sales"] == [["open", 1], ["sold", 1]] and r["quiet"], "the hammer pressed three times is one sale and no error"
     assert r["caughtUp"] < 15000 and r["slowRefresh"] < 20000 and r["stillIn"] == 2 and r["partyGoesOn"] and r["summary"]

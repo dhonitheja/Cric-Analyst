@@ -8,7 +8,7 @@ import { useFloats } from './useParty.js';
 const KIND = { start: START, step: (s, e) => step(s, { seq: e.n, by: e.a, at: e.at, b: e.b, host: e.host }) };
 export function useHall(room) {
   const [floats, float] = useFloats(), R = useRoom(room, KIND, float), { line, ready, tell, send } = R;
-  const s = useMemo(() => attend(R.s, { host: R.host, seated: R.people.map(p => p.who) }), [R.s, R.host, R.people]);
+  const s = useMemo(() => attend(R.s, { host: R.host, seated: R.people.map(p => p.who), banned: R.banned }), [R.s, R.host, R.people, R.banned]);
   const status = { live: ready ? 'live' : 'joining', connecting: ready ? 'away' : 'joining', elsewhere: 'other', closed: 'gone' }[line];
   // Pictures need a place on the server that checks them first. Until then links, stickers and words do the job.
   const link = useRef({ send, pic: async () => null, put: async () => { throw new Error('Your own pictures cannot be shared here yet. Links, stickers and captions work.'); } }); link.current.send = send;

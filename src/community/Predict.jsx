@@ -85,7 +85,7 @@ const say = (part, v) => (v === undefined ? 'No call' : part === 'score' ? v : p
 function Everyone({ m, club, now }) {
   const people = club.order.map(id => club.members[id]).filter(p => !p.left && club.tips[m.id]?.[p.id]), shown = Object.keys(PARTS).filter(k => !isOpen(m, k, now));
   if (!people.length) return <p className="fine">Nobody has called this one yet.</p>;
-  if (!shown.length) return <ul className="hush">{people.map(p => <li key={p.id}><span aria-hidden="true">🤐</span> <b>{p.name}</b> has called it</li>)}</ul>;
+  if (!shown.length) return <ul className="hush">{people.map(p => <li key={p.id}><span aria-hidden="true">🤐</span> <b>{p.name}</b> has called it</li>)}<li className="fine">This page shows nobody&rsquo;s calls before they close. They are not locked away, though: a friend who knows how could look. Predictions in Auction Adda are sealed.</li></ul>;
   return (
     <div className="scroll"><table className="book called"><thead><tr><th>Player</th>{shown.map(k => <th key={k}>{PARTS[k].name}</th>)}</tr></thead>
       <tbody>{people.map(p => <tr key={p.id}><td><b>{p.name}</b></td>{shown.map(k => { const v = callOf(club, m, p.id, k), got = points(k, v, m.result); return <td key={k}>{say(k, v)}{v !== undefined && m.result && <span className="got"><span aria-hidden="true">{face(k, got)}</span> {got === null ? 'not counted' : `+${got}`}</span>}</td>; })}</tr>)}</tbody></table></div>

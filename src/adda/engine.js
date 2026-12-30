@@ -157,7 +157,7 @@ export function authority(s, secret, { by, at, b }) {
     case 'mood': return has(MOODS, b.mood) && me.moods.at(-1)?.mood !== b.mood ? ok({ k, mood: b.mood }) : no('That is already your mood.');
     case 'vote': return has(VOTED, b.award) && has(s.people, b.who) && b.who !== by ? ok({ k, award: b.award, who: b.who }) : no('Vote for somebody else.');
     case 'react': return done(b.n) && (b.key === '' || has(REACTIONS, b.key)) ? ok({ k, n: b.n, key: b.key }) : no('That sale is not here.');
-    case 'fix': return !done(b.n) ? no('That sale is not here.') : !team ? ok({ k, n: b.n, team: '', amount: 0 }) : !price(b.amount) ? no('Enter the price in crore.') : poor(b.amount, left(s, team) === null ? null : left(s, team) + (done(b.n).team === team ? done(b.n).price : 0)) ?? ok({ k, n: b.n, team, amount: b.amount });
+    case 'fix': return !done(b.n) ? no('That sale is not here.') : team && (samePlayer(L?.player, done(b.n).player) || s.lots.some(l => l.n !== b.n && l.team && samePlayer(l.player, done(b.n).player))) ? no(`${done(b.n).player.name} is on the stage or sold in another record. Settle that one first.`) : !team ? ok({ k, n: b.n, team: '', amount: 0 }) : !price(b.amount) ? no('Enter the price in crore.') : poor(b.amount, left(s, team) === null ? null : left(s, team) + (done(b.n).team === team ? done(b.n).price : 0)) ?? ok({ k, n: b.n, team, amount: b.amount });
     case 'drop': return done(b.n) ? ok({ k, n: b.n }) : no('That sale is not here.');
     default: { const got = memeRules(s, { by, at, b, me, boss, teams: TEAMS, ok, no }); if (got) return got; }
   }

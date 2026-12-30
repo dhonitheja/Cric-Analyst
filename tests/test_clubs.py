@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-MODULES = next((p for p in (Path(os.environ.get("REALPG", ROOT / "none")), ROOT / ".preview/node_modules") if (p / "embedded-postgres").exists()), None)
+MODULES = next((p for p in (Path(os.environ.get("REALPG", ROOT / "none")), ROOT / "node_modules", ROOT / ".preview/node_modules") if (p / "embedded-postgres").exists()), None)
 
 
 @pytest.fixture(scope="module")
@@ -85,6 +85,15 @@ def test_strange_input_limits_and_a_deleted_account(r):
     e = r["edges"]
     assert e["long"] == "no" and e["odd"] is True and e["burst"] is True and e["stranger"] == ["no", 0, True, True]
     assert e["deleted"] == [False, "Guest", True, 1]
+
+
+def test_what_the_independent_review_found(r):
+    v = r["review"]
+    assert v["resale"] == ["no", "ok", "no", "ok", 1, True, 1000], "a correction cannot sell a player twice"
+    assert v["pass"] == [20, 10, 0] and v["cheers"] == [True, True, 0], "limits, and no message or row for nothing"
+    assert v["unseen"] == [True, False, True, True] and v["heir"] == [1, True, "This invitation has"]
+    assert v["strange"] == ["no", "ok", "ok", "ok"] and v["texts"] == ["nothinghere", "half", "a \\u0000 stays, and \\ too 🔥"]
+    assert v["long"] == "long" and v["nick"] is False
 
 
 def test_the_server_knows_the_players_of_this_site():

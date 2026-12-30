@@ -91,7 +91,7 @@ const SCENES = {
     const both = await Promise.all([host.raw(made.room, h.tab, { k: 'sold', team: 'csk', amount: 777 }), host.raw(made.room, h.tab, { k: 'sold', team: 'mi', amount: 800 })]); o.twice = both.map(x => x.how).sort(); await till(() => g.s.lots.length === 1); await nap(300);
     o.sales = [g.s.lots.length, k.s.lots.length]; const buyer = g.s.lots[0].team, paid = g.s.lots[0].price; o.purse = [g, h, k].every(w => left(w.s, buyer) === 1000 - paid) && left(g.s, buyer === 'csk' ? 'mi' : 'csk') === 1000;
     o.after = [(await h.send({ k: 'bid', amount: 900, team: 'mi' })).how, (await h.send({ k: 'lot', player: P1, base: 100 })).how, (await h.send({ k: 'sold', team: 'mi', amount: 100 })).how];
-    await h.send({ k: 'lot', player: P2, base: 100 }); o.over = [(await h.send({ k: 'sold', team: buyer, amount: 1000 - paid + 5 })).how, (await h.send({ k: 'sold', team: buyer, amount: 1000 - paid })).how, (await h.send({ k: 'purse', team: buyer, amount: 500 })).how, (await h.send({ k: 'correct', n: 1, team: buyer, amount: paid + 5 })).how];
+    await h.send({ k: 'lot', player: P2, base: 100 }); o.over = [(await h.send({ k: 'sold', team: buyer, amount: 1000 - paid + 5 })).how, (await h.send({ k: 'sold', team: buyer, amount: 1000 - paid })).how, (await h.send({ k: 'purse', team: buyer, amount: 500 })).how, (await h.send({ k: 'fix', n: 1, team: buyer, amount: 1001 })).how];
     await h.send({ k: 'lot', player: { name: 'C Three', role: 'keep' }, base: 100 }); o.unsold = (await h.send({ k: 'unsold' })).how; await till(() => [g, h, k].every(w => w.s.lots.length === 3)); o.same = new Set([g, h, k].map(w => JSON.stringify(viewed(w)))).size; o.balance = left(g.s, buyer); o.table = table(g.s).length;
     // The host is gone: chat goes on, nobody takes over at once, and after five minutes somebody can
     h.room.close(); o.chat = (await g.send({ k: 'say', text: 'Where is the host?' })).how; o.early = (await inside[1].call('pass_host', { in_room: made.room, person: g.me })).why;
@@ -114,7 +114,9 @@ const SCENES = {
     const base = LOTS[ids[0]][0], L = A(a).lot.n; // the same price from two friends at the same moment: one bid stands
     const same = await Promise.all([d.send({ auction, k: 'bid', lot: L, amount: base }), m.send({ auction, k: 'bid', lot: L, amount: base })]); o.same = same.map(x => x.how).sort(); await till(() => A(a).lot.bid); const top = A(a).lot.bid;
     o.hammer = [(await a.send({ auction, k: 'gone', lot: L, to: top.by, amount: top.amount, bids: 1 })).why, (await a.send({ auction, k: 'gone', lot: L, to: '', amount: 0, bids: 0 })).why, (await d.send({ auction, k: 'gone', lot: L, to: d.me, amount: top.amount, bids: 1 })).how, (await d.send({ auction, k: 'bid', lot: L, amount: 999999 })).how];
-    await nap(8100); const gone = { auction, k: 'gone', lot: L, to: top.by, amount: top.amount, bids: 1 }, knocks = await Promise.all([asha.raw(made.room, a.tab, gone), asha.raw(made.room, a.tab, gone), d.send({ auction, k: 'bid', lot: L, amount: base * 4 })]); o.knocks = knocks.slice(0, 2).map(x => x.how).sort(); await till(() => [a, d, m].every(w => A(w).lot.gone));
+    // The hammer twice and a last bid, all at one moment. If the bid is first, the hammer has to wait for it: then once more.
+    for (let i = 0; i < 2; i++) { await nap(8100); const t = A(a).lot.bid, gone = { auction, k: 'gone', lot: L, to: t.by, amount: t.amount, bids: 1 }, knocks = await Promise.all([asha.raw(made.room, a.tab, gone), asha.raw(made.room, a.tab, gone), d.send({ auction, k: 'bid', lot: L, amount: base * 4 })]); o.knocks = knocks.slice(0, 2).map(x => x.how).sort(); if (o.knocks.includes('ok')) break; await till(() => A(a).lot.bid.amount !== t.amount); }
+     await till(() => [a, d, m].every(w => A(w).lot.gone));
     o.sold = [A(d).sold.length, A(d).sold[0].price === A(d).lot.bid.amount, purseOf(A(d), A(d).sold[0].to) === A(d).cfg.purse - A(d).sold[0].price, new Set([a, d, m].map(w => JSON.stringify(A(w).sold))).size, (await a.send({ auction, k: 'lot', player: ids[0] })).how, (await d.send({ auction, k: 'bid', lot: L, amount: base * 8 })).how];
     // The auctioneer goes home: a friend takes the hammer, and only once the auctioneer is really away
     o.chairEarly = (await d.send({ k: 'chair', auction })).how; a.room.close(); await S.sql(`update public.members set seen = now() - interval '2 minutes' where room = $1 and who = $2`, [made.room, a.me]); o.chair = [(await d.send({ k: 'chair', auction })).how, (await d.send({ auction, k: 'lot', player: ids[1] })).how, (await asha.raw(made.room, a.tab, { auction, k: 'lot', player: ids[2] })).how]; return o;
@@ -150,6 +152,28 @@ const SCENES = {
     const stranger = await friend('Stranger'); o.stranger = [(await stranger.raw(made.room, id(), { k: 'say', room: 'pavilion', text: 'hi' })).how, (await stranger.db.from('events').select('seq').eq('room', made.room)).data.length, (await stranger.db.rpc('add_events', { in_room: made.room, person: stranger.me, from_tab: id(), action: id(), at_seq: 1, what: [], hidden: null, as_host: false, address: '' })).error !== null, (await stranger.db.rpc('act_view', { in_room: made.room, person: await dev.me(), action: id(), after: 0 })).error !== null];
     await S.sql('delete from auth.users where id = $1', [d.me]); const late = await asha.open(made.room, CLUB, { fresh: true }), body = JSON.stringify(await S.sql('select body from public.events where room = $1', [made.room]));
     o.deleted = [/Devendra/.test(body), late.s.members[d.me]?.name, late.s.rooms.pavilion.length > 0, late.info.people.length]; o.notes = (await S.sql('select count(*)::int n from public.tries where net is null'))[0].n; return o;
+  },
+  /* ---------- what the independent review found ---------- */
+  async review() {
+    const [asha, dev, mina, zoya] = await friends('Asha Dev Mina Zoya'), o = {}, party = await asha.create('party'), h = await asha.open(party.room, HALL), P = { name: 'R One', role: 'bat' }, how = async b => (await h.send(b)).how;
+    // One player, one sale, also through a correction: an old "unsold" record while they are on the stage again, and after they were sold
+    await how({ k: 'room', name: 'Hall', purse: 1000, lock: 0, source: 'manual' }); await how({ k: 'me', name: 'Asha', team: 'mi' }); await how({ k: 'lot', player: P, base: 100 }); await how({ k: 'unsold' }); await how({ k: 'lot', player: P, base: 100 });
+    o.resale = [await how({ k: 'fix', n: 1, team: 'mi', amount: 400 }), await how({ k: 'sold', team: 'csk', amount: 300 }), await how({ k: 'fix', n: 1, team: 'mi', amount: 400 }), await how({ k: 'fix', n: 2, team: 'csk', amount: 350 }), h.s.lots.filter(l => l.team).length, await till(() => left(h.s, 'csk') === 650), left(h.s, 'mi')];
+    // Handing over again and again: nobody hears about what is so already, and there is a limit
+    await dev.join(party.invite); const heard = async () => (await S.sql(`select count(*)::int n from realtime.messages where topic = 'room:' || (select topic from public.rooms where id = $1)`, [party.room]))[0].n, before = await heard(), pass = who => asha.call('pass_host', { in_room: party.room, person: who }), many = await Promise.all(Array.from({ length: 30 }, () => pass(h.me)));
+    o.pass = [many.filter(x => x.ok).length, many.filter(x => x.why === 'slow').length, await heard() - before];
+    // Cheers: a limit, and no row for each
+    const loud = await Promise.all(Array.from({ length: 30 }, () => dev.call('cheer', { in_room: party.room, what: '🔥' }))), ok = loud.filter(x => x.ok).length; o.cheers = [ok >= 10 && ok <= 20, loud.length - ok === loud.filter(x => x.why === 'slow').length, (await S.sql(`select count(*)::int n from public.tries where what = 'cheer'`))[0].n];
+    // Somebody with a seat who has not said who they are is on the list of seats, so the host can remove them. Afterwards everybody knows who was removed
+    const d = await dev.me(); await till(() => seated(h).includes(d)); o.unseen = [seated(h).includes(d), !!h.s.people[d], !!(await asha.call('remove_member', { from_room: party.room, person: d })).ok, await till(() => h.info.banned.includes(d))];
+    // The captain leaves: the one who has been here longest follows, not the one on the lowest seat, and the old link is dead
+    const club = await asha.create('club'); await dev.join(club.invite); await mina.join(club.invite); await dev.call('leave_room', { from_room: club.room }); await nap(20); const seat = (await zoya.join(club.invite)).seat, m = await mina.open(club.room, CLUB), late = await friend('Late');
+    await asha.call('leave_room', { from_room: club.room }); o.heir = [seat, await till(() => m.info.host === m.me), (await late.join(club.invite)).say?.slice(0, 19)];
+    // Entries that are strange inside
+    const text = async t => (await m.send({ k: 'say', room: 'pavilion', text: t })).how; await m.send({ k: 'me', name: 'Mina', nick: 'Mina of Block C', team: 'mi' });
+    o.strange = [(await m.send({ k: 'me', name: 'Mina', team: 'mi', junk: 'x'.repeat(3000) })).how, await text('nothing\u0000here'), await text('half \ud83d'), await text('a \\u0000 stays, and \\ too 🔥')]; await till(() => m.s.rooms.pavilion?.length === 3); o.texts = m.s.rooms.pavilion?.map(x => x.text);
+    o.long = (await S.sql(`select public.add_events($1, $2, gen_random_uuid(), gen_random_uuid(), (select last_seq + 1 from public.rooms where id = $1), jsonb_build_array(jsonb_build_object('k', 'say', 'text', repeat('x', 3960))), null, true, '') ->> 'how' how`, [club.room, m.me]))[0].how;
+    await S.sql('delete from auth.users where id = $1', [m.me]); o.nick = /Block C/.test(JSON.stringify(await S.sql('select body from public.events where room = $1', [club.room]))); return o;
   },
 };
 const only = process.argv[4]?.split(','); let failed;

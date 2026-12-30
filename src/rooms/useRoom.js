@@ -1,13 +1,13 @@
-/* One room of the server on a page: its entries added up, who is in it, and sending. kind: { start, step(state, entry), who: how an entry of the server is handed to step }. */
+/* One room of the server on a page: its entries added up, who is in it, and sending. kind: { start, step(state, entry) }. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStay } from '../shared/me.js';
-import { connect, poster, whoami } from './live.js';
+import { connect, keepInvite, poster, whoami } from './live.js';
 import { openRoom } from './room.js';
 
 const WHY = {
   elsewhere: 'You are using this in another window or on another device. Press "Use it here" first.', closed: 'You are not in here any more.', full: 'There is no space left in here for anything new. Start a new one.', enough: 'That is all one person can send in a day. Come back tomorrow.',
 };
-const NONE = { people: [], host: '', size: 0 };
+const NONE = { people: [], host: '', size: 0, banned: [] };
 /** An entry as the rules expect it. A deleted account's entries carry its old number. */
 const entry = e => ({ a: e.who ?? e.body.was ?? '', n: e.seq, at: Date.parse(e.at), b: e.body, host: e.body.boss === true });
 
@@ -43,6 +43,7 @@ export function useRoom(room, { start, step }, onCheer) {
     if (got.how === 'ok' || got.how === 'again') return true;
     if (!quiet) tell(`${got.why ?? WHY[got.how] ?? 'That did not work.'}${got.maybe ? ' The last thing you sent may have arrived: look before you send it again.' : ''}`); return false;
   }, [tell]);
-  const { people, host, size } = info ?? NONE;
-  return { s: v.s, me, people, host, size, boss: !!me && host === me, online: people.filter(p => p.here).map(p => p.who), line, ready, ahead, note, tell, waiting, send, here: () => link.current?.here(), kind: info?.kind };
+  const { people, host, size, banned } = info ?? NONE;
+  useEffect(() => { if (me && host && host !== me) keepInvite(room, ''); }, [room, me, host]);      // the link ended with my turn as host
+  return { s: v.s, me, people, host, size, banned, boss: !!me && host === me, online: people.filter(p => p.here).map(p => p.who), line, ready, ahead, note, tell, waiting, send, here: () => link.current?.here(), kind: info?.kind };
 }
