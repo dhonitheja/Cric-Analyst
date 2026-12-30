@@ -29,12 +29,12 @@ def test_no_text_in_a_picture_touches_other_text_a_line_or_the_edge(tmp_path):
         out[name] = { foot: await js(`return document.querySelector('footer p').innerText`), last: await js(`return document.querySelector('.front-cols').innerText.includes('It went to the last ball.')`), file: [], bad: [], said: [] };
         for (const [style, shape] of [['Newspaper', 'Story'], ['Newspaper', 'Square'], ['Scorecard', 'Square'], ['Scorecard', 'Story']]) {   // each differs from the one before, so each is drawn anew
           await js(`for (const t of ['${shape}', '${style}']) [...document.querySelectorAll('.share .tabs button')].find(b => b.innerText === t).click()`);
-          await until(`(i => i && i.alt.startsWith('${style}') && i.className === '${shape.toLowerCase()}' && i.naturalHeight === ${shape === 'Story' ? 1920 : 1080} && drawn.at(-1).c.height === i.naturalHeight && drawn.at(-1).text.some(x => x.t === 'The Dugout Times') === ${style === 'Newspaper'})(document.querySelector('.share-pic img'))`, [name, style, shape].join(' '));
+          await until(`(i => i && i.alt.startsWith('${style}') && i.className === '${shape.toLowerCase()}' && i.naturalHeight === ${shape === 'Story' ? 1920 : 1080} && drawn.at(-1).c.height === i.naturalHeight && drawn.at(-1).text.some(x => x.t === 'The Guly Times') === ${style === 'Newspaper'})(document.querySelector('.share-pic img'))`, [name, style, shape].join(' '));
           const got = await js(`const { c, text, rules } = drawn.at(-1), bad = []; for (const [i, a] of text.entries()) { if (a.l < 0 || a.t0 < 0 || a.r > c.width || a.b > c.height) bad.push([a.t, 'edge']); if (rules.some(y => a.t0 < y && a.b > y)) bad.push([a.t, 'line']); for (const b of text.slice(i + 1)) if (a.l < b.r && b.l < a.r && a.t0 < b.b && b.t0 < a.b) bad.push([a.t, b.t]); }
             return { bad, words: text.map(x => x.t).join(' '), file: document.querySelector('.share a[download]').download, png: ${!!process.env.KEEP} ? c.toDataURL('image/jpeg', .6) : '' }`);
           if (got.png) (await import('node:fs')).writeFileSync(`${process.env.KEEP}/${name}-${style}-${shape}.jpg`, Buffer.from(got.png.split(',')[1], 'base64'));
           out[name].bad.push(...got.bad.map(b => [style, shape, ...b])); out[name].file.push(got.file); if (shape === 'Story') out[name].said.push(got.words.includes('went to the last ball')); } }""")
-    foot = "IPL AI Analyst and The Dugout. {} Zero excuses."
+    foot = "Guly Cric {} Zero excuses."
     rules = {"short": "6 balls. Two wickets.", "long": "6 balls. Two wickets.", "wide": "6 balls. Two wickets.", "tie": "18 balls. One wicket.", "review": "30 balls. Five wickets."}
     for name, got in r.items():
         assert got["bad"] == [], (name, got["bad"])

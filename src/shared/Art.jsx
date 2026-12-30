@@ -38,6 +38,9 @@ export function Jersey({ team = 'mi', name = '', number = '', look = 0, colours,
   );
 }
 
+/** The site's own sign: a bat, a tennis ball and a wicket made of bricks. The same file is the browser tab's icon. */
+export const Logo = ({ className = '' }) => <img className={className} src="./logo.svg" alt="" width="64" height="64" />;
+
 export const Ball = ({ className = '' }) => (
   <svg className={`ball ${className}`} viewBox="0 0 40 40" aria-hidden="true">
     <circle cx="20" cy="20" r="18" fill="#c53524" /><path d="M8 7a18 18 0 0 0 5 29A18 18 0 0 1 8 7" fill="#0002" />
@@ -130,6 +133,7 @@ export const ChaiStall = ({ x = 0, y = 0 }) => (
 const ICON = {
   home: 'M3 11 12 4l9 7M6 9.5V20h12V9.5M10 20v-6h4v6', analyse: 'M4 20V9M10 20V4M16 20v-8M21 20H3', play: 'M14.5 3.5 20.5 9.5 11 19l-6-6ZM5 13l-2 6 2 2 6-2', dugout: 'M4 19v-7a3 3 0 0 1 6 0v7M14 19v-7a3 3 0 0 1 6 0v7M7 6.5v0M17 6.5v0M2 21h20',
   board: 'M7 4h10v5a5 5 0 0 1-10 0ZM7 5H3c0 4 2 5 4 5M17 5h4c0 4-2 5-4 5M12 14v4M8 20h8', profile: 'M8 4 4 6 2 11l4 1v8h12v-8l4-1-2-5-4-2c-1 2-7 2-8 0Z', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5', moon: 'M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10Z',
+  hammer: 'M13 3l7 7M9.5 6.5l7 7M11 5 18 12 14.5 15.5 7.5 8.5ZM11 12 3.5 19.5M12 21h9',
   share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
 };
 export const Icon = ({ name, className = '' }) => <svg className={`icon ${className}`} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={ICON[name]} /></svg>;

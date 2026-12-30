@@ -86,6 +86,16 @@ def test_fonts_and_share_image_exist_once():
     assert 'property="og:image" content="https://' in page and (PUBLIC / "preview.jpg").exists()
 
 
+def test_every_page_carries_the_name_the_sign_and_the_menu():
+    pages = {p.name: p.read_text(encoding="utf-8") for p in ROOT.glob("*.html")}
+    assert len(pages) == 8 and all("Guly Cric" in re.search(r"<title>(.*?)</title>", t)[1] and 'href="/logo.svg"' in t for t in pages.values())
+    assert all('og:site_name" content="Guly Cric"' in t for n, t in pages.items() if n != "privacy.html") and all((PUBLIC / f).exists() for f in ("logo.svg", "icon-192.png"))
+    shown = [*pages.values(), *(p.read_text(encoding="utf-8") for p in [*(ROOT / "src").rglob("*.js*"), *PUBLIC.glob("*.webmanifest")])]
+    assert not [t[:80] for t in shown if re.search(r"IPL AI Analyst|The Dugout\b", re.sub(r"/\*.*?\*/", "", t, flags=re.S))]
+    menu = re.search(r"const PAGES = (.*?);\n", (ROOT / "src/shared/Chrome.jsx").read_text(encoding="utf-8"))[1]
+    assert re.findall(r"\['\w+', '([^']+)'", menu) == ["Home", "Play", "IPL Analytics", "Community", "Auction Adda", "Leaderboard"]
+
+
 def test_nobody_is_in_two_squads():
     names = [p for team in DATA["teams"].values() for p in team["players"]]
     assert len(DATA["teams"]) == 10 and len(names) == len(set(names))

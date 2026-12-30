@@ -2,7 +2,7 @@
   "id": "/auction-adda",
   "name": "Auction Adda",
   "short_name": "Auction Adda",
-  "description": "A private watch party for the IPL auction.",
+  "description": "A private watch party for the IPL auction, by Guly Cric.",
   "start_url": "./auction-adda",
   "scope": "./auction-adda",
   "display": "standalone",

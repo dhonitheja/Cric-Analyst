@@ -93,4 +93,4 @@
 }
 
 /* ---------- while parties are paused ---------- */
-.tea { width: 100%; max-width: 34rem; align-self: end; color: var(--cream); } .closed .marquee { padding-bottom: 0; } .closed .marquee h1 { font-size: clamp(3rem, 8vw, 6.4rem); } .closed .doors { padding-top: 1.5rem; }
+.adda:has(.closed) { padding-top: 3.6rem; } .closed .marquee { padding-block: clamp(1.4rem, 4vw, 3rem) 1rem; } .closed .marquee h1 { font-size: clamp(3rem, 8vw, 6.4rem); } .closed .marquee > .hammer { max-width: 15rem; } .tape-in { padding: 0 max(1.2rem, (100vw - 74rem) / 2); } .closed .doors { padding-top: 1.5rem; }

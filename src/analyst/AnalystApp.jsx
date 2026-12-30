@@ -1113,7 +1113,7 @@ export function AnalystApp() {
       <footer className="foot">
         <div className="wrap foot-grid">
           <div>
-            <p className="foot-brand">IPL AI Analyst</p>
+            <p className="foot-brand painted">Guly Cric</p>
             <p id="source">
               Built on {data.meta.balls.toLocaleString()} balls from {data.meta.matches.toLocaleString()} IPL matches up to {metaDay}. Ball-by-ball data from <a href="https://cricsheet.org">Cricsheet</a>, used under the Open Data Commons Attribution License.
             </p>

@@ -1,6 +1,6 @@
 /* The menu every page shares: along the top on a computer, along the bottom on a phone. */
 import { useEffect, useRef, useState } from 'react';
-import { Ball, Icon, Jersey } from './Art.jsx';
+import { Icon, Jersey, Logo, TennisBall } from './Art.jsx';
 import { setDay, useDay, useMe } from './me.js';
 
 export const ANALYSE = [
@@ -8,9 +8,10 @@ export const ANALYSE = [
   ['#duels', 'Field settings'], ['#duel', 'Player match-ups'], ['#records', 'Historical records'], ['#proof', 'Model performance'], ['#how', 'How it works'],
 ];
 export const analyseLink = (team, hash = '') => `./?team=${team || 'mi'}${hash}`;
-const PAGES = [['home', 'Home', './', 'home'], ['analyse', 'Analyse', '', 'analyse'], ['play', 'Play', 'game.html', 'play'], ['community', 'Community', 'community.html', 'dugout'], ['leaderboard', 'Leaderboard', 'leaderboard.html', 'board'], ['profile', 'Profile', 'profile.html', 'profile']];
+const PAGES = [['home', 'Home', './', 'home'], ['play', 'Play', 'game.html', 'play'], ['analyse', 'IPL Analytics', '', 'analyse'], ['community', 'Community', 'community.html', 'dugout'], ['adda', 'Auction Adda', 'auction-adda.html', 'hammer'], ['leaderboard', 'Leaderboard', 'leaderboard.html', 'board']];
 
-export function Chrome({ page, skip = '#main' }) {
+/** themes: false on a page that is always dark. */
+export function Chrome({ page, skip = '#main', themes = true }) {
   const me = useMe(), day = useDay(), [open, setOpen] = useState(''), box = useRef(null), here = page === 'analyse';
   const href = hash => (here ? hash : analyseLink(me.team, hash));                 // on the analyst page the sections are already below
   useEffect(() => {
@@ -24,10 +25,10 @@ export function Chrome({ page, skip = '#main' }) {
     <div ref={box} className="chrome">
       <a className="skip" href={skip}>Skip to the page</a>
       <header className="top">
-        <a className="brand" href="./"><Ball className="brand-mark" /><span>IPL AI Analyst</span></a>
+        <a className="brand" href="./"><Logo className="brand-mark" /><span>Guly Cric</span></a>
         <nav className="menu-bar" aria-label="Main">
           <ul className="menu">
-            {PAGES.slice(0, 5).map(([k, label, to]) => (k === 'analyse' ? (
+            {PAGES.map(([k, label, to]) => (k === 'analyse' ? (
               <li key={k}>
                 <button type="button" aria-expanded={open === 'top'} aria-current={here ? 'page' : undefined} onClick={() => setOpen(o => (o === 'top' ? '' : 'top'))}>{label}<i className="caret" aria-hidden="true" /></button>
                 {open === 'top' && <div className="drop">{!here && <a className="drop-main" href={analyseLink(me.team)}>The 3D team sheet</a>}{sections}</div>}
@@ -38,13 +39,13 @@ export function Chrome({ page, skip = '#main' }) {
         <a className="you" href="profile.html" aria-label={me.name ? `Your profile, ${me.name}` : 'Your profile'} aria-current={page === 'profile' ? 'page' : undefined}>
           <Jersey team={me.team || 'mi'} number={me.number} look={me.look} /><span>{me.name || 'Profile'}</span>
         </a>
-        <button type="button" className="icon-button" onClick={() => setDay(!day)} aria-label={day ? 'Switch to night' : 'Switch to day'} title={day ? 'Night' : 'Day'}><Icon name={day ? 'moon' : 'sun'} /></button>
-        <i className="roll" aria-hidden="true"><Ball /></i>
+        {themes && <button type="button" className="icon-button" onClick={() => setDay(!day)} aria-label={day ? 'Switch to night' : 'Switch to day'} title={day ? 'Night' : 'Day'}><Icon name={day ? 'moon' : 'sun'} /></button>}
+        <i className="roll" aria-hidden="true"><TennisBall /></i>
       </header>
-      {open === 'bar' && <div className="sheet-up" role="group" aria-label="Analyse">{!here && <a className="drop-main" href={analyseLink(me.team)}>The 3D team sheet</a>}{sections}</div>}
+      {open === 'bar' && <div className="sheet-up" role="group" aria-label="IPL Analytics">{!here && <a className="drop-main" href={analyseLink(me.team)}>The 3D team sheet</a>}{sections}</div>}
       <nav className="tabbar" aria-label="Main, phone">
         {PAGES.map(([k, label, to, icon]) => {
-          const inside = <><Icon name={icon} /><span>{label === 'Leaderboard' ? 'Table' : label === 'Community' ? 'Dugout' : label}</span></>;
+          const inside = <><Icon name={icon} /><span>{label}</span></>;
           return k === 'analyse' ? <button key={k} type="button" aria-expanded={open === 'bar'} aria-current={here ? 'page' : undefined} onClick={() => setOpen(o => (o === 'bar' ? '' : 'bar'))}>{inside}</button>
             : <a key={k} href={to} className={k === 'play' ? 'big' : undefined} aria-current={page === k ? 'page' : undefined}>{inside}</a>;
         })}
@@ -56,7 +57,7 @@ export function Chrome({ page, skip = '#main' }) {
 /** m: the match this page is about. Its own balls and wickets are named, or none if its link does not say. */
 export const Foot = ({ m }) => (
   <footer className="end">
-    <p><b>IPL AI Analyst</b> and The Dugout. {!m ? '12 balls. Three wickets. ' : m.overs && m.wickets ? `${m.overs * 6} balls. ${['One wicket', 'Two wickets', 'Three wickets', 'Four wickets', 'Five wickets'][m.wickets - 1]}. ` : ''}Zero excuses.</p>
+    <p><b className="painted">Guly Cric</b> {!m ? '12 balls. Three wickets. ' : m.overs && m.wickets ? `${m.overs * 6} balls. ${['One wicket', 'Two wickets', 'Three wickets', 'Four wickets', 'Five wickets'][m.wickets - 1]}. ` : ''}Zero excuses.</p>
     <p>Matches here are games between people and the computer on this site. They are never mixed with real IPL statistics, which come from <a href="https://cricsheet.org">Cricsheet</a>. Not connected with the IPL, the BCCI or any team. <a href="privacy.html">Privacy</a></p>
   </footer>
 );

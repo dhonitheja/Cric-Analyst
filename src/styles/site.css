@@ -29,7 +29,7 @@ html:not(:has(.game, .community)) { scrollbar-gutter: stable; }
   .menu-bar { display: none; } .top { justify-content: flex-end; gap: .3rem; padding: .3rem .9rem; } .top .brand { margin-right: auto; }
   .you span { display: none; } .you { justify-content: center; min-width: 44px; }
   .tabbar { position: fixed; z-index: 21; inset: auto 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); height: calc(var(--bar) + env(safe-area-inset-bottom) + var(--lift)); padding-bottom: calc(env(safe-area-inset-bottom) + var(--lift)); background: var(--s1); border-top: 2px solid var(--ink); }
-  .tabbar :is(a, button) { display: grid; place-content: center; justify-items: center; gap: .2rem; color: var(--ink2); text-decoration: none; font: 600 .82rem/1 var(--sport); min-width: 0; }
+  .tabbar :is(a, button) { display: grid; place-content: center; justify-items: center; gap: .2rem; color: var(--ink2); text-decoration: none; font: 600 .82rem/.95 var(--sport); text-align: center; min-width: 0; }
   .tabbar [aria-current], .tabbar [aria-expanded=true] { color: var(--brand); box-shadow: inset 0 4px 0 var(--brand); }
   .tabbar .big .icon { width: 2.1rem; height: 2.1rem; padding: .35rem; margin: -.35rem 0; background: var(--red); color: #fff; border-radius: 50%; } [data-theme=night] .tabbar .big .icon { color: #1a0a00; }
   .sheet-up { display: block; position: fixed; z-index: 21; inset: auto 0 calc(var(--bar) + env(safe-area-inset-bottom) + var(--lift)); padding: .8rem; border-width: 2px 0 0; animation: rise .2s; }
@@ -55,7 +55,7 @@ html:not(:has(.game, .community)) { scrollbar-gutter: stable; }
 [data-theme=night] .home > .wall { background: #0b1424; }
 .wall-text { padding-inline: max(1.1rem, (100vw - 80rem) / 2); display: grid; justify-items: start; } .wall-text .btns { margin-top: 1.5rem; position: relative; z-index: 1; }
 .hello { font: 600 1.25rem/1.3 var(--sport); color: var(--ink2); }
-.wall h1 { font-size: clamp(3.4rem, min(11.5vw, 19svh), 9.4rem); line-height: .86; font-weight: 900; letter-spacing: -.045em; margin: .5rem 0 .9rem; color: #c53524; } [data-theme=night] .wall h1 { color: #ff7628; }
+.wall h1 { font-size: clamp(3rem, min(10.5vw, 18svh), 8.6rem); line-height: .95; margin: .5rem 0 .9rem; color: #c53524; } [data-theme=night] .wall h1 { color: #ff7628; }
 .sub { font: 600 clamp(1.25rem, 2.4vw, 1.75rem)/1.2 var(--sport); color: var(--ink); }
 .street { position: relative; margin-top: -1.2rem; } .street-tap { padding: 0; display: block; width: 100%; cursor: pointer; touch-action: manipulation; user-select: none; } .street svg { display: block; overflow: hidden; width: 100%; height: clamp(15rem, min(30vw, 42svh), 27rem); }
 .street-score { position: absolute; left: 50%; translate: -50%; bottom: .5rem; padding: .35rem .9rem; background: #14213d; color: #fcf6e7; font-size: .95rem; white-space: nowrap; pointer-events: none; } .street-score b { font: 600 1.1rem var(--mono); color: #eab747; margin-right: .4rem; }
@@ -120,3 +120,15 @@ main { overflow-x: clip; }   /* panels swing in from the side while the page ope
 .recovery { position: fixed; inset: 0; z-index: 30; overflow-y: auto; display: grid; align-content: center; gap: 1.5rem; padding: 2rem max(1.1rem, (100vw - 46rem) / 2) calc(2rem + var(--lift)); background: var(--s0); color: var(--ink); font-size: 1rem; line-height: 1.5; user-select: text; }
 .recovery h1 { margin: 0 0 .5rem; font-size: clamp(2.2rem, 7vw, 3.6rem); }
 .words { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.1rem 4rem; } .words h2 { margin-top: 2rem; } .words h1 { margin: 1.2rem 0 1rem; } .words li { margin-bottom: .7rem; }
+
+/* ---------- the Guly Cric signs ---------- */
+:is(.home, .page, .adda .marquee) h1, :is(.home, .page) h2:not(.front *), #start h1 { font-family: var(--painted); font-weight: 400; font-synthesis: none; letter-spacing: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* while the page loads. It waits a moment, so a quick page never shows it */
+.splash { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: .8rem; margin: 0; font: 400 2rem/1 var(--painted); color: var(--ink); animation: splash .3s .4s both; } .splash img { animation: hop .7s cubic-bezier(.3, 0, .6, 1) infinite alternate; }
+@keyframes splash { from { opacity: 0; } } @keyframes hop { from { transform: translateY(.3rem) rotate(-5deg); } to { transform: translateY(-.7rem) rotate(6deg); } }
+/* the maintenance notice: its own colours, the same by day and by night */
+.tape { display: flex; align-items: center; gap: .9rem; padding: .55rem 1.1rem; background: #eab747; color: #2b1c00; border: solid #2b1c00; border-width: 2px 0; } .page > .tape { margin-top: 1.4rem; } .tape svg { flex: none; width: 2.3rem; } .tape p { margin: 0; max-width: 84ch; line-height: 1.45; color: inherit; } .tape b { font: 400 1.25rem/1.1 var(--painted); }
+/* rules of the street */
+.home > .street-rules { background: var(--s0); } .street-rules ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.6rem 2.4rem; } .street-rules li { display: grid; grid-template-columns: 5.6rem 1fr; gap: .2rem 1rem; grid-template-rows: auto 1fr; align-items: start; } .street-rules svg { grid-row: 1 / 3; width: 100%; height: 6.6rem; } .street-rules b { font: 700 1.5rem/1.05 var(--sport); color: var(--ink); } .street-rules b { padding-top: .8rem; } .street-rules small { font-size: .98rem; line-height: 1.4; }
+@media (max-width: 24rem) { .tabbar :is(a, button) { font-size: .72rem; } } @media (max-width: 30rem) { .tape { align-items: flex-start; padding-inline: .8rem; gap: .7rem; } }

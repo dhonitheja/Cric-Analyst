@@ -147,7 +147,7 @@ def test_watching_reactions_and_banter_can_be_added_later(r):
 
 
 def test_guests_and_invitation_links():
-    code = f"import {{ guest, invitationIn, invitationLink }} from {json.dumps((ROOT / 'src/rooms/guest.js').as_uri())};" + """
+    code = f"import {{ guest }} from {json.dumps((ROOT / 'src/rooms/guest.js').as_uri())}; import {{ invitationIn, invitationLink }} from {json.dumps((ROOT / 'src/rooms/invite.js').as_uri())};" + """
       let session = null, made = 0, line = Promise.resolve(); Object.defineProperty(globalThis, 'navigator', { value: { locks: { request: (_, f) => (line = line.then(f)) } }, configurable: true });
       const db = { auth: { getSession: async () => ({ data: { session } }), signInAnonymously: async ({ options }) => { await new Promise(r => setTimeout(r, 20)); if (options.captchaToken !== 'token') return { error: new Error('captcha') }; const user = { id: `g${++made}` }; session = { user }; return { data: { user } }; } } };
       const both = await Promise.all([guest(db, async () => 'token'), guest(db, async () => 'token')]), i = 'ab'.repeat(16); session = null; const refused = await guest(db, async () => 'wrong').then(() => 'in', e => e.message);
@@ -158,12 +158,30 @@ def test_guests_and_invitation_links():
     assert json.loads(x.stdout) == [["g1", "g1"], 1, "captcha", f"https://x.test/game.html?a=1#invite={i}", i, [None] * 4]
 
 
+def test_creating_and_joining_a_club_is_ready_and_refuses_while_paused():
+    code = f"import {{ createClub, joinClub }} from {json.dumps((ROOT / 'src/rooms/club.js').as_uri())};" + """
+      const db = why => { const asked = []; return { asked, auth: { getSession: async () => { asked.push('session'); return { data: { session: { user: { id: 'g1' } } } }; } }, rpc: async (f, a) => { asked.push([f, a]); return why === 'down' ? { error: new Error('down') } : { data: why ? { why } : { room: 'r', seat: 0, topic: 't' } }; } }; };
+      const human = async () => 'token', link = `https://x.test/community.html#invite=${'ab'.repeat(16)}`, no = e => e.message, shut = db(), open = db();
+      const paused = [await createClub(shut, human, { name: 'Asha' }).catch(no), await joinClub(shut, human, { link, name: 'Asha' }).catch(no), shut.asked];
+      const made = await createClub(open, human, { name: 'Asha' }, false), joined = await joinClub(open, human, { link: ` ${link} `, name: 'Dev' }, false), old = db(), wrong = [];
+      for (const l of ['', 'QWERTY', 'https://x.test/community.html#join-QWERTY', link + 'x']) wrong.push((await joinClub(old, human, { link: l, name: 'Dev' }, false)).say.slice(0, 17));
+      const said = []; for (const w of ['slow', 'busy', 'full', 'gone', 'removed', 'bad', 'new reason']) said.push((await createClub(db(w), human, { name: 'A' }, false)).say);
+      console.log(JSON.stringify({ paused, made, joined, asked: open.asked.filter(Array.isArray), wrong, old: old.asked, said, down: await createClub(db('down'), human, { name: 'A' }, false).catch(no) }));"""
+    x = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert x.returncode == 0, x.stderr
+    r = json.loads(x.stdout)
+    assert r["paused"] == ["paused", "paused", []], "nothing may be sent while paused"
+    assert r["made"] == r["joined"] == {"room": "r", "seat": 0, "topic": "t"}
+    assert r["asked"] == [["create_room", {"what_kind": "club", "my_name": "Asha"}], ["join_room", {"invitation": "ab" * 16, "my_name": "Dev"}]]
+    assert r["wrong"] == ["That is not a clu"] * 4 and r["old"] == [] and all(r["said"]) and r["said"][5] == r["said"][6] and r["down"] == "down"
+
+
 def test_the_site_does_not_contain_the_new_rooms_yet():
     config = (ROOT / "vite.config.js").read_text(encoding="utf-8")
     assert "dev/" not in config and "rooms" not in config
-    used = [p for p in (ROOT / "src").rglob("*.js*") if p.parent.name != "rooms" and re.search(r"rooms/(room|guest)", p.read_text(encoding="utf-8"))]
+    used = [p for p in (ROOT / "src").rglob("*.js*") if p.parent.name != "rooms" and re.search(r"rooms/(room|guest|club)", p.read_text(encoding="utf-8"))]
     assert used == [] and "PAUSED = true" in (ROOT / "src/shared/paused.js").read_text(encoding="utf-8")
-    assert [p.name for p in (ROOT / "dist").rglob("*.js") if re.search(rb"enter_room|turnstile", p.read_bytes())] == []
+    assert [p.name for p in (ROOT / "dist").rglob("*.js") if re.search(rb"enter_room|create_room|what_kind|turnstile", p.read_bytes())] == []
 
 
 def test_pictures_go_before_their_room_and_one_failure_holds_up_nobody():

@@ -23,7 +23,7 @@ export function FrontPage({ m, heading: H = 'h1' }) {
   const page = frontPage(m), top = hero(m);
   return (
     <div className="front">
-      <p className="front-name">The Dugout Times</p>
+      <p className="front-name">The Guly Times</p>
       <p className="front-line"><span>{new Date(m.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span><span>{GAMES[m.mode].name}</span></p>
       <H>{page.head}</H>
       <p className="front-deck">{page.deck}</p>
@@ -38,7 +38,7 @@ export function FrontPage({ m, heading: H = 'h1' }) {
 const FAILED = 'This browser could not draw the picture. The link still works.';
 /** box: a ref to the element that holds the two shirts drawn by Score. */
 export function Share({ m, box }) {
-  const [style, setStyle] = useState('paper'), [shape, setShape] = useState('story'), [pic, setPic] = useState(null), [said, setSaid] = useState(''), wanted = useRef(false), kept = useRef({}), save = useRef(null), of = `${style} ${shape}`, ready = pic?.of === of, link = resultLink(m), text = `${frontPage(m).head}. ${frontPage(m).deck}`;
+  const [style, setStyle] = useState('paper'), [shape, setShape] = useState('story'), [pic, setPic] = useState(null), [said, setSaid] = useState(''), wanted = useRef(false), kept = useRef({}), save = useRef(null), of = `${style} ${shape}`, ready = pic?.of === of, link = resultLink(m), text = `${frontPage(m).head}. ${frontPage(m).deck}`, words = `${text} Guly Cric: ${link}`;
   useEffect(() => {
     let alive = true, url;
     const drawn = [...(box.current?.querySelectorAll('.jersey') ?? [])], shirts = m.first ? drawn.reverse() : drawn;
@@ -54,14 +54,14 @@ export function Share({ m, box }) {
   useEffect(() => { if (!ready || !wanted.current) return; const t = setTimeout(() => { if (wanted.current) save.current?.click(); }, 300); return () => clearTimeout(t); }, [ready, of]);
   const pick = (list, value, set, label) => <div className="tabs" role="group" aria-label={label}>{Object.entries(list).map(([k, l]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => set(k)}>{l}</button>)}</div>;
   const copy = async () => { try { await navigator.clipboard.writeText(link); setSaid('Link copied.'); } catch { setSaid(link); } };
-  const native = async () => { try { await navigator.share(pic && navigator.canShare?.({ files: [pic.file] }) ? { files: [pic.file], text: `${text} ${link}` } : { title: 'Match result', text, url: link }); } catch { /* closed without sharing */ } };
+  const native = async () => { try { await navigator.share(pic && navigator.canShare?.({ files: [pic.file] }) ? { files: [pic.file], text: words } : { title: 'Guly Cric match result', text, url: link }); } catch { /* closed without sharing */ } };
   return (
     <section className="share" aria-label="Share the result">
       <div className="share-pic">{pic ? <img src={pic.url} alt={`${STYLES[style]} picture of the result: ${text}`} className={shape} /> : <p>Printing the paper&hellip;</p>}</div>
       <div className="share-do">
         <h2>Tell everyone</h2>
         {pick(STYLES, style, setStyle, 'Style')}{pick(SHAPES, shape, setShape, 'Shape')}
-        <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(`${text} ${link}`)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+        <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(words)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
         {typeof navigator.share === 'function' && <button type="button" className="btn line" disabled={Boolean(pic) && !ready} onClick={native}>Share</button>}
         {pic && <a ref={save} onClick={download} className="btn line" href={pic.url} download={pic.file.name}>Download picture</a>}
         <button type="button" className="btn line" onClick={copy}>Copy link</button>

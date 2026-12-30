@@ -2,6 +2,7 @@
 @font-face { font-family: Barlow; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 @font-face { font-family: Inter; src: url(fonts/inter-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Fraunces; src: url(fonts/fraunces-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Shrikhand; src: url(fonts/shrikhand-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: Plex; src: url(fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: Plex; src: url(fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2'); font-weight: 600 700; font-display: swap; }
 
@@ -20,6 +21,7 @@
   --shadow-sm: 0 8px 24px -12px rgb(0 0 0 / .55);
   --radius-card: 4px;
   --radius-ctl: 4px;
+  --painted: Shrikhand, Fraunces, Georgia, serif;   /* the sign painter's hand: the name, page titles, posters */
   --display: Fraunces, Georgia, serif; --sport: Barlow, 'Arial Narrow', sans-serif; --mono: Plex, ui-monospace, Consolas, monospace;
   --lift: 0rem;   /* raises bottom controls clear of the host's badge, see #nl-badge-frame */
   --bar: 0rem;    /* height of the phone menu, see site.css */
@@ -119,7 +121,7 @@ a { color: inherit; }
   font-weight: 700; font-size: 1.38rem; letter-spacing: .01em;
   color: var(--ink); text-decoration: none; white-space: nowrap;
 }
-.brand-mark { width: 1.45rem; height: 1.45rem; flex: none; }
+.brand, .painted { font-family: var(--painted); font-weight: 400; font-synthesis: none; } .brand-mark { width: 2.2rem; height: 2.2rem; flex: none; transition: rotate .25s cubic-bezier(.3, 1.6, .5, 1); } .brand:hover .brand-mark { rotate: -14deg; }
 
 
 .quiet, .solid {

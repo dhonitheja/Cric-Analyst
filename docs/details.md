@@ -1,4 +1,4 @@
-# IPL AI Analyst: details and test results
+# Guly Cric: details and test results
 
 Picks an IPL Playing XI, Impact Player, batting order and 20-over bowling plan from a franchise squad, using ball-by-ball data and an exact optimizer. **The math picks the team; an AI layer only explains it.** The IPL selection and bowling rules listed below are hard constraints.
 
@@ -94,7 +94,18 @@ This works on Netlify only, because GitHub Pages cannot run the function or hide
 
 There is no live pitch data. Each ground and day has a pitch note that visitors write for themselves; it stays in their own browser and does not change the team sheet.
 
-## The Dugout (`community.html`)
+## The name and the sign
+
+The site is called Guly Cric. Saved data, the match link's salt, the repository and the web addresses keep their old names, because changing them would lose people's records or break links.
+
+- `public/logo.svg` is the only copy of the logo: a bat, a tennis ball and a wicket made of bricks. The menu, the browser tab, the loading screen and the share pictures all use it. `icon-192.png` (iPhone home screen) and `preview.jpg` (link previews) are pictures of it, so make them again if it changes.
+- Page titles and posters use Shrikhand (SIL Open Font License), from sign painting in Gujarat. Newspapers use Fraunces, everything small Barlow and Inter.
+- Link previews need a full address, so the eight pages name the Vercel site in `og:image`. Change it there if the main address changes.
+
+## Community (`community.html`)
+
+While playing with friends is paused, the page shows a notice board (`Board.jsx`): ten posters, each "Open now" or "Coming soon". Create Club and Join Club open real forms that are switched off (`Doors.jsx`). The code that will send them is `src/rooms/club.js`. It refuses to run while paused, and no page includes it. Everything below describes the older clubs.
+
 
 A private club for up to ten friends, joined with a six-letter code or a WhatsApp link. No accounts: each browser makes its own signing key on the first visit.
 
