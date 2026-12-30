@@ -21,7 +21,7 @@ import { getMe } from '../shared/me.js';
 import { when } from '../shared/safe.js';
 import { ROOMS } from '../shared/paused.js';
 import { invitationIn, invitationLink } from '../rooms/invite.js';
-import { PAGES, create, inviteOf, join, keepInvite, kindOf, leaveRoom, myRooms, newInvite, passHost, removeMember } from '../rooms/live.js';
+import { PAGES, create, inviteOf, join, keepInvite, kindOf, leaveRoom, myRooms, newInvite, passHost, removeMember, roomOf } from '../rooms/live.js';
 
 const read = ROOMS ? () => /^#room=([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? '' : () => /^#([A-Za-z]{6})$/.exec(location.hash)?.[1].toUpperCase() ?? '';
 const useRoomOf = ROOMS ? useHall : useParty;       // the server's list, or the old way through the host's browser
@@ -133,6 +133,8 @@ export function Adda() {
   useEffect(() => { document.documentElement.dataset.theme = 'night'; const on = () => { setCode(read()); if (ROOMS) setInvited(invitationIn(location.hash)); scrollTo(0, 0); }; addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);
   const go = c => { history.pushState(null, '', c ? `#${ROOMS ? 'room=' : ''}${c}` : location.pathname); setCode(c); setInvited(null); setSay(''); scrollTo(0, 0); };
   useEffect(() => { if (ROOMS && !code) myRooms('party').then(setMine, () => { setMine([]); setSay('Could not reach the server, so your parties are not listed. Check your connection and load the page again.'); }); }, [code]);
+  // The same link again, by somebody who has a seat there: straight in
+  useEffect(() => { const id = ROOMS && invited && roomOf(invited); let on = true; if (id) kindOf(id).then(k => { if (on && k === 'party') { history.replaceState(null, '', `#room=${id}`); setInvited(null); setCode(id); } }, () => {}); return () => { on = false; }; }, [invited]);
   const host = async (_, room) => { const got = await create('party', getMe().name || 'Host'); if (got.say) { setSay(got.say); return; } setFirst({ code: got.room, room }); go(got.room); };
   /** The link may be to a club: that has its own page. */
   const enter = async (link, person) => { const got = await join(link, person.name); if (got.say) { setSay(got.say); return; } if (await kindOf(got.room).catch(() => 'party') === 'club') { location.href = `${PAGES.club}#room=${got.room}`; return; } setKit(person); go(got.room); };

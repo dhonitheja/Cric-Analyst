@@ -26,7 +26,8 @@ function Next({ books, send }) {
     </form>
   );
 }
-function Bidding({ s, send }) {
+function Bidding({ s, send: out }) {
+  const on = useRef({}), send = async b => { if (on.current[b.k]) return; on.current[b.k] = true; try { await out(b); } finally { delete on.current[b.k]; } };      // a second press of the same button is not a mistake to shout about
   const L = s.lot, [team, setTeam] = useState(L.team), [amount, setAmount] = useState(String((L.bid || L.base) / 100)), lakh = toLakh(amount), room = team ? left(s, team) : null;
   useEffect(() => { if (L.bid) { setAmount(String(L.bid / 100)); setTeam(L.team); } }, [L.bid, L.team]);
   const add = n => setAmount(String((lakh + n) / 100));

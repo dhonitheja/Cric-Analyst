@@ -2,6 +2,7 @@
 import { ROOMS } from '../shared/paused.js';
 import { guest, human } from './guest.js';
 import { createClub, createParty, joinClub } from './club.js';
+import { invitationIn } from './invite.js';
 
 let opening;
 /** detectSessionInUrl is off: nobody may sign a friend in to another account with a link. */
@@ -31,9 +32,13 @@ export async function newInvite(room, cancel = false) { const got = await call('
 
 const DOWN = 'Could not reach the server. Check your connection and try again.';
 const safe = async f => { try { return await f(await connect()); } catch (e) { console.warn(e?.message); return { say: /captcha|turnstile/i.test(e?.message) ? 'The check did not work. Load the page again and try once more.' : DOWN }; } };
-/** All three answer { room } or { say }. kind: 'club' or 'party'. */
-export const create = (kind, name) => safe(async db => { const got = await (kind === 'club' ? createClub : createParty)(db, person, { name }); if (got.room) keepInvite(got.room, got.invite); return got; });
-export const join = (link, name) => safe(db => joinClub(db, person, { link, name }));
+/** Both answer { room } or { say }. kind: 'club' or 'party'. A second press while the first is on its way gets the same room. */
+const making = {};
+export const create = (kind, name) => making[kind] ??= safe(async db => { const got = await (kind === 'club' ? createClub : createParty)(db, person, { name }); if (got.room) keepInvite(got.room, got.invite); return got; }).finally(() => { delete making[kind]; });
+export const join = (link, name) => safe(async db => { const got = await joinClub(db, person, { link, name }); if (got.room) try { localStorage.setItem(WENT, JSON.stringify({ ...went(), [invitationIn(link.trim().replace(/^[^#]*/, ''))]: got.room })); } catch { /* they are asked for a name again */ } return got; });
+/** The room that this browser made or entered with an invitation, or ''. */
+const WENT = 'rooms-went', went = () => { try { return JSON.parse(localStorage.getItem(WENT)) ?? {}; } catch { return {}; } };
+export const roomOf = invite => went()[invite] ?? Object.entries(invites()).find(([, i]) => i.invite === invite)?.[0] ?? '';
 
 /** The rooms of one kind that this guest sits in: [{ id, host, body, people }]. body: the last entry of the kind that carries the room's name. */
 export async function myRooms(kind) {

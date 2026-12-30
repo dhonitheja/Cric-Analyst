@@ -1,6 +1,6 @@
 /* Clubs on the new server: start one, join one with a private link, and everything a club does together. Shown only while ROOMS in src/shared/paused.js is set.
    Which part is shown comes from the address. Which club it is, this browser remembers. */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SHORT } from '../analyst/helpers.js';
 import { create, inviteOf, join, keepInvite, kindOf, leaveRoom, myRooms, newInvite, PAGES, passHost, removeMember } from '../rooms/live.js';
 import { CLUB_NAME, invitationIn, invitationLink } from '../rooms/invite.js';
@@ -32,8 +32,8 @@ const people = n => `${n} ${n === 1 ? 'player' : 'players'}`;
 
 /** A button that does one thing at a time. A second press while it works is not a second order. */
 function Do({ run, children, className = 'btn', ...rest }) {
-  const [busy, setBusy] = useState(false);
-  return <button type="button" className={className} disabled={busy} {...rest} onClick={async () => { setBusy(true); try { await run(); } finally { setBusy(false); } }}>{children}</button>;
+  const [busy, setBusy] = useState(false), on = useRef(false);                // the state comes too late for two presses in one moment
+  return <button type="button" className={className} disabled={busy} {...rest} onClick={async () => { if (on.current) return; on.current = true; setBusy(true); try { await run(); } finally { on.current = false; setBusy(false); } }}>{children}</button>;
 }
 
 function useClubRoom(room, players) {
@@ -116,7 +116,7 @@ export function Invite({ room, hours, page, text, full, onNote }) {
     <>
       <div className="btns"><a className="btn red" href={`https://wa.me/?text=${encodeURIComponent(`${text} ${link}`)}`} target="_blank" rel="noopener noreferrer">Invite on WhatsApp</a><button type="button" className="btn" onClick={copy}>{copied ? 'Link copied' : 'Copy Link'}</button></div>
       <input className="mono the-link" readOnly aria-label="Invitation link" value={link} onFocus={e => e.target.select()} />
-      <p className="fine">Anyone with this link can take a seat, so send it only to friends. It works for {hours === WEEK ? 'seven days' : '24 hours'}. <Do className="quiet" run={() => ask(false)}>Make a new link</Do> <Do className="quiet" run={() => ask(true)}>Cancel the link</Do></p>
+      <p className="fine">Anyone with this link can take a seat, so send it only to friends. It works for {hours === WEEK ? 'seven days' : '24 hours'}.</p><div className="btns"><Do className="quiet" run={() => ask(false)}>Make a new link</Do><Do className="quiet" run={() => ask(true)}>Cancel the link</Do></div>
     </>
   ) : <><p>There is no link out right now.</p><Do run={() => ask(false)}>Make an invitation link</Do></>;
 }
@@ -186,12 +186,13 @@ function Inside({ room, first, onFirst, hash, data, photos, players, mine, open,
     </>
   );
   useEffect(() => { document.title = `${club.name || 'Your club'} · Gully Cric`; }, [club.name]);
+  useEffect(() => { const at = document.querySelector('.dug-tabs [aria-current]'), bar = at?.parentElement; if (bar) bar.scrollLeft = at.offsetLeft - bar.offsetLeft - (bar.clientWidth - at.offsetWidth) / 2; }, [tab, ready, !!data]);      // a phone does not show all of them
   if (line === 'closed') return <main id="main" className="page dugout"><h1>You are not in this club any more</h1><p>You left, the captain removed you, or the club was deleted after a year without visitors.</p><button type="button" className="btn red" onClick={onGone}>Back to Community</button></main>;
   if (!data || !ready || !C.mine) return <main id="main" className="page dugout"><p role="status">{C.note || (line === 'connecting' ? 'Walking to the clubhouse\u2026' : 'Hanging up your shirt\u2026')}</p></main>;
   if (tab === 'pavilion') return <main id="main" className="community">{nav}<div className="over-talk">{notes}</div><Rooms data={data} photos={photos} club={club} me={me} asked={hash} go={go} send={send} captain={boss} privacy="Only members of this club can read this. The captain can delete messages." /></main>;
   return (
     <main id="main" className="page dugout">
-      <header className="ground-flag" style={{ '--club': PAINTS[club.colour] }}>
+      <header className={`ground-flag${tab ? ' small' : ''}`} style={{ '--club': PAINTS[club.colour] }}>
         <Flag flag={club.flag} colour={club.colour} label={`Flag of ${club.name || 'the club'}`} />
         <div><h1>{club.name || 'Unnamed club'}</h1><p>{C.people.length} of {size} players{C.online.length > 1 ? `, ${C.online.length} here now` : ''}</p></div>
         <div className="switch-club">{mine.length > 1 && <label><span className="sr-only">Your clubs</span><select value={room} onChange={e => open(e.target.value)}>{mine.map(c => <option key={c.id} value={c.id}>{c.id === room ? club.name || 'This club' : c.body.name ?? 'Unnamed club'}</option>)}</select></label>}<a className="btn line" href="#clubs">All clubs</a></div>
