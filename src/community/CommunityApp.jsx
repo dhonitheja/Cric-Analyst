@@ -52,7 +52,7 @@ function Join({ onMatch, onClub }) {
   return (
     <form onSubmit={e => { e.preventDefault(); if (ok) onMatch(code.toUpperCase()); }}>
       <label>Six-letter code<input className="code" required maxLength={6} pattern="[A-Za-z]{6}" title="Six letters" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} onChange={e => setCode(e.target.value)} /></label>
-      <div className="btns"><button className="btn red" type="submit" disabled={!ok}>Join a match</button><button className="btn" type="button" disabled={!ok} onClick={() => onClub(code.toUpperCase())}>Join a club</button><button className="btn line" type="button" disabled={!ok} onClick={() => { location.href = `game.html?watch=${code.toUpperCase()}`; }}>Watch a match</button></div>
+      <div className="btns"><button className="btn red" type="submit" disabled={!ok}>Join a match</button><button className="btn" type="button" disabled={!ok} onClick={() => onClub(code.toUpperCase())}>Join a club</button><button className="btn line" type="button" disabled={!ok} onClick={() => { location.href = `game.html#watch=${code.toUpperCase()}`; }}>Watch a match</button></div>
     </form>
   );
 }
@@ -69,7 +69,7 @@ function HeadToHead({ members, results }) {
 
 function DressingRoom({ C, dares, onChallenge, onLeave, ask }) {
   const { club, code, me, online, state } = C, members = club.order.map(id => club.members[id]).filter(m => !m.left), results = Object.values(club.results).sort((x, y) => y.at - x.at), done = agreed(club), board = table(done).slice(0, 5), [copied, setCopied] = useState(false), [name, setName] = useState('');
-  const invite = `${location.origin}${location.pathname}#join-${code}`, text = `Join ${club.name || 'my club'} in the Dugout. Big talk, short matches: ${invite}`;
+  const invite = `${location.origin}${location.pathname}#join-${code}`, text = `Join ${club.name || 'my club'} on Gully Cric. Big Talk. Two Overs. ${invite}`;
   const copy = async () => { try { await navigator.clipboard.writeText(invite); setCopied(true); } catch { prompt('Copy this link', invite); } };
   return (
     <>
@@ -136,10 +136,10 @@ export function CommunityApp() {
   useEffect(() => { if (hash === 'play' && data) setDialog(d => d ?? { k: 'dare', first: {} }); }, [hash, data]);
 
   const friends = club.order.map(id => club.members[id]).filter(m => !m.left && m.id !== me);
-  const link = d => { const q = `&mode=${d.rules.mode}&club=${code}${d.fixture ? `&fixture=${encodeURIComponent(d.fixture)}` : ''}`; return { ...d, host: `game.html?host=${d.code}${q}`, join: `game.html?room=${d.code}${q}`, watch: `game.html?watch=${d.code}` }; };
+  const link = d => { const q = `&mode=${d.rules.mode}&club=${code}${d.fixture ? `&fixture=${encodeURIComponent(d.fixture)}` : ''}`; return { ...d, host: `game.html#host=${d.code}${q}`, join: `game.html#room=${d.code}${q}`, watch: `game.html#watch=${d.code}` }; };
   const dares = club.dares.filter(d => Date.now() - d.at < OLD && club.members[d.by] && !club.members[d.by].left).map(link).reverse();
   const challenge = async ({ mode = 'quick', to = '', fixture = '' }) => {
-    const tab = window.open('', '_blank'), d = { code: newCode(), rules: { mode }, fixture }, url = code && mine ? link(d).host : `game.html?host=${d.code}&mode=${mode}`;
+    const tab = window.open('', '_blank'), d = { code: newCode(), rules: { mode }, fixture }, url = code && mine ? link(d).host : `game.html#host=${d.code}&mode=${mode}`;
     if (tab) { tab.opener = null; tab.location.href = new URL(url, location.href).href; } else location.href = url;
     if (code && mine) await send({ k: 'dare', code: d.code, rules: { mode, lobby: true }, to, fixture });
   };
@@ -147,7 +147,7 @@ export function CommunityApp() {
   const leave = () => setDialog({ k: 'leave' });
   useEffect(() => { const t = document.querySelector('.dug-tabs [aria-current]'); if (t) t.parentElement.scrollLeft = t.offsetLeft - t.parentElement.offsetLeft - 40; });
   const tab = isRoom(hash) ? 'pavilion' : ['predict', 'league', 'auction', 'analyst'].includes(hash) ? hash : '';
-  const nav = <nav className="dug-tabs" aria-label="The Dugout">{TABS.map(([k, l]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>;
+  const nav = <nav className="dug-tabs" aria-label="Community">{TABS.map(([k, l]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>;
   const needClub = what => <div className={tab ? 'nothing need' : 'need-one'}>{tab && <TipsyAlone />}<div><h2>{what} needs a club</h2><p>A club is just you and your friends. It takes a name and nothing else. You can start one alone and invite people later.</p><NewClub onMake={n => named(() => C.create(n))} /><button type="button" className="quiet" onClick={() => setDialog({ k: 'join' })}>I have a club code</button></div></div>;
   const waiting = code && !mine, full = waiting && C.full;
   const joining = <p className="slip" role="status">{full ? 'This club already has ten people.' : player.name ? (C.state === 'off' ? 'Could not connect. You may be offline, or this network may be blocking it. Try mobile data or another Wi-Fi. This page keeps trying.' : C.state === 'waiting' ? (C.online.length ? 'Reading the club before you go in\u2026' : 'Nobody from this club is here yet. You go in as soon as one of them opens it, so ask a friend to open the page.') : 'Joining the club\u2026') : 'Tell the club who you are first.'} {!player.name && <button type="button" className="btn" onClick={() => setDialog({ k: 'who', run() {} })}>Set your name</button>} {(full || C.state !== 'live') && <button type="button" className="btn" onClick={C.leave}>Close it</button>}</p>;
@@ -186,7 +186,7 @@ export function CommunityApp() {
       {tab !== 'pavilion' && <Foot />}
       {dialog?.k === 'who' && <Dialog title="Who are you?" onClose={close}><Who onDone={() => { const { run } = dialog; close(); run(); }} /></Dialog>}
       {dialog?.k === 'dare' && <Dialog title="Challenge a friend" onClose={close}><Challenge friends={mine ? friends : []} first={dialog.first} onSend={o => { close(); if (hash === 'play') go(''); challenge(o); }} /></Dialog>}
-      {dialog?.k === 'join' && <Dialog title="Join with code" onClose={close}><Join onMatch={c => { location.href = `game.html?room=${c}`; }} onClub={c => { close(); enter(c); }} /></Dialog>}
+      {dialog?.k === 'join' && <Dialog title="Join with code" onClose={close}><Join onMatch={c => { location.href = `game.html#room=${c}`; }} onClub={c => { close(); enter(c); }} /></Dialog>}
       {dialog?.k === 'club' && <Dialog title="Start a club" onClose={close}><NewClub onMake={n => { close(); named(() => C.create(n)); }} /></Dialog>}
       {dialog?.k === 'invited' && <Dialog title="You are invited" onClose={close}><p>A friend wants you in their club, <b className="mono">{dialog.code}</b>. Members will see your name, team, shirt, badges and club results.</p><button type="button" className="btn red" onClick={() => { const c = dialog.code; close(); enter(c); }}>Join the club</button></Dialog>}
       {dialog?.k === 'leave' && <Dialog title="Leave the club?" onClose={close}><p>{club.name || 'The club'} is removed from this browser, with its talk and results. Your own match history stays. You can come back with the code <b className="mono">{code}</b>.</p><button type="button" className="btn red" onClick={() => { close(); C.leave(); }}>Leave the club</button></Dialog>}

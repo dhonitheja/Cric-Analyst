@@ -8,11 +8,13 @@ import {
   computeInnings, fmtSigned, leagueAvg, lineupFor, ordinal, rankOf, roleOf, signed, surname, whyNot,
 } from './helpers.js';
 import { Credit } from './ui.jsx';
+import { files } from './files.js';
 import { MatchDay } from './MatchDay.jsx';
 import { Weather } from './Weather.jsx';
 import { Chrome } from '../shared/Chrome.jsx';
 import { getMe, useDay } from '../shared/me.js';
 
+const TITLE = 'The eleven the numbers would pick';
 const NAV = [
   ['#sheet', 'Team sheet'],
   ['#moves', 'Squad changes'],
@@ -94,11 +96,7 @@ export function AnalystApp() {
   // Load JSON assets once
   useEffect(() => {
     let alive = true;
-    Promise.all([
-      fetch('data.json').then(r => { if (!r.ok) throw new Error(`data.json: ${r.status}`); return r.json(); }),
-      fetch('photos.json').then(r => (r.ok ? r.json() : {})).catch(() => ({})),
-      fetch('stats.json').then(r => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([d, ph, st]) => {
+    files().then(([d, ph, st]) => {
       if (!alive) return;
       setData(d);
       setPhotos(ph);
@@ -372,10 +370,20 @@ export function AnalystApp() {
   }, [data]);
 
   if (loadError) {
-    return <main className="wrap" style={{ padding: '4rem 1rem' }}><h1>Could not load data</h1><p>{loadError}</p></main>;
+    return (
+      <>
+        <Chrome page="analyse" skip="#failed" />
+        <main id="failed" className="wrap" style={{ padding: '7rem 1rem 4rem' }}><div role="alert"><h1>Could not load data</h1><p>Check your connection, then try again. ({loadError})</p></div><button type="button" className="btn" style={{ marginTop: '1.2rem' }} onClick={() => location.reload()}>Try again</button></main>
+      </>
+    );
   }
   if (!data) {
-    return <main className="wrap" style={{ padding: '4rem 1rem' }}><p>Loading IPL AI Analyst…</p></main>;
+    return (
+      <>
+        <Chrome page="analyse" skip="#ground" />
+        <main><section id="ground" className="ground" aria-label="The team on the field"><div className="intro"><h1>{TITLE}</h1><p id="lede" role="status">Loading the team sheet…</p></div></section></main>
+      </>
+    );
   }
 
   const teamData = data.teams[team];
@@ -450,7 +458,7 @@ export function AnalystApp() {
           <canvas id="stage" ref={canvasRef} aria-hidden="true" />
           <div id="labels" className="labels" ref={labelsRef} />
           <div className="intro">
-            <h1>The eleven the numbers would pick</h1>
+            <h1>{TITLE}</h1>
             <p id="lede">
               {teamData.name}, IPL {teamData.season}, if they {toss === 'BAT_FIRST' ? 'bat' : 'bowl'} first.
               {has3d ? ' Tap a player to see why they are in, or drag to look around.' : ''}
@@ -1105,11 +1113,11 @@ export function AnalystApp() {
       <footer className="foot">
         <div className="wrap foot-grid">
           <div>
-            <p className="foot-brand">IPL AI Analyst</p>
+            <p className="foot-brand painted">Gully Cric</p>
             <p id="source">
               Built on {data.meta.balls.toLocaleString()} balls from {data.meta.matches.toLocaleString()} IPL matches up to {metaDay}. Ball-by-ball data from <a href="https://cricsheet.org">Cricsheet</a>, used under the Open Data Commons Attribution License.
             </p>
-            <p>This is an independent project with no link to the IPL, the BCCI or any team.</p>
+            <p>This is an independent project with no link to the IPL, the BCCI or any team. <a href="privacy.html">Privacy</a></p>
           </div>
           <div>
             <p>Squads are for IPL 2027, taken from team announcements, Wikipedia, a fan site and press reports after the 16 December 2026 auction. Injuries, replacements and late withdrawals are not included. Overseas and wicketkeeper flags were entered by hand. The model knows nothing about pitch, dew, weather or injuries.</p>

@@ -5,7 +5,12 @@ import { frontPage, slogan } from './lines.js';
 import { GAMES, overText } from '../engine/sim.js';
 
 export const STYLES = { paper: 'Newspaper', tv: 'Scorecard' }, SHAPES = { story: 'Story', square: 'Square' };
-const FONTS = ['900 80px Fraunces', '700 40px Barlow', '500 30px Plex', '500 30px Inter'];
+const FONTS = ['900 80px Fraunces', '700 40px Barlow', '500 30px Plex', '600 30px Plex', '500 30px Inter', '400 40px Shrikhand'];
+/** A canvas as a PNG file. Not toBlob: after a click or a touch Chrome keeps that waiting for an idle moment, one second and at times nearly seven. */
+export function png(el) {
+  const data = el.toDataURL('image/png').split(',')[1]; if (!data) throw new Error('no picture');
+  return new Blob([Uint8Array.from(atob(data), b => b.charCodeAt(0))], { type: 'image/png' });
+}
 /** Breaks text into lines that fit. */
 function wrap(c, text, width) {
   const lines = ['']; for (const w of text.split(' ')) { const t = `${lines.at(-1)} ${w}`.trim(); if (c.measureText(t).width <= width || !lines.at(-1)) lines[lines.length - 1] = t; else lines.push(w); } return lines;
@@ -27,8 +32,20 @@ function notesIn(c, list, x, y, width, bottom, { max, gap = 1.25, space, ...look
 const picture = svg => new Promise(done => {
   if (!svg) { done(null); return; }
   const copy = svg.cloneNode(true), img = new Image(); copy.setAttribute('width', 480); copy.setAttribute('height', 464); copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const words = [...copy.querySelectorAll('text')]; svg.querySelectorAll('text').forEach((t, i) => { const w = t.getComputedTextLength(); if (w) { words[i].setAttribute('textLength', w); words[i].setAttribute('lengthAdjust', 'spacingAndGlyphs'); } });   // a picture cannot use the page's fonts, so its letters are held to the same width
   img.onload = () => done(img); img.onerror = () => done(null); img.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
 });
+
+/** The site's sign and name, written on a picture. x: where it ends, or its middle. */
+let sign;
+export async function brand(c, x, y, size, colour, center = false) {
+  sign ??= new Promise(done => { const img = new Image(); img.onload = () => done(img); img.onerror = () => { sign = undefined; done(null); }; img.src = './logo.svg'; });
+  await document.fonts.load('400 40px Shrikhand', 'Aa').catch(() => {});
+  const img = await sign, big = size * 1.5; c.font = `400 ${size}px Shrikhand, Fraunces, serif`; c.textAlign = 'left'; c.fillStyle = colour;
+  const w = c.measureText('Gully Cric').width, at = x - (center ? (w + big) / 2 : w);
+  if (img) c.drawImage(img, at - (center ? 0 : big + size * .25), y - size * 1.1, big, big);
+  c.fillText('Gully Cric', at + (center ? big + size * .25 : 0), y);
+}
 
 /** shirts: the two jersey drawings on the page, home side first. Returns a PNG blob. */
 export async function poster(m, { style = 'paper', shape = 'story', shirts = [], tally } = {}) {
@@ -43,11 +60,11 @@ export async function poster(m, { style = 'paper', shape = 'story', shirts = [],
     c.fillStyle = '#f3e8cd'; c.fillRect(0, 0, W, H);
     for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(80,55,20,${(i * 7919 % 10) / 160})`; c.fillRect(i * 7907 % W, i * 104729 % H, 2, 2); }            // paper grain, the same every time
     c.fillStyle = ink; const rule = (y, h) => c.fillRect(pad, y, w, h);
-    let y = fit(c, 'The Dugout Times', W / 2, tall ? 96 : 40, w, { max: tall ? 118 : 88, lines: 1, font: '900 #px Fraunces', center: true });
+    let y = fit(c, 'The Gully Times', W / 2, tall ? 96 : 40, w, { max: tall ? 118 : 88, lines: 1, font: '900 #px Fraunces', center: true });
     rule(y + 4, 5); rule(y + 13, 2);
     c.font = '500 25px Inter'; c.textAlign = 'left'; c.fillText(date, pad, y + 48); c.textAlign = 'right'; c.fillText(`${GAMES[m.mode].name}. Price: one chai`, W - pad, y + 48); rule(y + 64, 2);
     y += tall ? 104 : 80; c.fillStyle = '#c53524'; y = fit(c, 'Breaking news', W / 2, y, w, { max: tall ? 60 : 40, lines: 1, font: '700 #px Barlow', center: true }) + (tall ? 14 : 4);
-    c.fillStyle = ink; y = fit(c, `${page.head}.`, W / 2, y, w, { max: tall ? 132 : 84, lines: tall ? 3 : 2, font: '900 #px Fraunces', center: true, gap: 1 }) + (tall ? 22 : 8);
+    c.fillStyle = ink; y = fit(c, `${page.head}.`, W / 2, y, w, { max: tall ? 132 : 84, lines: tall ? 3 : 2, font: '900 #px Fraunces', center: true, gap: 1.03 }) + (tall ? 22 : 8);
     c.fillStyle = '#3f382b'; y = fit(c, page.deck, W / 2, y, w - 60, { max: tall ? 44 : 32, lines: 3, font: '500 #px Inter', center: true, gap: 1.3 }) + (tall ? 30 : 12);
     const foot = H - (tall ? 130 : 78), said = tall ? [`Player of the match: ${top.name}, ${top.why}`, ...notes].map(t => `${t}.`) : [];
     const box = Math.max(tall ? 250 : 150, Math.min(tall ? 430 : 270, foot - y - (tall ? 44 + 168 + 14 + said.length * 62 : 30 + 132)));      // the drawing gives way to a long headline
@@ -57,7 +74,7 @@ export async function poster(m, { style = 'paper', shape = 'story', shirts = [],
     y += box + (tall ? 44 : 30);
     for (const s of [first, second]) { c.fillStyle = ink; c.textAlign = 'left'; const score = `${s.runs}/${s.wickets} (${overText(s.balls)})`, mono = `600 ${tall ? 50 : 40}px Plex`; c.font = mono; const room = w - c.measureText(score).width - 30; let size = tall ? 54 : 42; do c.font = `700 ${size}px Barlow`; while (c.measureText(s.name).width > room && --size > 20); c.fillText(s.name, pad, y + 34); c.textAlign = 'right'; c.font = mono; c.fillText(score, W - pad, y + 34); rule(y + 52, 2); y += tall ? 84 : 66; }
     c.fillStyle = '#3f382b'; notesIn(c, said, pad, y + 14, w, foot - 12, { max: 36, space: 10, font: '500 #px Inter' });
-    c.fillStyle = ink; rule(foot, 3); c.font = `700 ${tall ? 40 : 32}px Barlow`; c.textAlign = 'left'; c.fillText(between || talk, pad, H - (tall ? 76 : 34)); c.textAlign = 'right'; c.fillStyle = '#c53524'; c.fillText('IPL AI Analyst', W - pad, H - (tall ? 76 : 34));
+    c.fillStyle = ink; rule(foot, 3); c.font = `700 ${tall ? 40 : 32}px Barlow`; c.textAlign = 'left'; c.fillText(between || talk, pad, H - (tall ? 76 : 34)); await brand(c, W - pad, H - (tall ? 76 : 34), tall ? 44 : 34, '#c53524');
   } else {
     const sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#080d16'); sky.addColorStop(1, '#17304a'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
     for (const x of [130, 950]) { const g = c.createRadialGradient(x, 60, 4, x, 60, 640); g.addColorStop(0, 'rgba(255,240,200,.5)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
@@ -74,7 +91,7 @@ export async function poster(m, { style = 'paper', shape = 'story', shirts = [],
     c.fillStyle = '#f5f5f5'; y = fit(c, `Player of the match: ${top.name}, ${top.why}`, W / 2, y, W - 160, { max: tall ? 44 : 36, lines: 2, font: '700 #px Barlow', center: true, gap: 1.2 }) + (tall ? 30 : 6);
     if (tall) { c.fillStyle = '#d3dae3'; notesIn(c, notes, W / 2, y, W - 180, H - 370, { max: 38, space: 14, font: '500 #px Inter', center: true }); }
     if (tall) { c.fillStyle = '#eab747'; fit(c, page.deck, W / 2, H - 350, W - 200, { max: 50, lines: 3, font: '900 #px Fraunces', center: true, gap: 1.2 }); }
-    c.textAlign = 'center'; c.fillStyle = '#d3dae3'; c.font = '700 36px Barlow'; c.fillText([between, 'IPL AI Analyst'].filter(Boolean).join('   '), W / 2, H - (tall ? 80 : 26));
+    c.textAlign = 'center'; c.fillStyle = '#d3dae3'; c.font = '700 36px Barlow'; if (between) { c.textAlign = 'left'; c.fillText(between, 60, H - (tall ? 80 : 26)); } await brand(c, between ? W - 60 : W / 2, H - (tall ? 80 : 26), tall ? 46 : 34, '#f5f5f5', !between);
   }
-  return new Promise(done => el.toBlob(done, 'image/png'));
+  return png(el);
 }

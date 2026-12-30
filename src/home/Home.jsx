@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ANALYSE, Chrome, Foot, analyseLink } from '../shared/Chrome.jsx';
-import { Ball, COLOURS, Jersey, TipsyAlone, Trophy } from '../shared/Art.jsx';
+import { Ball, Bricks, COLOURS, Friend, Jersey, Tipsy, TipsyAlone, Trophy } from '../shared/Art.jsx';
 import { Book, Swatch } from '../shared/Result.jsx';
 import { pickTeam, setMe, useMe } from '../shared/me.js';
 import { rivalries, table } from '../shared/record.js';
@@ -21,6 +21,13 @@ const MENU = [
 const FRIENDS = [
   ['community.html#league', 'Friends Premier League', '2 to 10 friends', 'Fixtures, net run rate, play-offs, arguments.'], ['community.html#predict', 'IPL predictions', 'whole season', 'Call the toss, the eleven and the score. Be wrong in front of friends.'],
   ['community.html#auction', 'Mock auction', 'play money', 'Spend \u20b9100 crore you do not have.'], ['auction-adda.html', 'Auction Adda', 'watch party', 'Watch the real auction with friends. Bring memes.'],
+];
+
+const RULES = [
+  ['One tip, one hand', 'Catch it after one bounce, with one hand, and the batter goes home.', <Friend x={45} y={118} pose="field" shirt="#0b5cad" shorts="#fcf6e7" />],
+  ['Over the wall is out', 'You hit it there, you ring the bell.', <Bricks x={45} y={112} />],
+  ['Bat owner bats first', 'There was no toss. It is their bat.', <Friend x={32} y={118} scale={.85} pose="bat" shirt="#c53524" shorts="#14213d" cap="#0a5a47" skin="#6f4327" />],
+  ['Dog stops play', 'If Tipsy has the ball, it is a dead ball. Negotiate.', <Tipsy x={36} y={112} />],
 ];
 
 function Joker() {
@@ -79,6 +86,11 @@ export function Home() {
           </div>
         </section>
 
+        <section className="street-rules" aria-labelledby="rules">
+          <h2 id="rules">Rules of our street</h2>
+          <ul>{RULES.map(([rule, why, art]) => <li key={rule}><svg viewBox="0 0 100 122" aria-hidden="true">{art}</svg><b>{rule}</b><small>{why}</small></li>)}</ul>
+        </section>
+
         <div className="spread">
           <Today />
           <section aria-labelledby="book">
@@ -93,7 +105,7 @@ export function Home() {
             <h2 id="chalk">On the menu</h2>
             <ul>
               {MENU.map(([k, about]) => <li key={k}><a href={`game.html?mode=${k}`}><b>{GAMES[k].name}</b><i aria-hidden="true" /><span className="mono">{GAMES[k].overs} ov, {GAMES[k].wickets} wkt</span><small>{about}</small></a></li>)}
-              {FRIENDS.map(([to, name, what, about]) => <li key={to}><a href={to}><b>{name}</b><i aria-hidden="true" /><span className="mono">{PAUSED ? 'timeout' : what}</span><small>{PAUSED ? 'Paused while we make it safer. Your old ones are still there to read.' : about}</small></a></li>)}
+              {FRIENDS.map(([to, name, what, about]) => <li key={to}><a href={to}><b>{name}</b><i aria-hidden="true" /><span className="mono">{PAUSED ? 'coming soon' : what}</span><small>{PAUSED ? 'Paused while we make the dressing room safer.' : about}</small></a></li>)}
               <li><a href="community.html#analyst"><b>Beat the Analyst</b><i aria-hidden="true" /><span className="mono">real decisions</span><small>You against the model that picks the team sheets.</small></a></li>
             </ul>
           </div>

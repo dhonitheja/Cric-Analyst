@@ -2,6 +2,7 @@
 @font-face { font-family: Barlow; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 @font-face { font-family: Inter; src: url(fonts/inter-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Fraunces; src: url(fonts/fraunces-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Shrikhand; src: url(fonts/shrikhand-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: Plex; src: url(fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: Plex; src: url(fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2'); font-weight: 600 700; font-display: swap; }
 
@@ -20,6 +21,7 @@
   --shadow-sm: 0 8px 24px -12px rgb(0 0 0 / .55);
   --radius-card: 4px;
   --radius-ctl: 4px;
+  --painted: Shrikhand, Fraunces, Georgia, serif;   /* the sign painter's hand: the name, page titles, posters */
   --display: Fraunces, Georgia, serif; --sport: Barlow, 'Arial Narrow', sans-serif; --mono: Plex, ui-monospace, Consolas, monospace;
   --lift: 0rem;   /* raises bottom controls clear of the host's badge, see #nl-badge-frame */
   --bar: 0rem;    /* height of the phone menu, see site.css */
@@ -119,7 +121,7 @@ a { color: inherit; }
   font-weight: 700; font-size: 1.38rem; letter-spacing: .01em;
   color: var(--ink); text-decoration: none; white-space: nowrap;
 }
-.brand-mark { width: 1.45rem; height: 1.45rem; flex: none; }
+.brand { min-height: 44px; } .brand, .painted { font-family: var(--painted); font-weight: 400; font-synthesis: none; } .brand-mark { width: 2.2rem; height: 2.2rem; flex: none; transition: rotate .25s cubic-bezier(.3, 1.6, .5, 1); } .brand:hover .brand-mark { rotate: -14deg; }
 
 
 .quiet, .solid {
@@ -155,7 +157,8 @@ a { color: inherit; }
 [data-theme=day] .tag b { color: color-mix(in oklab, var(--accent) 35%, #fff); }
 :is(.reading, .aerial, .playing) .ground::before { opacity: 0 !important; }
 .labels, .intro, .moves, .innings, .no3d { z-index: 1; }
-.labels { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; pointer-events: none; overflow: hidden; }
+.labels { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; pointer-events: none; overflow: hidden; transition: opacity .3s; }
+.labels.arriving { opacity: 0; transition: none; } .labels.arriving .tag { pointer-events: none; }
 .tag {
   position: absolute; left: 0; top: 0; pointer-events: auto;
   display: grid; justify-items: center; padding: .2rem .48rem; border-radius: 6px; line-height: 1.04;
@@ -860,11 +863,13 @@ body:not(.flat) :is(.intro h1, .scene h2) {
   .moves { gap: .25rem; } .moves button { padding-inline: .5rem; font-size: .76rem; }
   .against select { min-width: 0; width: 0; }
 }
-@media (max-height: 49rem) { .hero-kpis { display: none; } }   /* small laptops: they would touch the players' names */
+@media (max-height: 49rem), (max-width: 62rem) and (max-aspect-ratio: 21/20) { .hero-kpis { display: none; } }   /* small laptops and upright tablets: they would touch the players' names */
 @media (max-height: 43rem) { .intro p#lede { display: none; } }
 @media (max-width: 46rem) and (max-height: 47rem) {   /* phones with the browser's bars showing */
   .intro { top: 3.9rem; } .intro p#lede { display: none; } .intro h1 { font-size: 1.9rem; }
 }
+@media (max-width: 22rem) and (max-height: 40rem) { .intro h1 { font-size: 1.5rem; } }
+@media (max-width: 22rem) { .tag { font-size: .85rem; padding-inline: .3rem; } .tag b { font-size: 1rem; } .tag i { font-size: .62rem; } }
 @media (max-height: 30rem) {   /* a phone held sideways */
   .ground { min-height: 0; } .intro { top: 3.6rem; }
   .intro h1 { font-size: 1.6rem; } .moves { top: 5.8rem; bottom: auto; left: 1.1rem; justify-content: start; } .reading .dock { display: none; } .moves button { min-height: 36px; font-size: .8rem; } .dock { bottom: .4rem; }
@@ -944,3 +949,11 @@ body:not(.flat) :is(.intro h1, .scene h2) {
 .match-day .agreed b::before { content: ''; display: inline-block; width: .55rem; height: .55rem; margin-right: .55rem; border-radius: 50%; background: var(--accent); }
 .pitch-note { display: grid; justify-items: start; gap: .8rem; margin-top: 1.6rem; } .pitch-note > * { margin: 0; }
 .pitch-note textarea { width: min(100%, 40rem); padding: .8rem 1rem; border-radius: 4px; border: 1px solid var(--line); background: var(--s1); color: var(--ink); font: inherit; resize: vertical; }
+
+/* Fingers: at least 44 px to press on the analyst page. An iPhone zooms the page into a field whose text is under 16 px. */
+@media (hover: none) {
+  :is(#squad, #why-not, #mp-side, #side, #phase, #toss, #rec-tabs) button, .mp-when input[type=range], .innings input[type=range], details > summary, .penalty-toggle, .top .brand { min-height: 44px; }
+  details > summary { padding-block: .6rem; }
+  .penalty-toggle input { width: 1.4rem; height: 1.4rem; }
+  .weather input, #rec-q { font-size: 16px; }
+}

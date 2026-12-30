@@ -1,5 +1,5 @@
 /* The Auction Times as a picture: upright for a story, square for a feed. */
-import { fit } from '../shared/share.js';
+import { brand, fit, png } from '../shared/share.js';
 import { SHORT } from '../analyst/helpers.js';
 import { TEAMS } from './engine.js';
 import { crore, verdict } from './lines.js';
@@ -31,6 +31,6 @@ export async function paper(x, s, won, shape) {
   y += rows * rowH + (tall ? 26 : 12);
   if (won.length) { c.fillStyle = '#8a5a00'; y = text(`Awards: ${won.join(', ')}`, y, { max: tall ? 40 : 30, lines: 2, font: '700 #px Barlow', center: true, gap: 1.2 }) + (tall ? 26 : 8); }
   c.fillStyle = ink; text(`\u201c${verdict(x)}\u201d`, y, { max: tall ? 62 : 38, lines: tall ? 4 : 3, font: '900 #px Fraunces', center: true, gap: 1.18, w: w - 60 });
-  rule(H - (tall ? 118 : 72), 3); c.fillStyle = ink; c.font = `700 ${tall ? 38 : 30}px Barlow`; c.textAlign = 'left'; c.fillText('Auction Adda', pad, H - (tall ? 64 : 28)); c.textAlign = 'right'; c.fillText('IPL AI Analyst', W - pad, H - (tall ? 64 : 28));
-  return new Promise(done => el.toBlob(done, 'image/png'));
+  rule(H - (tall ? 118 : 72), 3); c.fillStyle = ink; c.font = `700 ${tall ? 38 : 30}px Barlow`; c.textAlign = 'left'; c.fillText('Auction Adda', pad, H - (tall ? 64 : 28)); await brand(c, W - pad, H - (tall ? 64 : 28), tall ? 42 : 32, ink);
+  return png(el);
 }

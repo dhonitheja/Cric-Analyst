@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day" data-team="mi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy: Gully Cric</title>
+<meta name="description" content="What this site keeps, where it keeps it, and who else sees your visit.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gully Cric">
+<meta property="og:title" content="Privacy: Gully Cric">
+<meta property="og:description" content="What this site keeps, where it keeps it, and who else sees your visit.">
+<meta property="og:image" content="https://cric-anly-7q1k.vercel.app/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Gully Cric logo above a street match: a batter guards a wicket made of bricks while a friend bowls a tennis ball">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script>/* the last theme and team, before the first paint */try{var d=document.documentElement.dataset,p=JSON.parse(localStorage.getItem('player')||'{}');d.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'night':'day');d.team=/^[a-z]{2,4}$/.test(p.team)?p.team:'mi'}catch(e){}</script>
+<link rel="preload" href="/src/styles/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/styles/style.css">
+<link rel="stylesheet" href="/src/styles/site.css">
+</head>
+<body>
+<main id="main" class="page words">
+<p><a class="brand" href="./"><img class="brand-mark" src="/logo.svg" alt="" width="32" height="32"><span>Gully Cric</span></a></p>
+<h1>Privacy</h1>
+<p>There are no accounts, no adverts, no visitor counting and no cookies set by this site&rsquo;s own pages.</p>
+<h2>What stays in your browser</h2>
+<p>Your name, shirt, theme, match history, badges, an unfinished match, the pitch notes you write on the analyst page, your Auction Adda choices and a random key that stands for you as a guest are kept in this browser. We have no copy.</p>
+<p>Clubs, auction parties and their pictures from before the pause are kept here too. They were shared with the other people in them: messages went encrypted through public relay servers, and those people&rsquo;s browsers may still hold their own copies.</p>
+<h2>What you choose to share</h2>
+<p>A result link carries that match: the date and time, both names and teams, the scores, the ball-by-ball list, the best batters and, if there is one, your head-to-head record. Anyone you send it to can see all of it. It travels after the # in the link, a part that browsers do not send to web servers. Pictures are drawn on your own device. WhatsApp and other apps receive what you send with them.</p>
+<h2>Who else sees your visit</h2>
+<ul>
+<li>The company that hosts the site (Vercel, Netlify or GitHub) receives your network address, like any web host, and may keep it in its logs.</li>
+<li>The analyst page asks Open-Meteo for the forecast at the ground you choose. Open-Meteo sees your network address, the ground and the day.</li>
+<li>In Auction Adda, a post from YouTube, Instagram, X, GIPHY or Tenor is loaded only when you press its Play or Show button. The company behind the post then sees your visit and may set its own cookies. For Instagram, its owner Meta is also asked for the post&rsquo;s title.</li>
+</ul>
+<h2>Playing with friends</h2>
+<p>Clubs, matches against friends and auction parties are paused, and the site opens no connection for them. Nothing in the rest of this section happens yet. It is how your network address (IP address) will be handled when they return:</p>
+<ul>
+<li>You will play as a guest, without an email or a password. The server will be run by Supabase, a hosting company, with its database in Mumbai, India.</li>
+<li>Supabase receives your network address with every request. It keeps the address, and which browser you use, together with your guest sign-in for as long as that sign-in exists.</li>
+<li>Supabase also writes your network address, country and browser into its request logs. It keeps those for one day on the plan we use, or seven days on the next larger one. Logs may be kept outside India.</li>
+<li>We run the project, so we can see what Supabase keeps there. We will use it only to keep the service working and to stop abuse.</li>
+<li>To stop abuse, our own tables count attempts for each network. They hold a scrambled code made from your network address, not the address, and delete it within two days.</li>
+<li>Cloudflare checks that a person is there when you first sign in, and passes the traffic to Supabase. It sees your network address too.</li>
+</ul>
+<p>A guest sign-in that belongs to no room will be deleted 30 days after it was made, unless it was used in the last day. The network address kept with it goes at the same time. While you belong to a room, or have left one that still exists, your guest sign-in stays. Matches and parties are deleted 30 days after their last activity, clubs after 12 months. Clearing your browser will not delete a guest sign-in from the server: it ends by these same rules.</p>
+<h2>Deleting everything</h2>
+<p>Clear the data for this site in your browser&rsquo;s settings. That removes all of the above from this device, and it cannot be undone. Links and pictures you already sent, and what friends in your clubs and parties already received, stay with them.</p>
+<h2>Questions</h2>
+<p>Ask on the <a href="https://github.com/dhonitheja/Cric-Analyst/issues">project&rsquo;s page on GitHub</a>. What you write there is public.</p>
+</main>
+</body>
+</html>

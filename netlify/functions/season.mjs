@@ -1,5 +1,5 @@
 // The IPL season's matches and results, for the predictions room. Same key and rules as match-day.mjs; one saved answer for five minutes.
-import { IPL, TEAMS, answer, dayInIndia, starters } from './match-day.mjs';
+import { IPL, TEAMS, answer, dayInIndia, refuse, starters } from './match-day.mjs';
 
 const at = s => Date.parse(/Z|[+-]\d\d:?\d\d$/.test(s) ? s : `${s}Z`);
 /** Fixtures as the page wants them. A result is given only for a finished match, and a missing part stays null rather than being guessed. */
@@ -15,7 +15,8 @@ export const season = fixtures => fixtures.filter(f => TEAMS[f.localteam_id] && 
   };
 });
 
-export default async () => {
+export default async req => {
+  const no = refuse(req); if (no) return no;
   const token = process.env.SPORTMONKS_TOKEN;
   if (!token) return answer({ connected: false }, 200, 0);
   const year = dayInIndia(Date.now()).slice(0, 4), seen = new Map();

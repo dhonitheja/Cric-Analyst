@@ -16,6 +16,7 @@ export default defineConfig({
         leaderboard: resolve(import.meta.dirname, 'leaderboard.html'),
         profile: resolve(import.meta.dirname, 'profile.html'),
         result: resolve(import.meta.dirname, 'result.html'),
+        privacy: resolve(import.meta.dirname, 'privacy.html'),
         adda: resolve(import.meta.dirname, 'auction-adda.html'),
       },
     },

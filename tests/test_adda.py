@@ -155,7 +155,7 @@ def test_no_secret_reaches_the_page_and_the_feed_is_honest():
 
 @pytest.mark.skipif(not PG.exists(), reason="PGlite is not installed")
 def test_guests_cannot_write_or_read_sealed_predictions():
-    files = [json.dumps(str(p)) for p in sorted((ROOT / "supabase/migrations").glob("*.sql"))]
+    files = [json.dumps(str(p)) for p in [ROOT / "supabase/old/matches.sql", ROOT / "supabase/old/adda.sql"]]
     r = node(f"""import fs from 'node:fs'; import {{ PGlite }} from {json.dumps(PG.as_uri())}; const db = new PGlite(), out = {{}};
       await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users (id uuid primary key); create schema realtime; create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]); create table storage.objects (bucket_id text, name text); alter table storage.objects enable row level security; create table realtime.messages (id int, topic text); alter table realtime.messages enable row level security;
         create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.me', true), '')::uuid $$; create function realtime.topic() returns text language sql stable as $$ select current_setting('test.topic', true) $$;

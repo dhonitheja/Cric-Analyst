@@ -2,7 +2,9 @@
 Needs Chrome and a built dist. GitHub has both; Netlify's build machine has no Chrome, so it is skipped there."""
 import json
 import os
+import random
 import shutil
+import socket
 import subprocess
 import threading
 from functools import partial
@@ -17,8 +19,8 @@ CHROME = next((c for c in map(shutil.which, ["google-chrome", "google-chrome-sta
 
 DRIVE = r"""
 import { spawn } from 'node:child_process';
-const [chrome, dir, site] = process.argv.slice(2), nap = ms => new Promise(r => setTimeout(r, ms));
-const child = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--disable-extensions', '--mute-audio', '--no-sandbox', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const [chrome, dir, site, debug] = process.argv.slice(2), nap = ms => new Promise(r => setTimeout(r, ms));
+const child = spawn(chrome, ['--headless=new', `--remote-debugging-port=${debug}`, `--user-data-dir=${dir}`, '--no-first-run', '--disable-extensions', '--mute-audio', '--no-sandbox', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 process.on('exit', () => child.kill());
 const port = await new Promise((ok, no) => { let text = ''; child.stderr.on('data', d => { text += d; const m = /127\.0\.0\.1:(\d+)/.exec(text); if (m) ok(m[1]); }); child.on('exit', () => no(new Error('Chrome closed: ' + text.slice(-500)))); });
 const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(), ws = new WebSocket(tab.webSocketDebuggerUrl), waits = new Map(), errors = []; let n = 0;
@@ -41,6 +43,17 @@ const out = {};
 """
 
 
+def free() -> int:
+    """A free port that browsers and Node agree to open. They refuse a list of old service ports, all below 10081, and the system may hand those out."""
+    while True:
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", random.randrange(20000, 60000)))
+            except OSError:
+                continue
+            return s.getsockname()[1]
+
+
 def drive(tmp_path, body: str):
     if not (CHROME and (DIST / "game.html").exists()):
         assert not os.environ.get("GITHUB_ACTIONS"), "GitHub's machine should have Chrome and a built site"
@@ -49,12 +62,12 @@ def drive(tmp_path, body: str):
     class Quiet(SimpleHTTPRequestHandler):
         def log_message(self, *_):
             pass
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(DIST)))
+    server = ThreadingHTTPServer(("127.0.0.1", free()), partial(Quiet, directory=str(DIST)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     script = tmp_path / "drive.mjs"
     script.write_text(DRIVE + body + "\nout.errors = errors; console.log(JSON.stringify(out)); cmd('Browser.close'); await nap(300); process.exit(0);", encoding="utf-8")
     try:
-        r = subprocess.run(["node", str(script), CHROME, str(tmp_path / "chrome"), f"http://127.0.0.1:{server.server_port}"], capture_output=True, text=True, encoding="utf-8", timeout=400)
+        r = subprocess.run(["node", str(script), CHROME, str(tmp_path / "chrome"), f"http://127.0.0.1:{server.server_port}", str(free())], capture_output=True, text=True, encoding="utf-8", timeout=400)
     finally:
         server.shutdown()
     assert r.returncode == 0, r.stderr[-1500:]

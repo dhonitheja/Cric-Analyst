@@ -9,9 +9,14 @@ export const COLOURS = {
 export const LOOKS = ['Plain', 'Hoops', 'Sash', 'Stripes'];
 const SHIRT = 'M34 12 L14 22 L4 46 L20 53 L24 44 V108 H96 V44 L100 53 L116 46 L106 22 L86 12 C80 21 40 21 34 12Z';
 
+/** The first name, whole, and the size at which it fits between the sleeves: 68 units. The numbers are Barlow's own letter widths, rounded up; other alphabets are counted as wide. */
+export const shirtName = name => {
+  const text = name.trim().split(/\s+/)[0].toUpperCase(), wide = [...text.normalize('NFD').replace(/\p{Mn}/gu, '')].reduce((n, x) => n + (x === 'W' ? .7 : x === 'M' ? .56 : 'I1.'.includes(x) ? .29 : /[ -~]/.test(x) ? .52 : 1.1), 0);
+  return [text, Math.min(14, Math.floor(680 / (wide || 1)) / 10)];
+};
 /** The back of a shirt: your avatar. */
 export function Jersey({ team = 'mi', name = '', number = '', look = 0, colours, className = '', label }) {
-  const [main, second, ink] = colours ?? COLOURS[team] ?? COLOURS.mi, id = `j${team}${look}${main.slice(1)}`, short = name.split(' ')[0].slice(0, 11);
+  const [main, second, ink] = colours ?? COLOURS[team] ?? COLOURS.mi, id = `j${team}${look}${main.slice(1)}`, [short, size] = shirtName(name);
   return (
     <svg className={`jersey ${className}`} viewBox="0 0 120 116" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
       <clipPath id={id}><path d={SHIRT} /></clipPath>
@@ -26,12 +31,15 @@ export function Jersey({ team = 'mi', name = '', number = '', look = 0, colours,
       </g>
       <path d={SHIRT} fill="none" stroke="#0005" strokeWidth="1.5" strokeLinejoin="round" />
       <g fill={ink} stroke={main} strokeWidth="3" paintOrder="stroke" textAnchor="middle" fontFamily="Barlow, sans-serif" fontWeight="700">
-        <text x="60" y="40" fontSize={short.length > 8 ? 11 : 14}>{short.toUpperCase()}</text>
+        <text x="60" y="40" fontSize={size}>{short}</text>
         <text x="60" y="86" fontSize="46">{number === '' ? '' : String(number).slice(0, 3)}</text>
       </g>
     </svg>
   );
 }
+
+/** The site's own sign: a bat, a tennis ball and a wicket made of bricks. The same file is the browser tab's icon. */
+export const Logo = ({ className = '' }) => <img className={className} src="./logo.svg" alt="" width="64" height="64" />;
 
 export const Ball = ({ className = '' }) => (
   <svg className={`ball ${className}`} viewBox="0 0 40 40" aria-hidden="true">
@@ -125,6 +133,7 @@ export const ChaiStall = ({ x = 0, y = 0 }) => (
 const ICON = {
   home: 'M3 11 12 4l9 7M6 9.5V20h12V9.5M10 20v-6h4v6', analyse: 'M4 20V9M10 20V4M16 20v-8M21 20H3', play: 'M14.5 3.5 20.5 9.5 11 19l-6-6ZM5 13l-2 6 2 2 6-2', dugout: 'M4 19v-7a3 3 0 0 1 6 0v7M14 19v-7a3 3 0 0 1 6 0v7M7 6.5v0M17 6.5v0M2 21h20',
   board: 'M7 4h10v5a5 5 0 0 1-10 0ZM7 5H3c0 4 2 5 4 5M17 5h4c0 4-2 5-4 5M12 14v4M8 20h8', profile: 'M8 4 4 6 2 11l4 1v8h12v-8l4-1-2-5-4-2c-1 2-7 2-8 0Z', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5', moon: 'M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10Z',
+  hammer: 'M13 3l7 7M9.5 6.5l7 7M11 5 18 12 14.5 15.5 7.5 8.5ZM11 12 3.5 19.5M12 21h9',
   share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
 };
 export const Icon = ({ name, className = '' }) => <svg className={`icon ${className}`} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={ICON[name]} /></svg>;

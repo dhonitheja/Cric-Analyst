@@ -95,10 +95,27 @@ def test_old_links_get_the_timeout_and_nothing_else(page, name, at):
     assert buttons == ["Download a copy"] and not re.search(r"<(form|input|iframe)|wa\.me", got["html"])
 
 
-@pytest.mark.parametrize("at", ["game.html", f"game.html?room={CODE}", f"game.html?host={CODE}&mode=quick&club={CODE}", f"game.html?watch={CODE}", f"game.html?room={CODE}&club={CODE}&fixture=x"])
+@pytest.mark.parametrize("at,words", [("#create", "You can look at the form"), ("#join", "You can look at the form"), ("#invite=" + "ab" * 16, "Your invitation is fine, but the door is shut")])
+def test_create_and_join_club_are_shown_and_shut(at, words):
+    got = draw("community/Closed.jsx", "Closed", f"community.html{at}", LOCAL)
+    assert "Strategic timeout!" in got["html"] and words in got["html"] and "Coming soon" in got["html"]
+    form = re.search(r"<form.*?</form>", got["html"], re.S)[0]
+    assert form.count("<fieldset disabled") == 1 and not re.search(r"<(input|button)", re.sub(r"<fieldset.*?</fieldset>", "", form, flags=re.S)) and len(re.findall(r"<input", form)) == 2
+    assert got["sockets"] == [] and got["same"] and got["writes"] == [] and "wa.me" not in got["html"]
+
+
+def test_the_board_shows_every_feature_and_only_links_to_what_works():
+    html = draw("community/Closed.jsx", "Closed", "community.html", LOCAL)["html"]
+    cards = {re.search(r"<h2>(.*?)</h2>", c)[1]: c for c in re.findall(r'<li class="poster.*?</li>', html, re.S)}
+    assert sorted(cards) == sorted(["Create Club", "Join Club", "My Clubs", "Invite Friends", "Friends Premier League", "Meme Battles", "Match Predictions", "Mock Auction", "Auction Adda", "Beat the Analyst"])
+    assert {k for k, c in cards.items() if "Open now" in c} == {"Beat the Analyst", "My Clubs"} and all(("Coming soon" in c) != ("Open now" in c) for c in cards.values())
+    assert {re.search(r'href="(.*?)"', c)[1] for c in cards.values() if "href" in c} == {"#analyst", "#my-clubs", "auction-adda.html", "#create", "#join"} and "1 saved club in this browser" in cards["My Clubs"]
+
+
+@pytest.mark.parametrize("at", ["game.html", f"game.html?room={CODE}", f"game.html?host={CODE}&mode=quick&club={CODE}", f"game.html?watch={CODE}", f"game.html?room={CODE}&club={CODE}&fixture=x", f"game.html#room={CODE}&mode=quick&club={CODE}", f"game.html#watch={CODE}"])
 def test_the_game_offers_the_computer_and_no_friends(at):
     got = draw("game/GameApp.jsx", "GameApp", at, LOCAL)
-    assert "Strategic timeout!" in got["html"] and 'id="solo"' in got["html"]
+    assert "Strategic timeout!" in got["html"] and 'id="solo"' in got["html"] and ("Your invitation is fine" in got["html"]) == (CODE in at)
     assert not re.search(r'id="(join|create|code)"|Just watch|You have been challenged', got["html"]) and got["sockets"] == []
 
 

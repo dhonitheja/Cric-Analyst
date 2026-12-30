@@ -24,10 +24,11 @@ export function Finish({ S, seat, card, earned, rival, line, look, watching, sen
           <FrontPage m={card} heading="h3" />
           <Score m={card} shirts={box} looks={card.sides.map((_, i) => (i === seat ? look : null))} />
           {rival && <p className="history"><b>{rival.me} {rival.won}&ndash;{rival.lost} {rival.name}.</b> {headline(rival)} <a href={`profile.html#rival-${encodeURIComponent(rival.id)}`}>See the rivalry</a></p>}
-          {club && <p className="note">Your club hears about this when you open <a href="community.html#pavilion">the Dugout</a>.</p>}
+          {club && <p className="note">Your club hears about this when you open <a href="community.html#pavilion">Community</a>.</p>}
           <Share key={card.id} m={card} box={box} />
         </>
       )}
+      <p className="note"><a href="privacy.html">Privacy</a></p>
     </section>
   );
 }

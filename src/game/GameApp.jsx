@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { KIT } from '../engine/ground.js';
 import { MODES } from '../engine/fields.js';
 import * as C from '../engine/sim.js';
@@ -29,7 +29,10 @@ const struckAt = e => pressedAt(e.timeStamp, now()), releasedAt = e => pressedAt
 const easeOf = match => (match?.solo ? LEVELS[match.level] ?? LEVELS.medium : undefined);
 const mark = b => (b.w ? 'W' : b.x === 'wide' ? (b.r ? `${b.r + 1}wd` : 'wd') : b.x ? (b.r ? `${b.r + 1}nb` : 'nb') : b.r || '0');
 
-const query = new URLSearchParams(location.search), code = k => (/^[A-Za-z]{6}$/.test(query.get(k) ?? '') ? query.get(k).toUpperCase() : '');
+/* What a match link says travels after the #, which browsers never send to a web server. Links shared earlier had it after the ?: they still open, and are rewritten here. */
+if (/[?&](room|host|watch)=/.test(location.search)) history.replaceState(history.state, '', `${location.pathname}#${location.search.slice(1)}`);
+addEventListener('hashchange', () => { if (/(room|host|watch)=/.test(location.hash)) location.reload(); });
+const query = new URLSearchParams(`${location.hash.includes('=') ? location.hash.slice(1) : ''}&${location.search.slice(1)}`), code = k => (/^[A-Za-z]{6}$/.test(query.get(k) ?? '') ? query.get(k).toUpperCase() : '');
 /** An invitation to a friend's match. While those are paused it opens nothing. */
 const CALLED = code('room') || code('host') || code('watch'), INVITED = !PAUSED && code('room');
 /** A match played for a club says so, so its result can be told there. */
@@ -47,6 +50,8 @@ export function GameApp() {
   const meterBarRef = useRef(null);
   const pitchRef = useRef(null);
   const bowlRef = useRef(null);
+  /** On a phone the exit buttons sit right below the scoreboard, whose height follows the names on it. */
+  const boardRef = useCallback(el => { if (!el) return; const o = new ResizeObserver(() => document.body.style.setProperty('--board', `${el.offsetTop + el.offsetHeight}px`)); o.observe(el); return () => o.disconnect(); }, []);
   const mapRef = useRef(null);
 
   const [data, setData] = useState(null);
@@ -509,10 +514,11 @@ export function GameApp() {
   useLayoutEffect(() => { refs.current.stopKeys = Boolean(step && !hold); });                      // before the page is drawn, or the first key after a refresh could be missed
   const playing = Boolean(S && data && !['teams', 'toss'].includes(S.phase) && who[0] === 2);
   const gone = Boolean(S && me && who[0] === 2 && !who[watching ? 1 : 2 - me.seat]);
-  const invitation = me ? `${location.origin}${location.pathname}?room=${me.room}` : '', friends = Boolean(me && !me.solo);
+  const invitation = me ? `${location.origin}${location.pathname}#room=${me.room}` : '', friends = Boolean(me && !me.solo);
   const past = S && me && !watching ? rivalries(player.matches).find(x => (end.card ? x.id === rivalId(end.card) : x.id === (S.ids[1 - me.seat] || S.names[1 - me.seat]))) : null;
   const final = Boolean(playing && C.tight(S) && ['ready', 'runup', 'ball', 'live'].includes(S.phase));
-  const card = end.card && past ? { ...end.card, tally: me.seat ? [past.lost, past.won] : [past.won, past.lost] } : end.card;
+  const tally = end.card && past ? (me.seat ? [past.lost, past.won] : [past.won, past.lost]).join() : '';
+  const card = useMemo(() => (tally ? { ...end.card, tally: tally.split(',').map(Number) } : end.card), [end.card, tally]);   // the same card stays the same, or its picture would be drawn again and again
 
   const leave = () => {
     if (playing && !watching && S.phase !== 'over' && !confirm('Leave this match? It cannot be resumed.')) return;
@@ -634,7 +640,7 @@ export function GameApp() {
       />
 
       {board && (
-        <header id="board">
+        <header id="board" ref={boardRef}>
           <div className="total">
             <b id="team">{board.team}</b>
             <strong id="runs" key={board.runs}>{board.runs}</strong>
@@ -729,7 +735,7 @@ export function GameApp() {
                 <button type="button" disabled={!readyToStart || !/^[A-Za-z]{6}$/.test(codeInput)} onClick={() => enterMatch(watchMatch(codeInput.toUpperCase()))}>Just watch</button>
               </form>}
               <p id="error" role="alert">{error}</p>
-              <p className="note">{PAUSED ? <>{!CALLED && <><b>{TIMEOUT}</b> {SAFER} </>}Matches against friends are paused, and nothing you play here is sent to anyone.</> : cloudOn ? 'Against a friend, the match server scores every ball.' : 'Against a friend, moves travel, encrypted, through free public relay services: HiveMQ, EMQX and shiftr.io.'}</p>
+              <p className="note">{PAUSED ? <>{!CALLED && <><b>{TIMEOUT}</b> {SAFER} </>}Matches against friends are paused, and nothing you play here is sent to anyone.</> : cloudOn ? 'Against a friend, the match server scores every ball.' : 'Against a friend, moves travel, encrypted, through free public relay services: HiveMQ, EMQX and shiftr.io.'} <a href="privacy.html">Privacy</a></p>
               <details>
                 <summary>How to play</summary>
                 <p><b>Bowling.</b> Pick a ball, tap the pitch where it should land, then press Bowl. Press Release, or tap the ground, when the marker reaches the gold band. The closer you are, the straighter it goes. In the red it is a no-ball, and the next ball is a free hit. Easy and Medium give you longer than Hard and Expert.</p>
@@ -757,7 +763,7 @@ export function GameApp() {
               <button id="share" className="main" type="button" disabled={!ready} onClick={shareInvite}>
                 {copied ? 'Link copied' : 'Send link'}
               </button>
-              <a className="wa" href={`https://wa.me/?text=${encodeURIComponent(`${slogan(S?.rules.overs)} You and me: ${invitation}`)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+              <a className="wa" href={`https://wa.me/?text=${encodeURIComponent(`${slogan(S?.rules.overs)} You and me on Gully Cric: ${invitation}`)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
               <p>Match code <b id="room">{me.room}</b></p>
               <p id="waiting" className="note" role="status">
                 {ready ? 'Waiting for them to join. Keep this page open.' : 'Getting the match ready.'}

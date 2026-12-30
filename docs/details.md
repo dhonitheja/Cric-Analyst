@@ -1,4 +1,4 @@
-# IPL AI Analyst: details and test results
+# Gully Cric: details and test results
 
 Picks an IPL Playing XI, Impact Player, batting order and 20-over bowling plan from a franchise squad, using ball-by-ball data and an exact optimizer. **The math picks the team; an AI layer only explains it.** The IPL selection and bowling rules listed below are hard constraints.
 
@@ -68,7 +68,7 @@ Add another team: `python scripts/make_squad_template.py "Royal Challengers Beng
 
 Play the computer on your own, or a friend live. Two friends play a live match in the browser, on laptops or phones, wherever they are: one bowls, one bats, then they swap. Two overs and three wickets each. Open `game.html` on the website, press "Challenge a friend" and send your friend the link.
 
-- **No server of ours** (`src/engine/link.js`): the page is built to plain static files (`dist/`), so GitHub Pages and Netlify can host it. Moves travel, encrypted with a key made from the match code, through three free public message relays, [HiveMQ](https://www.mqtt-dashboard.com), [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) and [shiftr.io](https://www.shiftr.io/try). Any one is enough. The last one uses port 443, for networks that block unusual ports. They come with no guarantee; if none can be reached, no match can be played.
+- **No server of ours** (`src/engine/link.js`): the page is built to plain static files (`dist/`), so Vercel, Netlify and GitHub Pages can host it. Moves travel, encrypted with a key made from the match code, through three free public message relays, [HiveMQ](https://www.mqtt-dashboard.com), [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) and [shiftr.io](https://www.shiftr.io/try). Any one is enough. The last one uses port 443, for networks that block unusual ports. They come with no guarantee; if none can be reached, no match can be played.
 - **Playing the computer** (`src/engine/bot.js`) needs no connection. It sends the same messages as a second browser, so rules and physics are shared. It mistimes shots like a casual player: in 1,500 simulated innings it scored about 20 in its two overs, usually between 9 and 30.
 - A wrong match code gives up after 30 seconds with "No match found".
 - The player who starts the match must keep the page open. Either player can refresh and carry on.
@@ -87,14 +87,25 @@ The "Toss and teams" section compares the named teams with the model's twelve fo
 To connect it:
 
 1. Start a Sportmonks cricket plan that includes the IPL and create an API token.
-2. In Netlify, open the site's environment variables and add `SPORTMONKS_TOKEN` with that token. Never put it in this repository or in the page.
+2. At the host (Vercel or Netlify), open the site's environment variables and add `SPORTMONKS_TOKEN` with that token. Never put it in this repository or in the page.
 3. Deploy the site again.
 
-This works on Netlify only, because GitHub Pages cannot run the function or hide a key. The format follows the provider's published IPL example and has not been tried with a real key. Teams count as named once exactly eleven starters are listed.
+This works on Vercel and Netlify. GitHub Pages cannot run the function or hide a key. The format follows the provider's published IPL example and has not been tried with a real key. Teams count as named once exactly eleven starters are listed.
 
 There is no live pitch data. Each ground and day has a pitch note that visitors write for themselves; it stays in their own browser and does not change the team sheet.
 
-## The Dugout (`community.html`)
+## The name and the sign
+
+The site is called Gully Cric. Saved data, the match link's salt, the repository and the web addresses keep their old names, because changing them would lose people's records or break links.
+
+- `public/logo.svg` is the only copy of the logo: a bat, a tennis ball and a wicket made of bricks. The menu, the browser tab, the loading screen and the share pictures all use it. `icon-192.png` (iPhone home screen) and `preview.jpg` (link previews) are pictures of it, so make them again if it changes.
+- Page titles and posters use Shrikhand (SIL Open Font License), from sign painting in Gujarat. Newspapers use Fraunces, everything small Barlow and Inter.
+- Link previews need a full address, so all eight pages name the Vercel site in `og:image`. Change it there if the main address changes.
+
+## Community (`community.html`)
+
+While playing with friends is paused, the page shows a notice board (`Board.jsx`): ten posters, each "Open now" or "Coming soon". Create Club and Join Club open real forms that are switched off (`Doors.jsx`). The code that will send them is `src/rooms/club.js`. It refuses to run while paused, and no page includes it. Everything below describes the older clubs.
+
 
 A private club for up to ten friends, joined with a six-letter code or a WhatsApp link. No accounts: each browser makes its own signing key on the first visit.
 
@@ -121,16 +132,23 @@ The computer has four levels. `src/engine/judge.js` works out every ball from wh
 
 Profile, badges, rivalries and leaderboards are counted from finished matches kept in the browser. They are never mixed with IPL statistics.
 
-## Optional match server (Supabase)
+## Server for playing with friends (Supabase, being built)
 
-Off unless configured. With it, the server judges every ball with the same `judge.js`, keeps results, limits how fast people can act, and players cannot write anything directly. Clubs keep using the relays.
+Friends' matches, clubs and auction parties are paused. They will return on a server that decides who is in a room and in which order things happen. Nothing is connected yet.
 
-1. Create a Supabase project and switch on anonymous sign-ins (Authentication, Sign in / Providers).
-2. `npx supabase link`, then `npx supabase db push` to run `supabase/migrations`.
-3. `npx supabase functions deploy referee --no-verify-jwt`. The function checks the player's session itself.
-4. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`) in Netlify and build again.
+- `supabase/migrations`: rooms, members, invitations and entries. Browsers can read the rooms they are in and write nothing. A match has 2 people, a club 10 and an auction party 20, and the database itself refuses more. Invitations expire, run out and can be cancelled. Matches and parties are deleted 30 days after their last activity, clubs after 12 months.
+- `supabase/functions/tidy`: deletes those rooms and their pictures.
+- `supabase/schedule.sql`: runs that once a day.
+- `src/rooms`: the browser's side: guest sign-in, invitation links, and one room that stays right when the connection drops or a second window opens. No page uses it yet.
+- `dev/rooms.html`: a page to try it with `npm run dev` on a test project. It is not part of the site.
+- `supabase/undo.sql`: takes all of it back on a test project, with every room.
+- `scripts/seat_race.mjs`: signs in 50 players beforehand, then lets them join one room at the same moment, and more, on a test project.
+- `tests/rooms_later.sql`: shows that people watching, reactions and banter can be added without changing what is there. An entry is only what changes the game; talk gets its own table, watchers their own channel.
+- `supabase/old`: the first design. Do not set it up on any project. It stays only because its tests check match and auction rules that are still used.
 
-The database rules and the referee's scoring are tested (`tests/test_server.py`), but this has not been run against a live Supabase project. For the database test: `npm install --no-save @electric-sql/pglite`.
+Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` empty: the pages do not use the new rooms yet.
+
+Database tests: `npm install --no-save embedded-postgres@17.12.0-beta.19 @electric-sql/pglite`, then `python -m pytest -q tests/test_rooms.py tests/test_server.py tests/test_adda.py`.
 
 ## Backtest: IPL 2025 and 2026
 
@@ -259,7 +277,7 @@ python scripts/export_stats.py                               # rebuild public/st
 
 The chosen team stands on a 3D ground in batting order. You can switch team and toss, send on the Impact Player, watch the bowling plan bowled over by over, see a suggested field for any batter against any bowler, on a map and in 3D, open a player's numbers, rule out one player and see the full re-pick, and read the bowling plan, batter v bowler records and backtest.
 
-- It is a static page (HTML, CSS, JavaScript and a bundled copy of Three.js), so any static host can serve it. It loads nothing from other sites.
+- It is a static page (HTML, CSS, JavaScript and a bundled copy of Three.js), so any static host can serve it. Two things come from other sites: the forecast (see Live weather) and, in Auction Adda, a post whose Play button somebody presses. `privacy.html` tells visitors the same.
 - Every team sheet is solved in advance by the Python engine. The page itself never picks a player, and it covers one absence at a time.
 - "Why not him?" explains any player left out: the export re-solves the team with that player forced in, and the page shows what it costs and who makes way.
 - The address keeps the team, toss and ruled-out player (`?team=kkr&toss=bowl`), so a link opens the same sheet.
@@ -269,6 +287,21 @@ The chosen team stands on a 3D ground in batting order. You can switch team and 
 - "Plan the match" takes any two teams and either innings: which bowlers to attack or respect in their planned overs, and what a wicket costs at each stage, from full first innings since 2023. Records against kinds of bowling are shown as history only. Over 42,799 balls of IPL 2023-26 they had no link with later results (`scripts/check_types.py`, correlation 0.002), so no plan uses them.
 - 24 of the 249 players could not be matched to a Cricsheet ID, so they have no T20 record on the page.
 - Figures are generic poses based on each player's job, not likenesses. Without WebGL the page still works, minus the 3D ground.
+
+### Security headers
+
+`vercel.json` and `netlify.toml` send them; GitHub Pages cannot send headers. Vercel enforces the full content policy. On Netlify it only reports: a page that would break one of its rules says so in the browser's console and still works. A new outside address, or a change to the small theme script in the page heads, needs a change in both files too; `tests/test_site_headers.py` fails until they agree. The servers for playing with friends are not in it while that is paused.
+
+### Hosting on Vercel
+
+`vercel.json` holds the build command, the headers and the page addresses without `.html` (`/game`, `/auction-adda` and so on). The three functions are written once, in `netlify/functions`; the files in `api` hand them to Vercel. An unknown address gets `public/404.html`. Vercel does not run the tests itself, so it must build from this repository's `main`, which accepts only commits that passed them on GitHub.
+
+### Going back to an earlier version
+
+- **Vercel:** Deployments, open the menu of the previous production deployment, "Instant Rollback". The free plan can go back one deployment only, and after it new merges no longer go live until you promote a deployment.
+- **Netlify:** Deploys, choose the last good production deploy, "Publish deploy". No new build is needed. Then lock publishing, or the next merge replaces it.
+- **GitHub Pages:** open a pull request that reverts the merge (`git revert -m 1 <merge commit>`). It is published after the tests pass on `main`.
+- What people saved is in their own browsers and is not touched by either. Links to matches made by this version have the code after `#`; versions before it only read it after `?` and open the ordinary Play page.
 
 ## Coach briefing
 
@@ -308,7 +341,7 @@ A watch party for the real IPL auction. Code in `src/adda/`, its own page, nothi
 - `engine.js` and `meme.js` are the rules. A party is one ordered list of events; an authority checks each action and adds to the list, and every screen folds the same list. Predictions stay with the authority until they lock.
 - `score.js` works out points, receipts, moods, report cards and awards from that list. `lines.js` holds the roasts.
 - **Without Supabase** (`room.js`) the host's browser is the authority. The host's page has to stay open; actions wait and are sent again when it comes back. Actions are signed, everything is encrypted with a key made from the party code, and predictions are encrypted to the host alone. Two limits: a host with developer tools could read sealed predictions, and somebody removed from a party still knows its code, so start a new party to shut them out completely.
-- **With Supabase** (`cloud.js`) the edge function `adda` is the authority, so neither limit applies. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, turn on anonymous sign-ins, run the migrations and deploy the function.
+- **With Supabase** (`cloud.js`) the edge function `adda` is the authority, so neither limit applies. This first version is kept in `supabase/old` and must not be set up; see "Server for playing with friends".
 - **Sales** are typed in by the host, or come from a licensed feed through `netlify/functions/auction-live.mjs`. The rehearsal uses made-up players and is labelled on every screen.
 
 ### Meme Dugout

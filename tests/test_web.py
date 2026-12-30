@@ -86,6 +86,18 @@ def test_fonts_and_share_image_exist_once():
     assert 'property="og:image" content="https://' in page and (PUBLIC / "preview.jpg").exists()
 
 
+def test_every_page_carries_the_name_the_sign_and_the_menu():
+    pages = {p.name: p.read_text(encoding="utf-8") for p in ROOT.glob("*.html")}
+    assert len(pages) == 8 and all("Gully Cric" in re.search(r"<title>(.*?)</title>", t)[1] and 'href="/logo.svg"' in t for t in pages.values())
+    built = [f for f in PUBLIC.parent.joinpath("dist").rglob("*") if f.suffix in {".html", ".js", ".css", ".webmanifest"}]
+    assert built and not [f.name for f in built if re.search(r"\bGuly\b", f.read_text(encoding="utf-8"))]      # the name has two Ls
+    assert all('og:site_name" content="Gully Cric"' in t for t in pages.values()) and all((PUBLIC / f).exists() for f in ("logo.svg", "icon-192.png"))
+    shown = [*pages.values(), *(p.read_text(encoding="utf-8") for p in [*(ROOT / "src").rglob("*.js*"), *PUBLIC.glob("*.webmanifest")])]
+    assert not [t[:80] for t in shown if re.search(r"IPL AI Analyst|The Dugout\b", re.sub(r"/\*.*?\*/", "", t, flags=re.S))]
+    menu = re.search(r"const PAGES = (.*?);\n", (ROOT / "src/shared/Chrome.jsx").read_text(encoding="utf-8"))[1]
+    assert re.findall(r"\['\w+', '([^']+)'", menu) == ["Home", "Play", "IPL Analytics", "Community", "Auction Adda", "Leaderboard"]
+
+
 def test_nobody_is_in_two_squads():
     names = [p for team in DATA["teams"].values() for p in team["players"]]
     assert len(DATA["teams"]) == 10 and len(names) == len(set(names))
@@ -170,3 +182,14 @@ def test_photo_rules():
     for bad in (file(title="File:Wedding.jpg"), file(licence="Fair use"), file(licence="CC BY-NC 4.0"), file(artist="Unknown author"),
                 file(artist="Tata Ipl 2022"), file(cats=["Category:License review needed"]), {"title": "File:Asha Rao.jpg"}):
         assert problem(bad, ok)
+
+def test_name_tags_on_the_ground_move_apart_and_stay_near_their_players():
+    import subprocess
+    code = """globalThis.matchMedia = () => ({ matches: true, addEventListener() {} }); const { spread } = await import(%s);
+      const row = (...xs) => xs.map(([x, w, y = 50]) => ({ x, y, w, h: 40 })), done = (l, width) => { spread(l, width); return l.map(t => t.x); };
+      console.log(JSON.stringify([done(row([100, 60], [150, 90], [400, 60]), 800), done(row([100, 60], [150, 90, 200]), 800), done(row([40, 60], [90, 60], [400, 60]), 800), done(row([-300, 60], [-280, 60], [400, 60], [900, 60]), 800), done([], 800)]));""" % json.dumps((ENGINE / "stageController.js").as_uri())
+    r = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr[-1500:]
+    near, rows, edge, outside, none = json.loads(r.stdout)
+    assert near == [73, 150, 400] and rows == [100, 150] and none == []      # only the tag that touched another in its row moves
+    assert edge == [32, 90, 400] and outside == [-300, -280, 400, 900]      # none is pushed off the screen, and players outside the picture are left alone

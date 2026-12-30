@@ -1,5 +1,5 @@
 /* The server's side of a match: replays what is already in, then judges one new action with the same rules as everywhere else.
-   Used by supabase/functions/referee. No page or server code, so tests run it in Node. */
+   Used by supabase/old/referee. No page or server code, so tests run it in Node. */
 import * as C from './sim.js';
 import { createJudge, orderOf } from './judge.js';
 import { cards } from '../shared/record.js';

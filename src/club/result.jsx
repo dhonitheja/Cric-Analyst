@@ -29,7 +29,7 @@ function Result() {
             <Score m={m} shirts={box} />
             {sent && <p className="fine">This scorecard is what the sender&rsquo;s browser reported.</p>}
             <Share key={hash} m={m} box={box} />
-            <div className="btns"><a className="btn red" href={`game.html?mode=${m.mode}`}>Play a match like this</a><a className="btn line" href="community.html">Go to the Dugout</a></div>
+            <div className="btns"><a className="btn red" href={`game.html?mode=${m.mode}`}>Play a match like this</a><a className="btn line" href="community.html">Go to Community</a></div>
           </>
         ) : <div className="nothing"><TipsyAlone /><div><h1>No scorecard here</h1><p>The link may be cut short, or the match was played in another browser. Ask for the link again.</p><a className="btn" href="game.html">Play a match</a></div></div>}
       </main>
