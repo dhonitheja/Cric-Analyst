@@ -90,6 +90,7 @@ def test_strange_input_limits_and_a_deleted_account(r):
 def test_what_the_independent_review_found(r):
     v = r["review"]
     assert v["resale"] == ["no", "ok", "no", "ok", 1, True, 1000], "a correction cannot sell a player twice"
+    assert v["wishes"] == [True, 3, "csk"], "a double click is one, a wish changed back is not lost"
     assert v["pass"] == [20, 10, 0] and v["cheers"] == [True, True, 0], "limits, and no message or row for nothing"
     assert v["unseen"] == [True, False, True, True] and v["heir"] == [1, True, "This invitation has"]
     assert v["strange"] == ["no", "ok", "ok", "ok"] and v["texts"] == ["nothinghere", "half", "a \\u0000 stays, and \\ too 🔥"]

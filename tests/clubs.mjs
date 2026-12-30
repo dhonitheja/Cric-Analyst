@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { start } from '../dev/server.mjs';
-import { openRoom } from '../src/rooms/room.js';
+import { openRoom, single } from '../src/rooms/room.js';
 import { poster } from '../src/rooms/live.js';
 import { createClub, createParty, joinClub } from '../src/rooms/club.js';
 import * as hall from '../src/adda/engine.js';
@@ -159,6 +159,9 @@ const SCENES = {
     // One player, one sale, also through a correction: an old "unsold" record while they are on the stage again, and after they were sold
     await how({ k: 'room', name: 'Hall', purse: 1000, lock: 0, source: 'manual' }); await how({ k: 'me', name: 'Asha', team: 'mi' }); await how({ k: 'lot', player: P, base: 100 }); await how({ k: 'unsold' }); await how({ k: 'lot', player: P, base: 100 });
     o.resale = [await how({ k: 'fix', n: 1, team: 'mi', amount: 400 }), await how({ k: 'sold', team: 'csk', amount: 300 }), await how({ k: 'fix', n: 1, team: 'mi', amount: 400 }), await how({ k: 'fix', n: 2, team: 'csk', amount: 350 }), h.s.lots.filter(l => l.team).length, await till(() => left(h.s, 'csk') === 650), left(h.s, 'mi')];
+    // A double click is one action. A wish changed and changed back on a slow line is three, and the last one counts
+    const wish = single(b => h.send(b)), tip = team => wish({ k: 'tip', tip: { sold: true, team, price: 500 } }); await how({ k: 'lot', player: { name: 'B Two', role: 'bowl' }, base: 100 }); const from = h.seq; asha.faults.delay = 200;
+    const twice = [tip('csk'), tip('csk')], all = await Promise.all([...twice, tip('mi'), tip('csk')]); asha.faults.delay = 0; await how({ k: 'lock' }); await till(() => h.s.tips[3]); o.wishes = [twice[0] === twice[1], new Set(all.map(x => x.seq)).size, h.s.tips[3]?.[h.me]?.team]; await how({ k: 'cancel' });
     // Handing over again and again: nobody hears about what is so already, and there is a limit
     await dev.join(party.invite); const heard = async () => (await S.sql(`select count(*)::int n from realtime.messages where topic = 'room:' || (select topic from public.rooms where id = $1)`, [party.room]))[0].n, before = await heard(), pass = who => asha.call('pass_host', { in_room: party.room, person: who }), many = await Promise.all(Array.from({ length: 30 }, () => pass(h.me)));
     o.pass = [many.filter(x => x.ok).length, many.filter(x => x.why === 'slow').length, await heard() - before];

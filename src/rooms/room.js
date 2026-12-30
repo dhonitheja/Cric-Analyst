@@ -100,3 +100,12 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
     here: () => { want = true; turn = null; wish = Date.now() + fresh; return sync(); }, sync, close,
   };
 }
+/** The same thing again while it is still the newest on its way is a double click, not a second order: both get the one answer.
+    Only the newest: Chennai, Mumbai, Chennai is three wishes, and the last one counts. */
+export function single(send) {
+  let last = null;
+  return (b, quiet = false) => {
+    const key = typeof b === 'function' ? b : JSON.stringify(b); if (last?.key === key) return last.answer;
+    const mine = last = { key }; return mine.answer = send(b, quiet).finally(() => { if (last === mine) last = null; });
+  };
+}

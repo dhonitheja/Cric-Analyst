@@ -8,7 +8,8 @@ import { plain } from '../../../src/rooms/invite.js';
 import { LOTS } from './lots.js';
 
 const PLAYERS = new Map(Object.entries(LOTS).map(([id, [base, overseas]]) => [id, { id, base, p: { overseas: !!overseas } }]));
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, MOST = 3600, LITTLE = 700, FEW = ['me', 'club', 'hall', 'vote', 'react', 'del', 'match', 'match-off', 'enter', 'lot', 'bid', 'gone', 'chair', 'close-sale'];      // bytes of one entry. The table takes 4,000. These kinds are a few words, so nobody fills a club with them
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, MOST = 3600, LITTLE = 700, FEW = ['me', 'club', 'hall', 'vote', 'react', 'del', 'match', 'match-off', 'enter', 'lot', 'bid', 'gone', 'chair', 'auction', 'open-sale', 'close-sale'];      // bytes of one entry. The table takes 4,000. These kinds are a few words.
+// ponytail: one member can still fill a club in about five days, two million bytes a day. The captain can remove them. A share for each member would stop it
 /** Without what PostgreSQL cannot keep: the sign with number zero, and half of an emoji that was cut in two. */
 const sound = x => JSON.parse(JSON.stringify(x).replace(/(\\\\)|\\u(?:0000|d[89a-f][0-9a-f]{2})/g, (_, slash) => slash ?? ''));
 const GONE = 'You are not in this room any more.';

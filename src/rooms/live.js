@@ -37,8 +37,8 @@ const safe = async f => { try { return await f(await connect()); } catch (e) { c
     whose answer was lost: a room of mine that nobody has named or entered is the one. */
 const making = {}, lost = {};
 async function made(db, kind) {
-  const r = lost[kind] && (await myRooms(kind)).find(r => r.mine && !r.body.name && r.people === 1); lost[kind] = false;
-  const got = r && await newInvite(r.id); return got?.invite ? { room: r.id, invite: got.invite } : null;
+  const r = lost[kind] && (await myRooms(kind)).find(r => r.mine && !r.body.name && r.people === 1);
+  const got = r && await newInvite(r.id); lost[kind] = false; return got?.invite ? { room: r.id, invite: got.invite } : null;
 }
 export const create = (kind, name) => making[kind] ??= safe(async db => { const got = await made(db, kind) ?? await (kind === 'club' ? createClub : createParty)(db, person, { name }).catch(e => { lost[kind] = true; throw e; }); if (got.room) keepInvite(got.room, got.invite); return got; }).finally(() => { delete making[kind]; });
 export const join = (link, name) => safe(async db => { const got = await joinClub(db, person, { link, name }); if (got.room) leads(invitationFrom(link), got.room); return got; });
