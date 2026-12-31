@@ -99,14 +99,27 @@ def test_calls_open_for_everybody_when_they_close(r):
     assert s["half"] == [late, "ok", "no", "ok", "no"], "toss and eleven close 35 minutes before; of a mixed call only the open part counts, and one page opens them for all"
     assert s["tossOpen"] == ["csk", 11, 2, 0, ["toss", "xi"], False, 1], "the winner and the total are still hidden"
     assert s["open"] == [late, "ok", "no"] and s["all"] == ["csk", 180, "mi", 180, 0], "at the first ball the rest, and no copy stays behind"
-    assert s["big"] and s["own"] == "srh" and s["tooBig"] == "no" and s["bigOpen"] == ["ok", True, True, 4], "ten full elevens at once"
+    assert s["big"] and s["own"] == "srh" and s["tooBig"] == "no" and s["bigOpen"] == ["ok", True, 10, 4], "ten full elevens at once, and the call of somebody who has left"
 
 
 def test_a_match_that_was_called_or_has_started_is_not_played_again(r):
     s = r["sealed"]
-    assert s["first"] == "That match is not on the list." and s["stays"] == ["Somebody has called that match already, so it stays on the list.", "no"]
+    assert s["first"] == "That match is not on the list." and s["stays"] == ["Only the captain, or whoever added it, can take a match off.", "Those two teams are on the list already, on that day or the one beside it."]
+    assert s["slip"] == ["Somebody has called that match already. Only the captain can take it off now.", "ok", 0, "That match was taken off after somebody had called it, so it cannot come back with a later time.", "no", "ok", "The first calls have closed, so it stays on the list."]
+    assert s["share"] == ["You have added enough matches for now.", "ok"], "one member cannot use up the list for the others"
     assert s["played"] == ["no", "no"] and s["free"] == ["ok"] * 3 and s["gone"] == ["That match has started, so it stays on the list.", "no"]
     assert s["past"] == "That match has started already, so nobody can call it any more."
+
+
+def test_the_live_feed_and_a_match_somebody_typed_in():
+    """The same two teams put down for the day beside it are the same match, and the earlier of the two times closes the calls, as the server does."""
+    code = f"import * as P from {json.dumps((ROOT / 'src/community/predict.js').as_uri())};" + """
+      const H = 36e5, T = Date.parse('2027-04-05T10:00:00Z'), typed = (teams, starts) => ({ id: P.matchId(teams, starts), teams, starts, by: 'x' }), club = l => ({ matches: Object.fromEntries(l.map(m => [m.id, m])), outcomes: {}, opened: {}, called: {}, tips: {}, gone: {}, founder: 'x' }), live = [{ teams: ['csk', 'mi'], starts: T }];
+      const twin = P.matches(club([typed(['mi', 'csk'], T + 9 * H), typed(['gt', 'rr'], T)]), live), early = P.matches(club([typed(['csk', 'mi'], T - 8 * H)]), live)[0], late = P.matches(club([typed(['csk', 'mi'], T + 5 * H)]), live)[0];
+      console.log(JSON.stringify([twin.map(m => m.teams.join()).sort(), [early.starts === T, P.isOpen(early, 'win', T - 9 * H), P.isOpen(early, 'win', T - 7 * H)], [P.isOpen(late, 'win', T - H), P.isOpen(late, 'win', T + H)]]));"""
+    x = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=ROOT)
+    assert x.returncode == 0, x.stderr
+    assert json.loads(x.stdout) == [["csk,mi", "gt,rr"], [True, True, False], [True, False]]
 
 
 def test_a_very_long_party_can_always_be_finished(r):
@@ -131,7 +144,7 @@ def test_a_missing_captain_and_one_loud_network(r):
 
 def test_twenty_people_at_the_same_moment_all_get_through(r):
     x = r["rush"]
-    assert x["ok"] and x["once"] and x["slowest"] < 3000
+    assert x["ok"] and x["once"] and x["slowest"] < 2000
 
 
 def test_a_server_function_beside_the_database_that_does_not_answer():

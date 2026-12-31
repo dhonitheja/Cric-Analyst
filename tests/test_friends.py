@@ -11,7 +11,7 @@ from test_keyboard import CHROME
 def r(tmp_path_factory):
     if not (MODULES and CHROME):
         pytest.skip("needs embedded-postgres and Chrome")
-    x = subprocess.run(["node", ROOT / "tests/friends.mjs", MODULES.as_posix(), tmp_path_factory.mktemp("friends").as_posix(), CHROME], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=240)
+    x = subprocess.run(["node", ROOT / "tests/friends.mjs", MODULES.as_posix(), tmp_path_factory.mktemp("friends").as_posix(), CHROME], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=540)
     assert x.returncode == 0, x.stderr
     got = json.loads(next(line for line in x.stdout.splitlines() if line.startswith("{")))
     assert "failed" not in got and got["errors"] == [], got
@@ -39,7 +39,7 @@ def test_the_mock_auction_is_a_mode_of_its_own(r):
 
 
 def test_predictions_are_sealed_until_the_first_ball(r):
-    assert r["called"] == [False, False], "a friend sees that there is a call and not what it is, and the match cannot be removed any more"
+    assert r["called"] == [False, False], "the captain sees that there is a call and not what it is, and a friend cannot take the match off"
     assert r["mineStays"] and r["opened"], "my own call is there after a refresh, and at the first ball both see both"
 
 
@@ -47,3 +47,8 @@ def test_small_things_that_stood_in_the_way(r):
     assert r["early"] == "You are early" and r["letIn"], "a friend who comes before the hall has a name is told so, and goes on by itself"
     assert r["sideways"] == [[True] * 4] * 5, "a phone held sideways: the box to write in, Send, the last words, no scrolling sideways"
     assert r["newClubs"].count(1) >= 3 and set(r["newClubs"]) <= {1, "not made"}, "the page loaded again while the club was being made: its name is not lost"
+
+
+def test_a_very_long_hall_is_finished_in_a_real_browser(r):
+    assert r["lastWords"] == 2, "talk ends at 18,000 entries, and the page said before that the hall fills up"
+    assert r["longOpens"] < 30000, "the host opens all of it, sells one more player and ends the day"
