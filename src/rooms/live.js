@@ -64,7 +64,7 @@ export async function kindOf(room) { const { data, error } = await (await connec
 export function poster(db, room) {
   const failed = new Map();
   return async (request, body, tab) => {
-    const { data, error } = await db.functions.invoke(`act${ROOMS.region ? `?forceFunctionRegion=${ROOMS.region}` : ''}`, { body: { room, tab, request, body } }); if (data) return data;
+    const { data, error } = await db.functions.invoke(`act${ROOMS?.region ? `?forceFunctionRegion=${ROOMS.region}` : ''}`, { body: { room, tab, request, body } }); if (data) return data;
     const status = error?.context?.status, n = (failed.get(request) ?? 0) + 1;
     if (status >= 400 && status < 500 && ![401, 408, 429].includes(status)) return { how: 'no', why: 'That was not accepted.' };
     if (status >= 500) { failed.set(request, n); if (n > 5) return { how: 'no', why: 'The server had a problem with that. Try again later.' }; }      // the others behind it should not wait for ever
