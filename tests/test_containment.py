@@ -80,8 +80,25 @@ def test_there_is_only_one_way_out_and_it_is_shut():
     assert "PAUSED ? <Closed /> : <Adda />" in code["adda/main.jsx"] and "PAUSED ? <Closed /> : <CommunityApp />" in code["community/main.jsx"]
     assert re.search(r"enterMatch = useCallback\(match => \{\s*if \(PAUSED && !match\.solo\) return;", code["game/GameApp.jsx"])
     clouds = sorted(f for f, t in code.items() if "supabase-js" in t)
-    assert clouds == ["adda/cloud.js", "engine/cloud.js"]
+    assert clouds == ["adda/cloud.js", "engine/cloud.js", "rooms/live.js"]
+    new = clouds.pop()                                                            # the server's rooms have a switch of their own, and it is off
+    assert "export const ROOMS = null;" in code["shared/paused.js"] and code[new].count("createClient(") == 1 and "export const connect = () => (ROOMS ? opening ??=" in code[new] and "Promise.reject(new Error('paused'))" in code[new]
     assert all("const open = () => (PAUSED ? Promise.reject" in code[f] and code[f].count("createClient(") == 1 for f in clouds)
+
+
+def test_the_build_itself_refuses_to_publish_an_open_door(tmp_path):
+    """Vercel publishes what "npm run build" makes and runs no tests. So the build looks at the switches and at its own pages, and fails."""
+    scripts = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["scripts"]
+    assert scripts["postbuild"] == "node scripts/check_paused.mjs" and json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))["buildCommand"] == "npm run build"
+    good, page = (SRC / "shared/paused.js").read_text(encoding="utf-8"), "console.log('hello')"
+    (tmp_path / "src/shared").mkdir(parents=True), (tmp_path / "dist/assets").mkdir(parents=True)
+
+    def fit(switches, code):
+        (tmp_path / "src/shared/paused.js").write_text(switches, encoding="utf-8"), (tmp_path / "dist/assets/a.js").write_text(code, encoding="utf-8")
+        return subprocess.run(["node", ROOT / "scripts/check_paused.mjs", tmp_path], capture_output=True, timeout=30).returncode == 0
+    assert fit(good, page)
+    assert not fit(good.replace("PAUSED = true", "PAUSED = false"), page) and not fit(good.replace("ROOMS = null", "ROOMS = { url: 'x' }"), page)
+    assert not fit(good, "rpc('create_room')") and not fit(good, "'https://abcdefghijklmnopqrst.supabase.co'") and not fit(good, "'sb_secret_x'")
 
 
 @pytest.mark.parametrize("page,name,at", [

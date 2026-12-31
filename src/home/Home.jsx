@@ -15,7 +15,7 @@ import { Street } from './Street.jsx';
 
 const greeting = h => (h < 5 ? 'Still awake' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
 const MENU = [
-  ['quick', 'Two overs, three wickets. The house special.'], ['super', 'One over, two wickets, no time for tea.'], ['gully', 'Brick wickets, angry uncle, your own rules.'], ['series', 'First to two wins. Bring a grudge.'], ['nets', 'Just you and the bowling machine.'],
+  ['quick', 'Two overs, three wickets. The house special.'], ['super', 'One over, two wickets, no time for tea.'], ['series', 'First to two wins. Bring a grudge.'], ['nets', 'Just you and the bowling machine.'],
 ];
 
 const FRIENDS = [
@@ -104,6 +104,7 @@ export function Home() {
           <div className="chalk-in">
             <h2 id="chalk">On the menu</h2>
             <ul>
+              <li><a href="game.html?ground=gully"><b>Gully Days</b><i aria-hidden="true" /><span className="mono">2 ov, one lane</span><small>Brick wickets, a teal gate, your own gang.</small></a></li>
               {MENU.map(([k, about]) => <li key={k}><a href={`game.html?mode=${k}`}><b>{GAMES[k].name}</b><i aria-hidden="true" /><span className="mono">{GAMES[k].overs} ov, {GAMES[k].wickets} wkt</span><small>{about}</small></a></li>)}
               {FRIENDS.map(([to, name, what, about]) => <li key={to}><a href={to}><b>{name}</b><i aria-hidden="true" /><span className="mono">{PAUSED ? 'coming soon' : what}</span><small>{PAUSED ? 'Paused while we make the dressing room safer.' : about}</small></a></li>)}
               <li><a href="community.html#analyst"><b>Beat the Analyst</b><i aria-hidden="true" /><span className="mono">real decisions</span><small>You against the model that picks the team sheets.</small></a></li>

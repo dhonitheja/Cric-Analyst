@@ -1,18 +1,19 @@
-/* One room kept by the server, as one window sees it. Not used by any page yet: playing with friends is paused.
+/* One room kept by the server, as one window sees it.
    The server's list is the truth. A live message is only a hint that saves a question: if one is lost, doubled or late, the list still comes out right,
    because entries are numbered and the window asks for what is missing. Kinds of message it does not know are ignored, so new ones can be added.
 
    openRoom(db, room, on, options)
      db       a signed-in Supabase client
      on       entry(e): the next entry, each once and in order. state('live' | 'connecting' | 'elsewhere' | 'closed'). members(): somebody came or went.
+              info(what enter_room answered, how far the server's clock is ahead, how long the answer took). cheer(what, who)
      post     (request, body, tab) => { how }: hands an action to the server function for this kind of room. It throws when there was no answer.
    Returns send(body), which ends in { how, maybe }. maybe: it went out and nobody answered, so it may have counted: look at the list before offering it again. Also here() to play in this window after all, sync() and close(). */
-export const PAGE = 200;
+const PAGE = 200, WHOLE = 1000;      // entries asked for at once: few at first, more when the line is quick. The API gives no more than a thousand
 
 export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), retry = 1000, most = 30000, look = 5000, lookLive = 20000, patience = 10000, fresh = 15000 } = {}) {
   const later = new Map(), unsent = [];
   let last = 0, topic, channel, live = false, since = 0, shut = 0, openAt = 0;      // the list and the live channel
-  let want = true, turn = null, wish = Date.now() + fresh, mine = false, known, again = false, busy, timer, fails = 0, missed = 0, stopped = false, sending = false;      // want: to play in this window. turn: what the server said when this window looked. wish: how long that wish may push another window aside
+  let want = true, turn = null, wish = Date.now() + fresh, mine = false, known, again = false, busy, timer, fails = 0, missed = 0, crowd = 0, stopped = false, sending = false;      // want: to play in this window. turn: what the server said when this window looked. wish: how long that wish may push another window aside
 
   const pause = n => Math.min(most, retry * 2 ** (n - 1)) * (0.5 + Math.random() / 2);   // longer each time, and uneven, so that not everybody returns at the same moment
   /** On a half-dead line a request can hang for minutes. Everything here may be asked twice. */
@@ -26,7 +27,8 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
   function listen(to) {
     const old = channel, it = channel = db.channel(`room:${to}`, { config: { private: true } }), current = f => (...a) => { if (channel === it && !stopped) f(...a); }; topic = to; live = false;
     it.on('broadcast', { event: 'entry' }, current(({ payload }) => { take(payload); if (later.size) sync(); }))
-      .on('broadcast', { event: 'members' }, current(() => on.members?.()))
+      .on('broadcast', { event: 'members' }, current(() => { on.members?.(); sync(); }))
+      .on('broadcast', { event: 'cheer' }, current(({ payload }) => on.cheer?.(payload?.what, payload?.who)))
       .on('broadcast', { event: 'moved' }, current(() => { on.members?.(); sync(); }))
       .on('broadcast', { event: 'tab' }, current(({ payload }) => { if (payload?.who === me && payload.tab !== tab) sync(); }));      // the server knows who plays now; this message may be an old one
     const heard = current(s => {
@@ -42,10 +44,10 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
   }
 
   async function read() {
-    for (;;) {
-      const { data, error } = await soon(db.from('events').select('seq, who, at, body').eq('room', room).gt('seq', last).order('seq').limit(PAGE));
+    for (let page = PAGE; ;) {
+      const from = Date.now(), { data, error } = await soon(db.from('events').select('seq, who, at, body').eq('room', room).gt('seq', last).order('seq').limit(page));
       if (error) throw error; if (stopped) return;
-      data.forEach(take); if (data.length < PAGE) return;
+      data.forEach(take); if (data.length < page) return; if (Date.now() - from < 3000) page = Math.min(WHOLE, page * 2);
     }
   }
 
@@ -54,12 +56,12 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
     if (stopped) return busy; if (busy) { again = true; return busy; }
     clearTimeout(timer); again = false;
     return busy = (async () => {
-      const after = want ? turn : null;
+      const after = want ? turn : null, asked = Date.now();
       try {
         const { data, error } = await soon(db.rpc('enter_room', { in_room: room, this_tab: tab, after }));
         if (error || data.why === 'slow') throw error ?? new Error('slow'); if (stopped) return;
         if (data.why) { close(); return; }                                          // not a member any more, or the room is gone
-        known = true;
+        known = true; on.info?.(data, data.now - (asked + Date.now()) / 2, Date.now() - asked);
         if (data.mine) { mine = true; want = false; }
         else if (want && turn === null && (data.free || Date.now() < wish)) { turn = data.turn; again = true; }      // looked; now ask for the game
         else { if (after === turn) want = false; lose(); }                          // another window took over after that, or this one's wish is too old
@@ -79,7 +81,8 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
     try {
       while (unsent.length && mine && !stopped) {
         const a = unsent[0]; a.maybe = true; const got = await soon(post(a.request, a.body, tab)); a.maybe = false; missed = 0;
-        if (got.how === 'slow') { setTimeout(push, retry * 2); return; }
+        if (got.how === 'slow') { setTimeout(push, Math.min(retry * 3, retry * 0.5 * 2 ** crowd++) * (0.5 + Math.random() / 2)); return; }      // many write at once: again soon, then less often, and not all at the same moment
+        crowd = 0;
         if (got.how === 'elsewhere') { lose(); tell(); sync(); return; }
         if (unsent[0] === a) unsent.shift(); a.done(got); if (got.seq > last) sync();
       }
@@ -96,5 +99,14 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
   return {
     send: body => new Promise(done => { if (stopped || other()) return done({ how: stopped ? 'closed' : 'elsewhere', maybe: false }); unsent.push({ request: crypto.randomUUID(), body, done }); push(); }),
     here: () => { want = true; turn = null; wish = Date.now() + fresh; return sync(); }, sync, close,
+  };
+}
+/** The same thing again while it is still the newest on its way is a double click, not a second order: both get the one answer.
+    Only the newest: Chennai, Mumbai, Chennai is three wishes, and the last one counts. */
+export function single(send) {
+  let last = null;
+  return (b, quiet = false) => {
+    const key = typeof b === 'function' ? b : JSON.stringify(b); if (last?.key === key) return last.answer;
+    const mine = last = { key }; return mine.answer = send(b, quiet).finally(() => { if (last === mine) last = null; });
   };
 }

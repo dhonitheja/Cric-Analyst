@@ -208,7 +208,7 @@ def test_what_was_typed_while_the_host_was_away_arrives_once_even_after_a_refres
 
 def test_a_full_browser_keeps_the_newest_party_and_says_when_it_cannot():
     r = node(NET + """
-      const me = await who(), locks = browserLocks(), H = await hall(me, { locks }); for (let i = 0; i < 30; i++) await H.x.send({ k: 'purse', team: 'mi', amount: 1000 + i }); const out = { spare: 'adda:ABCDEF:good' in box }; room = size() + 60; await H.x.send({ k: 'purse', team: 'mi', amount: 9 });
+      const me = await who(), locks = browserLocks(), H = await hall(me, { locks }); for (let i = 0; i < 30; i++) await H.x.send({ k: 'purse', team: 'mi', amount: 1000 + i }); const out = { spare: 'adda:ABCDEF:good' in box }; room = size() + 60; await H.x.send({ k: 'purse', team: 'mi', amount: 9000 });
       out.newest = [saved().log.length === H.s.seq, 'adda:ABCDEF:good' in box, H.saving]; room = size() + 60; const had = saved().log.length; await sell(H, 'One'); await sell(H, 'Two'); out.full = [saved().log.length === had, H.saving, sold(H)];
       const two = open(me, true, { locks }); await until(() => two.st === 'other'); await two.x.takeOver(); await until(() => two.st === 'live'); out.handed = sold(two); room = Infinity; await sell(two, 'Three'); out.again = [two.saving, saved().log.filter(e => e.b.k === 'sold').length]; console.log(JSON.stringify(out)); process.exit(0);""")
     assert r == {"spare": True, "newest": [True, False, True], "full": [True, False, "One,Two"], "handed": "One,Two", "again": [True, 3]}
@@ -273,7 +273,7 @@ class Costly(Exception):
     pass
 
 
-@pytest.mark.xfail(strict=True, raises=Costly, reason="known: with half a second of delay the history is sent again while the first copy is on its way. Clubs and parties stay paused until a server hands it out")
+@pytest.mark.xfail(strict=True, raises=Costly, reason="known, in the old way through friends' browsers only: with half a second of delay the history is sent again while the first copy is on its way. That way stays shut. Clubs and parties are handed out by the server now, where the same test passes with two seconds of delay: test_clubs.py")
 def test_joining_over_a_slow_network_costs_at_most_two_copies():
     r = joining(500)
     assert all(ok for ok, _ in r.values()), r

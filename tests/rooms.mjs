@@ -12,18 +12,8 @@ const port = await new Promise(ok => { const s = net.createServer().listen(0, '1
 const server = new Embedded({ databaseDir: dir, user: 'postgres', password: 'local', port, persistent: false, initdbFlags: ['--encoding=UTF8', '--locale=C', '--no-sync'], postgresFlags: ['-c', 'max_connections=250', '-c', 'fsync=off'], onLog() {}, onError() {} });
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, uuid = () => crypto.randomUUID(), out = {};
 
-/* The parts of a Supabase project that the migration stands on, with its default rights: everything new in "public" is open until it is closed. */
-const STUBS = `
-  create schema auth; create table auth.users (id uuid primary key, is_anonymous boolean not null default true, created_at timestamptz not null default now()); create table auth.sessions (user_id uuid references auth.users (id) on delete cascade, updated_at timestamptz not null default now(), refreshed_at timestamp);
-  create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
-  create schema realtime; create table realtime.messages (id bigserial, topic text, extension text, event text, payload jsonb, private boolean); alter table realtime.messages enable row level security;
-  create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
-  create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as $$ insert into realtime.messages (topic, extension, event, payload, private) values (topic, 'broadcast', event, payload, private) $$;
-  create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]); create table storage.objects (id bigserial, bucket_id text, name text); alter table storage.objects enable row level security;
-  grant usage on schema public, auth, realtime, storage to anon, authenticated, service_role; grant execute on all functions in schema auth, realtime to public;
-  grant select, insert on realtime.messages to authenticated; grant select, insert, update, delete on storage.objects to authenticated; grant usage on all sequences in schema realtime, storage to authenticated;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role; alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-  insert into auth.users (id) select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid from generate_series(1, 200) n;`;
+const STUBS = `${fs.readFileSync(`${root_}/dev/stubs.sql`, 'utf8')}
+  insert into auth.users (id) select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid from generate_series(1, 200) n;`;       // the parts of a Supabase project that the migration stands on, and 200 guests
 
 const connect = async database => { const c = new pg.Client({ host: '127.0.0.1', port, user: 'postgres', password: 'local', database }); c.on('error', () => {}); await c.connect(); return c; };
 /** A database of its own for each scenario, and people in it. as(n) is guest n's own connection, as the site's API would open it. */
@@ -195,7 +185,8 @@ try {
     scenario('later', async ({ q, one, make, join, call, add, seats, enter }) => {
       const r = {}, { room, invite } = await make(1, 'match'); await join(2, invite); await add(1, room, 1); const before = await enter(1, room);
       await q(fs.readFileSync(`${root_}/tests/rooms_later.sql`, 'utf8')); await q(`insert into watchers select $1, ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'Fan' from generate_series(50, 80) n`, [room]);
-      r.same = JSON.stringify(await enter(1, room)) === JSON.stringify(before); r.next = (await add(2, room, 2)).how; r.fanReads = await call(50, 'select count(*)::int from events'); r.fanActs = [(await add(50, room, 3)).how, (await enter(50, room)).why, (await join(50, invite)).why];
+      const still = x => JSON.stringify({ ...x, now: 0 }); r.same = still(await enter(1, room)) === still(before);      // the server's clock goes on
+      r.next = (await add(2, room, 2)).how; r.fanReads = await call(50, 'select count(*)::int from events'); r.fanActs = [(await add(50, room, 3)).how, (await enter(50, room)).why, (await join(50, invite)).why];
       r.cheer = [(await call(50, `select react($1, 'fire')`, [room])).ok, (await call(1, `select say($1, 'Is that all?')`, [room])).ok, (await call(90, `select react($1, 'fire')`, [room])).why, (await call(90, `select say($1, 'hi')`, [room])).why]; r.banter = [await call(51, 'select count(*)::int from banter'), await call(2, 'select count(*)::int from banter'), await call(90, 'select count(*)::int from banter')];
       r.untouched = [await one('select last_seq from rooms'), await seats(room), (await add(1, room, 3)).how]; const [t, st] = Object.values((await q('select topic, stand from rooms'))[0]), hear = async (n, c) => { await call(n, `select set_config('realtime.topic', $1, false)`, [c]); return call(n, 'select count(*)::int from realtime.messages') };
       r.hear = [await hear(50, `stand:${st}`) > 0, await hear(50, `room:${t}`), await hear(90, `stand:${st}`), await hear(1, `room:${t}`) > 0]; r.said = (await q(`select distinct event from realtime.messages where topic like 'stand:%' order by 1`)).map(x => x.event); await q('delete from rooms'); r.gone = +await one('select (select count(*) from watchers) + (select count(*) from banter)'); return r;
@@ -205,6 +196,15 @@ try {
       const { invite } = await make(1, 'match'), undo = fs.readFileSync(`${root_}/supabase/undo.sql`, 'utf8'), db = await connect('undo'); await join(2, invite); await q(`insert into storage.objects (bucket_id, name) values ('rooms', 'x/1.jpg')`);
       const kept = await db.query(undo).then(() => 'gone', e => e.message); await db.query('rollback'); const still = +await one('select count(*) from rooms'); await q(`update storage.objects set bucket_id = 'other'`); await db.query(undo); const left = await things(db);
       await db.query(fs.readFileSync(file, 'utf8')); await db.end(); return { kept: /still pictures/.test(kept), still, extra: left.filter(x => !bare.includes(x)), missing: bare.filter(x => !left.includes(x)), again: (await join(2, (await make(1, 'match')).invite)).seat };
+    }),
+    // supabase/unseal.sql takes back the third step alone: every definition, right and row is as the first two left it
+    scenario('unseal', async () => {
+      const steps = fs.readdirSync(`${root_}/supabase/migrations`).sort().map(f => fs.readFileSync(`${root_}/supabase/migrations/${f}`, 'utf8')), back = fs.readFileSync(`${root_}/supabase/unseal.sql`, 'utf8'); await root.query('create database two_steps'); const db = await connect('two_steps'); await db.query(STUBS);
+      const all = async () => (await db.query(`select 'function ' || p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text, '') x from pg_proc p where pronamespace::regnamespace::text in ('public', 'private') union all select 'column ' || attrelid::regclass::text || attname || atttypid::regtype || attnotnull || coalesce(attacl::text, '') from pg_attribute join pg_class c on c.oid = attrelid where relnamespace::regnamespace::text in ('public', 'private') and attnum > 0 and not attisdropped
+        union all select 'rule ' || conrelid::regclass::text || conname || pg_get_constraintdef(oid) from pg_constraint where connamespace::regnamespace::text in ('public', 'private') order by 1`)).rows.map(x => x.x), look = async () => [...await things(db), ...await all()], rows = async () => (await db.query(`select (select json_agg(r)::text from public.rooms r) || (select json_agg(m)::text from public.members m) || (select json_agg(i)::text from public.invites i) || (select json_agg(k)::text from private.kinds k) x`)).rows[0].x;
+      await db.query(steps[0]); await db.query(steps[1]); await db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify({ sub: id(1) })]); const { room } = (await db.query(`select public.create_room('club', 'Asha') x`)).rows[0].x, was = await look(), had = await rows(), early = await db.query(back).catch(e => e.message); await db.query('rollback');
+      await db.query(steps[2]); await db.query(`insert into public.calls values ($1, 'x', $2, '{}')`, [room, id(1)]); const changed = (await look()).filter(x => !was.includes(x)).length; await db.query(back); const now = await look(), same = await rows() === had; await db.query(steps[2]); await db.end();
+      return { early, changed: changed > 5, extra: now.filter(x => !was.includes(x)), missing: was.filter(x => !now.includes(x)), same };
     }),
     // the owner's script for the real test project, against the few addresses of a project that it uses
     scenario('script', async ({ q, call }) => {
@@ -221,14 +221,15 @@ try {
         if (path.startsWith('/rest/v1/members') && path.includes('seat=')) return [200, await call(n, "select json_agg(json_build_object('seat', seat)) from members where room = $1 and seat is not null", [room])];
         if (path.startsWith('/rest/v1/rooms') && method === 'DELETE' && admin) { await call(0, 'delete from rooms where id = $1', [room], 'service_role'); return [204]; }
         if (path === '/auth/v1/signup') return [400, { error_code: 'captcha_failed' }]; if (path === '/functions/v1/tidy') return [401, {}];
-        const [, name, column] = /^\/rest\/v1\/(?:rpc\/)?(\w+)(?:\?select=(\w+))?/.exec(path), args = { enter_room: ['in_room', 'this_tab'], add_event: ['in_room', 'person', 'from_tab', 'action', 'at_seq', 'what'], create_room: ['what_kind', 'my_name'] }[name] ?? [];
+        const more = /seq=gt\.(\d+)/.exec(path); if (path.startsWith('/rest/v1/events') && more) return [200, await call(n, `select coalesce(json_agg(t order by seq), '[]') from (select seq, who, at, body from events where room = $1 and seq > $2) t`, [room, more[1]])];
+        const [, name, column] = /^\/rest\/v1\/(?:rpc\/)?(\w+)(?:\?select=(\w+))?/.exec(path), args = path.includes('/rpc/') ? Object.keys(body ?? {}) : [];
         const sql = path.includes('/rpc/') ? `select to_json(${name}(${args.map((a, i) => `${a} => $${i + 1}`)}))` : method === 'POST' ? `insert into ${name} (room, seq, who, request, body) values ('${body.room}', 1, '${body.who}', '${body.request}', '{}')` : `select coalesce(json_agg(${column ? `t.${column}` : 't'}), '[]') from ${name} t${room ? ` where ${name === 'rooms' ? 'id' : 'room'} = '${room}'` : ''}`;
-        const got = await call(n, sql, args.map(a => body[a]), n ? undefined : 'anon'); return typeof got !== 'string' ? [200, got] : [got.startsWith('no: permission denied') ? 403 : 500, { got }];
+        const got = await call(n, sql, args.map(a => body[a]), n ? undefined : admin ? 'service_role' : 'anon'); return typeof got !== 'string' ? [200, got] : [got.startsWith('no: permission denied') ? 403 : 500, { got }];
       };
       const fake = http.createServer(async (req, res) => { let text = ''; for await (const c of req) text += c; const [code, body] = await answer(req.method, req.url, req.headers.apikey, req.headers.authorization?.slice(7), text ? JSON.parse(text) : null); res.writeHead(code, { 'retry-after': '1' }).end(body === undefined ? '' : JSON.stringify(body)); });
-      await new Promise(ok => fake.listen(0, '127.0.0.1', ok)); const go = ref => new Promise(ok => { const c = spawn(process.execPath, [script, ref], { env: { ...process.env, SUPABASE_URL: `http://127.0.0.1:${fake.address().port}`, SUPABASE_PUBLISHABLE_KEY: 'open', SUPABASE_SECRET_KEY: 'secret', SEATS_ONLY: '1' } }); let said = ''; c.stdout.on('data', d => { said += d; }); c.stderr.on('data', d => { said += d; }); c.on('close', code => ok([code, said])); });
-      const wrong = await go('production'), [code, said] = await go('127'); fake.close();
-      return { wrong: [wrong[0], /Name the test project/.test(wrong[1])], code, said, waited: refused, left: (await q('select (select count(*) from rooms)::int + (select count(*) from auth.users where id between $1 and $2)::int as n', [id(100), id(150)]))[0].n };
+      await new Promise(ok => fake.listen(0, '127.0.0.1', ok)); const go = (key, ...words) => new Promise(ok => { const c = spawn(process.execPath, [script, ...words], { env: { ...process.env, SUPABASE_URL: `http://127.0.0.1:${fake.address().port}`, SUPABASE_PUBLISHABLE_KEY: 'open', SUPABASE_SECRET_KEY: key, SEATS_ONLY: '1' } }); let said = ''; c.stdout.on('data', d => { said += d; }); c.stderr.on('data', d => { said += d; }); c.on('close', code => ok([code, said])); });
+      const wrong = await go('secret', 'production'), mixed = await go('sb_publishable_x', '127'), typo = await go('secret', '127', 'rooms\\'), [code, said] = await go('secret', '127'), brief = await go('secret', '127', 'rooms'); fake.close();
+      return { brief, wrong: [wrong[0], /Name the test project/.test(wrong[1]), mixed[0], /holds the publishable key/.test(mixed[1]), typo[0], /only word allowed/.test(typo[1])], code, said, waited: refused, left: (await q('select (select count(*) from rooms)::int + (select count(*) from auth.users where id between $1 and $2)::int as n', [id(100), id(162)]))[0].n };
     }),
   ]);
   console.log(JSON.stringify(out));

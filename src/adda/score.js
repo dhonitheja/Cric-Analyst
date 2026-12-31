@@ -2,7 +2,7 @@
    Nothing is kept here: correct a sale and every number follows. No page code, so tests run it in Node. */
 import { roleOf } from '../analyst/helpers.js';
 import { strength } from '../community/auction.js';
-import { MOODS, REACTIONS, TEAMS, VOTED, samePlayer } from './engine.js';
+import { MOODS, REACTIONS, TEAMS, VOTED, left, purseAt, samePlayer, spent } from './engine.js';
 import { memeAwards } from './meme.js';
 
 export const POINTS = { team: 10, sold: 5, exact: 25, close: 15, over: 5, top: 20 };
@@ -67,9 +67,7 @@ export function collapse(s) {
 export const BAD = Object.keys(MOODS).filter(k => MOODS[k][2] < 0);
 
 /* ---------- franchises ---------- */
-export const spent = (s, team) => sum(s.lots.filter(l => l.team === team), l => l.price);
-export const purseAt = (s, team) => s.purses[team] ?? s.purse;
-export const left = (s, team) => (purseAt(s, team) ? purseAt(s, team) - spent(s, team) : null);
+export { left, purseAt, spent };
 const KIND = p => (p.keeper ? 'keep' : /all/i.test(roleOf(p)) ? 'all' : p.bowls ? 'bowl' : 'bat');
 /** One franchise's report card. data and pool are the site's own ratings (see pool() in community/auction.js); without them the strengths are left out. */
 export function report(s, team, data, pool) {

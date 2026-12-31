@@ -26,7 +26,8 @@ function Next({ books, send }) {
     </form>
   );
 }
-function Bidding({ s, send }) {
+function Bidding({ s, send: out }) {
+  const on = useRef({}), send = async b => { if (on.current[b.k]) return; on.current[b.k] = true; try { await out(b); } finally { delete on.current[b.k]; } };      // a second press of the same button is not a mistake to shout about
   const L = s.lot, [team, setTeam] = useState(L.team), [amount, setAmount] = useState(String((L.bid || L.base) / 100)), lakh = toLakh(amount), room = team ? left(s, team) : null;
   useEffect(() => { if (L.bid) { setAmount(String(L.bid / 100)); setTeam(L.team); } }, [L.bid, L.team]);
   const add = n => setAmount(String((lakh + n) / 100));
@@ -64,8 +65,9 @@ function Feed({ s, send }) {
   return <p role="status">{say}</p>;
 }
 /** The lock countdown runs out on the host's page, which then publishes everybody's predictions. */
-export function useAutoLock(s, boss, ahead, send) {
-  useEffect(() => { const L = s.lot; if (!boss || !L?.locks || L.locked) return; const t = setTimeout(() => send({ k: 'lock' }), Math.max(0, L.locks - Date.now() - ahead) + 60); return () => clearTimeout(t); }, [s.lot?.n, s.lot?.locked, boss, ahead, send]);
+/** all: on the server's list anybody's page may open the predictions once the time is up. The host's goes first; the others step in when it is gone. */
+export function useAutoLock(s, boss, ahead, send, all = false) {
+  useEffect(() => { const L = s.lot; if (!(boss || all) || !L?.locks || L.locked) return; const t = setTimeout(() => send({ k: 'lock' }, true), Math.max(0, L.locks - Date.now() - ahead) + (all ? 250 : 60) + (boss ? 0 : 1500 + Math.random() * 4000)); return () => clearTimeout(t); }, [s.lot?.n, s.lot?.locked, boss, ahead, send, all]);
 }
 export function Desk({ s, books, send }) {
   const [more, setMore] = useState(false), [purse, setPurse] = useState(''), [team, setTeam] = useState('mi'), room = part => send({ k: 'room', name: s.name, source: s.source, purse: s.purse, squads: s.squads, lock: s.lock, ...part });

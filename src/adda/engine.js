@@ -18,13 +18,17 @@ export const MOODS = {
 export const CLAIMS = { max: 'is not worth more than', never: 'will never be bought by', change: 'I change teams if he goes to', unsold: 'will go unsold', sure: 'is definitely going to' };
 export const CHEERS = ['🔥', '😂', '👏', '😭', '🤡', '💰', '🍿', '🔨'];
 export const VOTED = { troll: 'Professional Troller', voice: 'Best Commentator', delusion: 'Most Delusional Fan' };
-export const LIMIT = { people: 20, events: 6000, text: 600, name: 18, room: 40, words: 140, price: 10000, purse: 40000 };
+export const LIMIT = { people: 20, events: 20000, desk: 2000, bytes: 5e6, text: 600, name: 18, room: 40, words: 140, price: 10000, purse: 40000 };
 export const LOCKS = [0, 30, 60, 90];
 
 const clean = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : ''), has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 export const price = v => (Number.isInteger(v) && v > 0 && v <= LIMIT.price ? v : null);          // in lakh: 100 lakh is a crore
 export const purseOk = v => Number.isInteger(v) && v >= 0 && v <= LIMIT.purse;
 const whole = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
+export const spent = (s, team) => s.lots.reduce((n, l) => (l.team === team ? n + l.price : n), 0);
+export const purseAt = (s, team) => s.purses[team] ?? s.purse;
+/** What a franchise can still pay, or null when no purse is kept for it. */
+export const left = (s, team) => (purseAt(s, team) ? purseAt(s, team) - spent(s, team) : null);
 /** The same person, however the name was typed. */
 export const keyOf = p => (p?.id ? `#${p.id}` : (p?.name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
 export const samePlayer = (a, b) => !!a && !!b && (keyOf(a) === keyOf(b) || keyOf({ name: a.name }) === keyOf({ name: b.name }));
@@ -48,17 +52,19 @@ const FITS = {
   say: (s, b) => words(b.text, LIMIT.text) && maybe(b.receipt), del: (s, b) => num(b.id), flag: (s, b) => num(b.id),
   pause: (s, b, boss) => boss && yes(b.on), end: (s, b, boss) => boss && yes(b.on), purse: (s, b, boss) => boss && has(TEAMS, b.team) && purseOk(b.amount),
   lot: (s, b, boss) => boss && !s.lot && known(b.player) && !!price(b.base) && num(b.line), cancel: (s, b, boss) => boss && !!s.lot,
-  bid: (s, b, boss) => boss && !!s.lot && !!price(b.amount) && has(TEAMS, b.team), in: s => !!s.lot, open: (s, b, boss) => boss && s.lot?.n === b.n && tipsFit(b.tips),
+  bid: (s, b, boss) => boss && !!s.lot && !!price(b.amount) && has(TEAMS, b.team), in: s => !!s.lot, open: (s, b, boss, e) => (boss || locked(s.lot, e.at)) && s.lot?.n === b.n && tipsFit(b.tips),
   sold: (s, b, boss) => boss && !!s.lot && !!price(b.amount) && has(TEAMS, b.team), unsold: (s, b, boss) => boss && !!s.lot,
   fix: (s, b, boss) => boss && num(b.n) && (b.team === '' || (has(TEAMS, b.team) && !!price(b.amount))), drop: (s, b, boss) => boss && num(b.n),
   react: (s, b) => num(b.n) && (b.key === '' || has(REACTIONS, b.key)), mood: (s, b) => has(MOODS, b.mood), top: (s, b) => known(b.player), vote: (s, b) => has(VOTED, b.award) && has(s.people, b.who),
   claim: (s, b) => has(CLAIMS, b.kind) && known(b.player) && side(b.team) && num(b.max) && words(b.words, LIMIT.words),
 };
-/** Whether an event belongs in this room as it stands now. The same answer in every browser. */
+/** Whether an event belongs in this room as it stands now. The same answer in every browser.
+    host: only on a list kept by the server, which wrote down whether the sender was the host at that moment. */
 export function fits(s, e) {
   if (!readable(e)) return false;
   const { by, b } = e; if (b.k !== 'room' && b.k !== 'me' && !has(s.people, by)) return false;
-  return has(FITS, b.k) ? FITS[b.k](s, b, by === s.host) : memeFits(s, b, by === s.host);
+  const boss = e.host ?? by === s.host;
+  return has(FITS, b.k) ? FITS[b.k](s, b, boss, e) : memeFits(s, b, boss);
 }
 /** The room after one event. One that does not fit takes its number in the list and changes nothing else, so every browser stays in step. */
 export const step = (s, e) => (fits(s, e) ? act(s, e) : { ...s, seq: Number.isInteger(e?.seq) ? e.seq : s.seq + 1 });
@@ -94,9 +100,14 @@ export function act(s, e) {
   }
 }
 export const fold = (events, from = START) => events.reduce(step, from);
+/** The room as the server's seats have it: who left, who was removed and who is the host. who: {host, seated, banned}. */
+export const attend = (s, { host, seated, banned = [] }) => ({ ...s, host, banned, people: Object.fromEntries(Object.entries(s.people).map(([id, p]) => [id, { ...p, left: !seated.includes(id) }])) });
 export const locked = (lot, at) => !lot || lot.locked || (lot.locks > 0 && at >= lot.locks);
 
 const HOST = ['room', 'kick', 'mute', 'pause', 'end', 'purse', 'lot', 'cancel', 'bid', 'lock', 'sold', 'unsold', 'fix', 'drop', 'battle'];
+/* A long party can always be finished. The last LIMIT.desk places on the list are kept for the auction itself, and what ends a sale or the day has no limit here.
+   The database keeps space in the same way: private.desk in supabase/migrations. */
+const DESK = HOST.filter(k => !['kick', 'battle'].includes(k)), ENDS = ['lock', 'cancel', 'sold', 'unsold'];
 /** How often one person may do things: [how many, in how many milliseconds]. */
 const RATE = { say: [6, 1e4], claim: [4, 3e4], meme: [5, 3e4], mtalk: [6, 1e4], mshare: [3, 1e4], mood: [4, 1e4], other: [25, 1e4] };
 export const SLOW = 'Slow down a little.';
@@ -107,7 +118,8 @@ export const newSecret = () => ({ tips: {}, rate: {} });
 export function authority(s, secret, { by, at, b }) {
   const no = why => ({ no: why }), ok = (...list) => ({ events: list.map(x => ({ by, at, b: x })) }), me = s.people[by], boss = by === s.host, k = b?.k;
   if (typeof k !== 'string' || typeof by !== 'string' || !by) return no('That was not understood.');
-  if (s.seq >= LIMIT.events) return no('This party is full of history. Start a new one.');
+  const ends = ENDS.includes(k) || (k === 'end' && b.on === true), kept = (boss && DESK.includes(k)) || (k === 'me' && !me);
+  if (!ends && s.seq >= LIMIT.events - (kept ? 0 : LIMIT.desk)) return no(kept ? 'This hall is full. Finish this player, end the day and open a new hall.' : 'This hall is full. The host can still finish the auction, and you can watch.');
   if (s.banned.includes(by)) return no('The host removed you from this party.');
   if (!boss || !HOST.includes(k)) {                                    // the host's desk is never slowed down
     const kind = has(RATE, k) ? k : 'other', [most, span] = RATE[kind], slot = `${by}/${kind}`, recent = (secret.rate[slot] ?? []).filter(t => Math.abs(at - t) < span);
@@ -118,7 +130,8 @@ export function authority(s, secret, { by, at, b }) {
     if (s.host && !boss) return no('Only the host can change the room.');
     const name = clean(b.name, LIMIT.room); if (!name) return no('The room needs a name.');
     const source = ['manual', 'demo', 'live'].includes(b.source) ? b.source : 'manual';
-    if (s.seq && source !== s.source && (source === 'demo' || s.source === 'demo')) return no('A demonstration stays a demonstration.');
+    if (s.name && source !== s.source && (source === 'demo' || s.source === 'demo')) return no('A demonstration stays a demonstration.');
+    const over = b.purse && Object.keys(TEAMS).find(t => !(t in s.purses) && spent(s, t) > b.purse); if (over) return no(`${TEAMS[over]} have already spent ${spent(s, over) / 100} crore.`);
     return ok({ k, name, source, purse: purseOk(b.purse) ? b.purse : 0, squads: b.squads === true, lock: LOCKS.includes(b.lock) ? b.lock : 0 });
   }
   if (k === 'me') {
@@ -128,15 +141,16 @@ export function authority(s, secret, { by, at, b }) {
     return ok({ k, name, team: has(TEAMS, b.team) ? b.team : '', look: whole(b.look, 3), number: whole(b.number, 999), face: whole(b.face, 7), noRoast: b.noRoast === true });
   }
   if (!me) return no('Join the party first.');
-  if (HOST.includes(k) && !boss) return no('Only the host can do that.');
-  const L = s.lot, done = n => s.lots.find(l => l.n === n), team = has(TEAMS, b.team) ? b.team : '';
+  const L = s.lot; if (HOST.includes(k) && !boss && !(k === 'lock' && L && locked(L, at))) return no('Only the host can do that.');      // once the time is up, anybody's page may open the predictions
+  const done = n => s.lots.find(l => l.n === n), team = has(TEAMS, b.team) ? b.team : '';
+  const poor = (amount, room) => (room !== null && amount > room ? no(`${TEAMS[team]} have ${Math.max(0, room) / 100} crore left. Check the price, or correct the purse first.`) : null);
   const opened = () => (L && !L.locked ? [{ k: 'open', n: L.n, tips: secret.tips[L.n] ?? {} }] : []);
   switch (k) {
     case 'leave': return ok({ k });
     case 'kick': return has(s.people, b.who) && b.who !== by ? ok({ k, who: b.who }) : no('Nobody to remove.');
     case 'mute': return has(s.people, b.who) && b.who !== by ? ok({ k, who: b.who, on: b.on === true }) : no('Nobody to mute.');
     case 'pause': case 'end': return k === 'end' && b.on === true && L ? no('Finish or cancel this player first.') : ok({ k, on: b.on === true });
-    case 'purse': return team && purseOk(b.amount) ? ok({ k, team, amount: b.amount }) : no('Enter a purse in crore.');
+    case 'purse': return !team || !purseOk(b.amount) ? no('Enter a purse in crore.') : b.amount && b.amount < spent(s, team) ? no(`${TEAMS[team]} have already spent ${spent(s, team) / 100} crore.`) : ok({ k, team, amount: b.amount });
     case 'say': {
       if (me.muted) return no('The host has muted you.');
       const text = clean(b.text, LIMIT.text), receipt = Number.isInteger(b.receipt) && s.claims.some(c => c.id === b.receipt) ? b.receipt : 0;
@@ -147,7 +161,7 @@ export function authority(s, secret, { by, at, b }) {
     case 'mood': return has(MOODS, b.mood) && me.moods.at(-1)?.mood !== b.mood ? ok({ k, mood: b.mood }) : no('That is already your mood.');
     case 'vote': return has(VOTED, b.award) && has(s.people, b.who) && b.who !== by ? ok({ k, award: b.award, who: b.who }) : no('Vote for somebody else.');
     case 'react': return done(b.n) && (b.key === '' || has(REACTIONS, b.key)) ? ok({ k, n: b.n, key: b.key }) : no('That sale is not here.');
-    case 'fix': return !done(b.n) ? no('That sale is not here.') : !team ? ok({ k, n: b.n, team: '', amount: 0 }) : price(b.amount) ? ok({ k, n: b.n, team, amount: b.amount }) : no('Enter the price in crore.');
+    case 'fix': return !done(b.n) ? no('That sale is not here.') : team && (samePlayer(L?.player, done(b.n).player) || s.lots.some(l => l.n !== b.n && l.team && samePlayer(l.player, done(b.n).player))) ? no(`${done(b.n).player.name} is on the stage or sold in another record. Settle that one first.`) : !team ? ok({ k, n: b.n, team: '', amount: 0 }) : !price(b.amount) ? no('Enter the price in crore.') : poor(b.amount, left(s, team) === null ? null : left(s, team) + (done(b.n).team === team ? done(b.n).price : 0)) ?? ok({ k, n: b.n, team, amount: b.amount });
     case 'drop': return done(b.n) ? ok({ k, n: b.n }) : no('That sale is not here.');
     default: { const got = memeRules(s, { by, at, b, me, boss, teams: TEAMS, ok, no }); if (got) return got; }
   }
@@ -163,7 +177,7 @@ export function authority(s, secret, { by, at, b }) {
   }
   if (k === 'lot') {
     const p = player(b.player); if (L) return no('Finish or cancel the current player first.'); if (s.paused) return no('The party is paused.');
-    if (!p) return no('Choose a player.'); if (!price(b.base)) return no('Enter the base price.');
+    if (!p) return no('Choose a player.'); if (s.lots.some(l => l.team && samePlayer(l.player, p))) return no(`${p.name} is already sold. Correct that sale instead.`); if (!price(b.base)) return no('Enter the base price.');
     return ok({ k, player: p, base: b.base, line: price(b.line) ?? 0 });
   }
   if (!L) return no('No player is on the stage.');
@@ -180,8 +194,8 @@ export function authority(s, secret, { by, at, b }) {
   }
   if (k === 'lock') return L.locked ? no('Already locked.') : ok(...opened());
   if (s.paused) return no('The party is paused.');
-  if (k === 'bid') return !price(b.amount) || b.amount < L.base ? no('The bid must be at least the base price.') : !team ? no('Choose the leading franchise.') : ok({ k, amount: b.amount, team });
-  if (k === 'sold') return !price(b.amount) || b.amount < L.base ? no('The price must be at least the base price.') : !team ? no('Choose who bought the player.') : ok(...opened(), { k, amount: b.amount, team });
+  if (k === 'bid') return !price(b.amount) || b.amount < L.base ? no('The bid must be at least the base price.') : !team ? no('Choose the leading franchise.') : poor(b.amount, left(s, team)) ?? ok({ k, amount: b.amount, team });
+  if (k === 'sold') return !price(b.amount) || b.amount < L.base ? no('The price must be at least the base price.') : !team ? no('Choose who bought the player.') : poor(b.amount, left(s, team)) ?? ok(...opened(), { k, amount: b.amount, team });
   if (k === 'unsold') return ok(...opened(), { k });
   return no('That was not understood.');
 }

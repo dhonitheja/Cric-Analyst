@@ -149,7 +149,7 @@ function Tray({ team, onStick, onClose }) {
   );
 }
 
-function Message({ m, me, who, room, data, photos, day, send, onPlay, onHide }) {
+function Message({ m, me, who, room, data, photos, day, send, onPlay, onHide, captain }) {
   const mine = m.by === me, end = room.kind === 'match' ? ['left', 'right'][room.teams.indexOf(who.team)] ?? 'middle' : mine ? 'right' : 'left';   // in a match room people sit at their own team's end
   const across = room.kind === 'match' && m.poll?.options.length === 2, vote = option => send({ k: 'vote', room: room.id, id: m.id, option });
   const colors = m.poll?.options.map((o, i) => TEAM_SHIRT[TEAMS.find(t => SHORT[t] === o)] ?? TEAM_SHIRT[room.teams[i]] ?? '#c53524');
@@ -163,7 +163,7 @@ function Message({ m, me, who, room, data, photos, day, send, onPlay, onHide }) 
         {m.poll && (across ? <Tug poll={m.poll} me={me} colors={colors} onVote={vote} /> : <Poll poll={m.poll} me={me} onVote={vote} />)}
         <div className="tools">
           {REACTIONS.map(e => { const n = m.reactions?.[e]?.length ?? 0; return <button key={e} type="button" aria-label={`React with ${e}${n ? `, ${n} so far` : ''}`} aria-pressed={!!m.reactions?.[e]?.includes(me)} onClick={() => send({ k: 'react', room: room.id, id: m.id, emoji: e })}>{e}{n > 0 && ` ${n}`}</button>; })}
-          {mine ? <button type="button" onClick={() => send({ k: 'del', room: room.id, id: m.id })}>Delete</button> : <button type="button" onClick={() => onHide(m.by)}>Hide {who.name}</button>}
+          {mine ? <button type="button" onClick={() => send({ k: 'del', room: room.id, id: m.id })}>Delete</button> : <>{captain && <button type="button" onClick={() => send({ k: 'del', room: room.id, id: m.id })}>Delete</button>}<button type="button" onClick={() => onHide(m.by)}>Hide {who.name}</button></>}
         </div>
       </div>
     </li>
@@ -171,7 +171,8 @@ function Message({ m, me, who, room, data, photos, day, send, onPlay, onHide }) 
 }
 
 const hiddenNow = () => { try { const l = JSON.parse(localStorage.getItem('hidden')); return Array.isArray(l) ? l : []; } catch { return []; } };
-export function Rooms({ data, photos, club, me, asked, go, send, onChallenge }) {
+/** captain: this person may delete what others wrote. onChallenge: left out where friends' matches are not open. */
+export function Rooms({ data, photos, club, me, asked, go, send, onChallenge, captain = false, privacy = 'Only people with the club code can read this. Messages are encrypted on the way.' }) {
   const day = useDay(), [dialog, setDialog] = useState(''), [drafts, setDrafts] = useState({}), [tray, setTray] = useState(false), [act3d, setAct3d] = useState(null), [hidden, setHidden] = useState(hiddenNow);
   const listRef = useRef(null), boxRef = useRef(null), members = club.order.map(id => club.members[id]).filter(m => !m.left), my = club.members[me];
   const ids = [...new Set(['pavilion', ...Object.keys(club.rooms), asked])], rooms = ids.map(id => roomFor(data, id)).filter(Boolean), room = roomFor(data, asked) ?? rooms[0];
@@ -193,7 +194,7 @@ export function Rooms({ data, photos, club, me, asked, go, send, onChallenge }) 
     <div className="grounds">
       <nav className="rooms" aria-label="Rooms">
         <h1>{club.name || 'Your club'}</h1>
-        <p className="fine">Only people with the club code can read this. Messages are encrypted on the way.</p>
+        <p className="fine">{privacy}</p>
         <button type="button" className="btn" onClick={() => setDialog('room')}>Open a room</button>
         {listed('group', 'Everyone')}{listed('match', 'Matches')}{listed('player', 'Players')}
         {hidden.some(w => club.members[w]) && <section><h2>Hidden people</h2><ul>{hidden.filter(w => club.members[w]).map(w => <li key={w} className="hidden-one">{club.members[w].name}<button type="button" className="quiet" onClick={() => hide(w)}>Show again</button></li>)}</ul></section>}
@@ -205,7 +206,7 @@ export function Rooms({ data, photos, club, me, asked, go, send, onChallenge }) 
           <button type="button" className="quiet back" onClick={() => setDialog('list')}>Rooms</button>
         </div>
         <ol className="talk" ref={listRef} aria-live="polite" tabIndex={0} aria-label={`Messages in ${room.title}`}>
-          {messages.length ? messages.map(m => <Message key={m.id} m={m} me={me} who={club.members[m.by]} room={room} data={data} photos={photos} day={day} send={send} onPlay={perform} onHide={hide} />) : <li className="empty">Quiet in here. Somebody say something they will regret by the second over.</li>}
+          {messages.length ? messages.map(m => <Message key={m.id} m={m} me={me} who={club.members[m.by]} room={room} data={data} photos={photos} day={day} send={send} onPlay={perform} onHide={hide} captain={captain} />) : <li className="empty">Quiet in here. Somebody say something they will regret by the second over.</li>}
         </ol>
         <form className="composer" onSubmit={submit}>
           {tray && <Tray team={my?.team ?? 'mi'} onStick={card => say({ card: { kind: 'sticker', ...card } })} onClose={() => setTray(false)} />}
@@ -214,7 +215,7 @@ export function Rooms({ data, photos, club, me, asked, go, send, onChallenge }) 
             <button type="button" className="quiet" onClick={() => say({ card: { kind: 'toss', side: Math.random() < .5 ? 'heads' : 'tails' } })}>Toss a coin</button>
             <button type="button" className="quiet" onClick={() => setDialog('share')}>Share a card</button>
             <button type="button" className="quiet" onClick={() => setDialog('poll')}>Start a poll</button>
-            <button type="button" className="quiet" onClick={onChallenge}>Challenge to a match</button>
+            {onChallenge && <button type="button" className="quiet" onClick={onChallenge}>Challenge to a match</button>}
           </div>
           <textarea id="say" ref={boxRef} rows={1} maxLength={LIMIT.text} aria-label={`Message ${room.title}`} placeholder={`Message ${room.title}`} value={draft} onChange={e => setDrafts(d => ({ ...d, [room.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e); }} />
           <button className="solid" type="submit" disabled={!draft.trim()}>Send</button>

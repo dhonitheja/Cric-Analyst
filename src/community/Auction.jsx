@@ -8,13 +8,13 @@ import { fold } from './club.js';
 const KITS = ['plain', 'hoops', 'sash'], CPU = ['Night Watchmen', 'Tuk Tuk Tigers', 'Third Umpires', 'Chai Break XI', 'Deep Fine Legs'];
 const Kit = ({ side, number = '' }) => <Jersey colours={[side.colour, '#fcf6e7', '#ffffff']} look={KITS.indexOf(side.jersey)} name={side.name} number={number} />;
 
-/** The auctioneer's browser runs the sale: brings out players, drops the hammer, and bids for the computer's sides. */
-function useHammer(a, boss, players, send) {
+/** The auctioneer's browser runs the sale: brings out players, drops the hammer, and bids for the computer's sides. last: no more players after this one. */
+function useHammer(a, boss, players, send, last) {
   const at = useRef({ key: '', t: 0, limits: {}, next: 0 }), [left, setLeft] = useState(0), latest = useRef(null), busy = useRef(false);
-  latest.current = { a, boss };
+  latest.current = { a, boss, last };
   useEffect(() => {
     const timer = setInterval(async () => {
-      const { a, boss } = latest.current, L = a.lot, key = `${L?.n ?? 0}/${L?.bids.length ?? 0}/${L?.gone}`, me = at.current;
+      const { a, boss, last } = latest.current, L = a.lot, key = `${L?.n ?? 0}/${L?.bids.length ?? 0}/${L?.gone}/${a.by}`, me = at.current;
       if (key !== me.key) { if (!L || L.bids.length === 0) me.limits = {}; me.key = key; me.t = Date.now(); me.next = Date.now() + 1300 + Math.random() * 1700; }
       const wait = L && !L.gone && L.bid ? Math.min(a.cfg.secs, 8) : a.cfg.secs, gap = (Date.now() - me.t) / 1000;
       setLeft(a.phase === 'live' && L && !L.gone ? Math.max(0, wait - gap) : 0);
@@ -23,7 +23,7 @@ function useHammer(a, boss, players, send) {
       if (!L || L.gone) {
         if (L && gap < 3) return;
         const done = new Set([...a.sold.map(s => s.player), ...a.unsold]), need = Object.keys(a.sides).length * a.cfg.size, rest = [...players.values()].filter(p => !done.has(p.id)).slice(0, Math.max(12, need - a.sold.length));
-        if (full(a) || !rest.length) return act({ k: 'close-sale' });
+        if (last || full(a) || !rest.length) return act({ k: 'close-sale' });
         return act({ k: 'lot', player: rest[Math.floor(Math.random() * rest.length)].id });
       }
       if (gap >= wait) return act(entries => hammer(fold(entries, players).auctions[a.id], L));
@@ -38,8 +38,8 @@ function useHammer(a, boss, players, send) {
   return left;
 }
 
-function Sale({ a, data, photos, players, me, club, online, send }) {
-  const boss = a.by === me, left = useHammer(a, boss, players, send), mine = a.sides[me], L = a.lot, p = L && players.get(L.player), top = L?.bid, next = top ? top.amount + step(top.amount) : p?.base;
+function Sale({ a, data, photos, players, me, club, online, send, onChair }) {
+  const [last, setLast] = useState(false), boss = a.by === me, left = useHammer(a, boss, players, send, last), mine = a.sides[me], L = a.lot, p = L && players.get(L.player), top = L?.bid, next = top ? top.amount + step(top.amount) : p?.base;
   const why = p && mine ? cannot(a, me, next, players) : '', word = useMemo(() => (L?.gone ? banter(a, players) : ''), [L?.n, L?.gone]), sold = L?.gone && a.sold.at(-1)?.player === L.player;
   const act = b => send({ auction: a.id, ...b }), [name, setName] = useState(`${club.members[me]?.name ?? 'My'} XI`), [colour, setColour] = useState(COLOURS[0]), [jersey, setJersey] = useState('plain');
   const [open, setOpen] = useState(me);
@@ -69,7 +69,7 @@ function Sale({ a, data, photos, players, me, club, online, send }) {
   if (a.phase === 'done') return <Verdict a={a} data={data} players={players} club={club} />;
   return (
     <>
-      {!boss && !online.includes(a.by) && <p className="slip">The auctioneer, {club.members[a.by]?.name}, is away. The sale waits for them.</p>}
+      {!boss && !online.includes(a.by) && <p className="slip">The auctioneer, {club.members[a.by]?.name}, is away. The sale waits for them. {onChair && <button type="button" className="btn line" onClick={() => onChair(a)}>Take the hammer</button>}</p>}
       <div className="sale">
         {p ? (
           <section className={`lot ${L.gone ? (sold ? 'is-sold' : 'is-unsold') : ''}`} aria-live="polite">
@@ -87,7 +87,7 @@ function Sale({ a, data, photos, players, me, club, online, send }) {
               <ul>{squad.length ? squad.map(x => <li key={x}>{players.get(x).p.name} <span className="mono">{crore(a.sold.find(y => y.player === x).price)}</span></li>) : <li>Nobody yet</li>}</ul>
             </details>
           ); })}
-          {boss && <button type="button" className="quiet" disabled={!L?.gone} onClick={() => act({ k: 'close-sale' })}>End the sale after this lot</button>}
+          {boss && <button type="button" className="quiet" aria-pressed={last} onClick={() => setLast(x => !x)}>{last ? 'This is the last lot. Go on after all' : 'End the sale after this lot'}</button>}
         </section>
       </div>
       {a.sold.length > 0 && <details className="ledger"><summary>Everything sold so far</summary><ol>{[...a.sold].reverse().map(s => <li key={s.player}>{players.get(s.player).p.name} to {a.sides[s.to].name}, {crore(s.price)}, {s.bids} {s.bids === 1 ? 'bid' : 'bids'}</li>)}</ol></details>}
@@ -110,18 +110,19 @@ function Verdict({ a, data, players, club }) {
   );
 }
 
-export function Auctions({ data, photos, players, club, me, online, send }) {
+/** onChair: on the server's list somebody else may run the sale when the auctioneer has gone. */
+export function Auctions({ data, photos, players, club, me, online, send, onChair }) {
   const list = Object.values(club.auctions).sort((x, y) => y.at - x.at), [shown, setShown] = useState(''), [cfg, setCfg] = useState({ purse: 10000, size: 11, secs: 12 }), a = club.auctions[shown] ?? list[0], [fresh, setFresh] = useState(false);
   const pick = (k, label, name) => <label>{label}<select value={cfg[k]} onChange={e => setCfg({ ...cfg, [k]: +e.target.value })}>{CHOICES[k].map(v => <option key={v} value={v}>{name(v)}</option>)}</select></label>;
   return (
     <>
       <div className="lead"><h1>Mock auction</h1><p>Real players, pretend money, genuine regret.</p>{a && !fresh && <button type="button" className="btn line" onClick={() => setFresh(true)}>New auction</button>}</div>
       {list.length > 1 && !fresh && <label className="metric">Auction<select value={a.id} onChange={e => setShown(e.target.value)}>{list.map((x, i) => <option key={x.id} value={x.id}>{new Date(x.at).toLocaleDateString()}, {{ open: 'waiting to start', live: 'on now', done: 'finished' }[x.phase]} ({list.length - i})</option>)}</select></label>}
-      {a && !fresh ? <Sale key={a.id} a={a} data={data} photos={photos} players={players} me={me} club={club} online={online} send={send} /> : (
+      {a && !fresh ? <Sale key={a.id} a={a} data={data} photos={photos} players={players} me={me} club={club} online={online} send={send} onChair={onChair} /> : (
         <form className="slip" onSubmit={async e => { e.preventDefault(); if (await send({ k: 'auction', cfg })) { setShown(''); setFresh(false); } }}>
           <h2>Set up the sale</h2>
           {pick('purse', 'Purse each', crore)}{pick('size', 'Squad size', v => `${v} players`)}{pick('secs', 'Time for a lot', v => `${v} seconds`)}
-          <button className="btn" type="submit">Open the auction room</button><p className="fine">You are the auctioneer, so keep this page open during the sale.</p>
+          <button className="btn" type="submit">Open the auction room</button><p className="fine">You are the auctioneer, so keep this page open during the sale.{onChair && ' If you have to go, a friend can take the hammer.'}</p>
         </form>
       )}
     </>

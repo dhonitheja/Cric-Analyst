@@ -48,6 +48,7 @@ export function cards(match, log, at, name = (_, k) => `Batter ${k + 1}`) {
 export const verdictLine = m => (m.winner === null ? `${m.sides[0].name} and ${m.sides[1].name} tied` : `${m.sides[m.winner].name} beat ${m.sides[1 - m.winner].name} ${m.text}`);
 /** Player of the match: best batting for the winner, unless a bowling side did more. A plain points count, shown on the page. */
 export function hero(m) {
+  if (m.star) return m.star;                                                    // the lane knows who did what, and has said it already
   const side = m.winner ?? 0, s = m.sides[side], bat = (s.best?.runs ?? 0), bowl = s.took * 8;
   return bat >= bowl ? { side, name: s.best?.name ?? s.name, why: `${s.best?.runs ?? 0} off ${s.best?.balls ?? 0}` } : { side, name: `${s.name}'s bowlers`, why: `${s.took} ${s.took === 1 ? 'wicket' : 'wickets'}` };
 }

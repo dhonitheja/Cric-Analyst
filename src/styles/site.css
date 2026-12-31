@@ -129,6 +129,8 @@ main { overflow-x: clip; }   /* panels swing in from the side while the page ope
 /* while the page loads. It waits a moment, so a quick page never shows it */
 .splash { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: .8rem; margin: 0; font: 400 2rem/1 var(--painted); color: var(--ink); animation: splash .3s .4s both; } .splash img { animation: hop .7s cubic-bezier(.3, 0, .6, 1) infinite alternate; }
 @keyframes splash { from { opacity: 0; } } @keyframes hop { from { transform: translateY(.3rem) rotate(-5deg); } to { transform: translateY(-.7rem) rotate(6deg); } }
+/* what was sent is still on its way */
+.sending { position: fixed; z-index: 30; inset: 4.4rem auto auto 50%; translate: -50%; margin: 0; padding: .45rem 1.1rem; width: max-content; max-width: calc(100vw - 2rem); background: #10203f; color: #fff; border: 2px solid #eab747; font-weight: 600; pointer-events: none; }
 /* the maintenance notice: its own colours, the same by day and by night */
 .tape { display: flex; align-items: center; gap: .9rem; padding: .55rem 1.1rem; background: #eab747; color: #2b1c00; border: solid #2b1c00; border-width: 2px 0; } .page > .tape { margin-top: 1.4rem; } .tape svg { flex: none; width: 2.3rem; } .tape p { margin: 0; max-width: 84ch; line-height: 1.45; color: inherit; } .tape b { font: 400 1.25rem/1.1 var(--painted); }
 /* rules of the street */

@@ -5,12 +5,13 @@ import '../styles/site.css';
 import '../styles/pages.css';
 import '../styles/community.css';
 import { Guard } from '../shared/Guard.jsx';
-import { PAUSED } from '../shared/paused.js';
+import { PAUSED, ROOMS } from '../shared/paused.js';
 import { Closed } from './Closed.jsx';
+import { Clubhouse } from './Clubhouse.jsx';
 import { CommunityApp } from './CommunityApp.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <Guard>{PAUSED ? <Closed /> : <CommunityApp />}</Guard>
+    <Guard>{ROOMS ? <Clubhouse /> : PAUSED ? <Closed /> : <CommunityApp />}</Guard>
   </StrictMode>
 );

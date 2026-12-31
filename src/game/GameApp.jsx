@@ -13,7 +13,7 @@ import { Chrome } from '../shared/Chrome.jsx';
 import { addMatch, getMe, setMe as setPlayer, useMe } from '../shared/me.js';
 import { badges, cards, rivalId, rivalries } from '../shared/record.js';
 import { endOf, eventOf, line, slogan } from '../shared/lines.js';
-import { CoinToss, Levels, Lobby, Modes } from './Setup.jsx';
+import { CoinToss, Grounds, Levels, Lobby, Modes } from './Setup.jsx';
 import { Finish } from './Finish.jsx';
 import { PAUSED } from '../shared/paused.js';
 import { SAFER, TIMEOUT } from '../shared/Timeout.jsx';
@@ -37,6 +37,8 @@ const query = new URLSearchParams(`${location.hash.includes('=') ? location.hash
 const CALLED = code('room') || code('host') || code('watch'), INVITED = !PAUSED && code('room');
 /** A match played for a club says so, so its result can be told there. */
 const tag = m => (PAUSED ? m : { ...m, ...(code('club') && { club: code('club') }), ...(/^[\w:-]{1,60}$/.test(query.get('fixture') ?? '') && { fixture: query.get('fixture') }) });
+/** Classic gully cricket is offered where an old link asks for it; Gully Days has its own place. */
+const GAMES = Object.keys(C.GAMES).filter(k => k !== 'gully' || query.get('mode') === 'gully');
 const startRules = C.tidyRules({ mode: query.get('mode') ?? 'quick', nets: query.get('nets') ?? '' });
 
 function svgPoint(svg, e) {
@@ -696,13 +698,14 @@ export function GameApp() {
         <main id="card" className={`sheet ${step}`}>
           {step === 'start' && (
             <section id="start">
+              {!CALLED && !INVITED && <Grounds here="stadium" />}
               <h1>{PAUSED && CALLED ? TIMEOUT : INVITED ? 'You have been challenged' : 'What are we playing?'}</h1>
               {PAUSED && CALLED && <p>{SAFER} Your invitation is fine, but matches against friends are paused. The computer has padded up instead.</p>}
               <label htmlFor="name">Your name</label>
               <input id="name" maxLength={18} autoComplete="nickname" value={name} onChange={e => setPlayer({ name: e.target.value })} />
               {!INVITED && (
                 <>
-                  <Modes rules={rules} onChange={setRules} />
+                  <Modes rules={rules} onChange={setRules} only={GAMES} />
                   <p className="note">How good is the computer?</p>
                   <Levels level={level} onChange={setLevel} />
                   <button id="solo" className="main" type="button" disabled={!readyToStart} onClick={() => enterMatch(tag({ ...soloMatch(), rules, level }))}>{!data ? 'Loading' : rules.mode === 'nets' ? 'Go to the nets' : 'Play the computer'}</button>

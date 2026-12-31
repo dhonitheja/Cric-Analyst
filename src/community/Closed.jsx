@@ -18,7 +18,7 @@ const TERRACE = [
   'Pitch report: two potholes and one sleeping dog. The captain will bat first.', 'Rain stopped play. It was Aunty watering her plants.', 'The ball is on the roof. We are waiting for the thin boy.', 'New rule: whoever lost the last ball brings the next one.',
   'That was not a wide. The scooter moved.', 'The light is poor, but nobody has told the batter.', 'The third umpire is upstairs. He says come in, dinner is ready.',
 ];
-const Terrace = () => {
+export const Terrace = () => {
   const says = TERRACE[new Date().getDay()];
   return (
     <div className="terrace">
