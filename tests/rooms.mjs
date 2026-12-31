@@ -197,6 +197,15 @@ try {
       const kept = await db.query(undo).then(() => 'gone', e => e.message); await db.query('rollback'); const still = +await one('select count(*) from rooms'); await q(`update storage.objects set bucket_id = 'other'`); await db.query(undo); const left = await things(db);
       await db.query(fs.readFileSync(file, 'utf8')); await db.end(); return { kept: /still pictures/.test(kept), still, extra: left.filter(x => !bare.includes(x)), missing: bare.filter(x => !left.includes(x)), again: (await join(2, (await make(1, 'match')).invite)).seat };
     }),
+    // supabase/unseal.sql takes back the third step alone: every definition, right and row is as the first two left it
+    scenario('unseal', async () => {
+      const steps = fs.readdirSync(`${root_}/supabase/migrations`).sort().map(f => fs.readFileSync(`${root_}/supabase/migrations/${f}`, 'utf8')), back = fs.readFileSync(`${root_}/supabase/unseal.sql`, 'utf8'); await root.query('create database two_steps'); const db = await connect('two_steps'); await db.query(STUBS);
+      const all = async () => (await db.query(`select 'function ' || p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text, '') x from pg_proc p where pronamespace::regnamespace::text in ('public', 'private') union all select 'column ' || attrelid::regclass::text || attname || atttypid::regtype || attnotnull || coalesce(attacl::text, '') from pg_attribute join pg_class c on c.oid = attrelid where relnamespace::regnamespace::text in ('public', 'private') and attnum > 0 and not attisdropped
+        union all select 'rule ' || conrelid::regclass::text || conname || pg_get_constraintdef(oid) from pg_constraint where connamespace::regnamespace::text in ('public', 'private') order by 1`)).rows.map(x => x.x), look = async () => [...await things(db), ...await all()], rows = async () => (await db.query(`select (select json_agg(r)::text from public.rooms r) || (select json_agg(m)::text from public.members m) || (select json_agg(i)::text from public.invites i) || (select json_agg(k)::text from private.kinds k) x`)).rows[0].x;
+      await db.query(steps[0]); await db.query(steps[1]); await db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify({ sub: id(1) })]); const { room } = (await db.query(`select public.create_room('club', 'Asha') x`)).rows[0].x, was = await look(), had = await rows(), early = await db.query(back).catch(e => e.message); await db.query('rollback');
+      await db.query(steps[2]); await db.query(`insert into public.calls values ($1, 'x', $2, '{}')`, [room, id(1)]); const changed = (await look()).filter(x => !was.includes(x)).length; await db.query(back); const now = await look(), same = await rows() === had; await db.query(steps[2]); await db.end();
+      return { early, changed: changed > 5, extra: now.filter(x => !was.includes(x)), missing: was.filter(x => !now.includes(x)), same };
+    }),
     // the owner's script for the real test project, against the few addresses of a project that it uses
     scenario('script', async ({ q, call }) => {
       const made = new Map(); let verified = 0, refused = 0;

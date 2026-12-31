@@ -93,6 +93,10 @@ def test_undo_leaves_nothing_behind_and_can_be_followed_by_a_new_installation(r)
     assert r["undo"] == {"kept": True, "still": 1, "extra": [], "missing": [], "again": 1}, "all of it or nothing, and not while there are pictures"
 
 
+def test_the_third_step_alone_can_be_taken_back_and_put_on_again(r):
+    assert r["unseal"] == {"early": 'The step "sealed" is not installed here. Nothing was changed.', "changed": True, "extra": [], "missing": [], "same": True}
+
+
 def test_limits_count_the_network_too_and_never_keep_an_address(r):
     x = r["limits"]
     assert x["college"] == ["gone", "slow", "slow", "gone"], "the 200th try, one too many, the same with a made-up address, and somebody on another network"
