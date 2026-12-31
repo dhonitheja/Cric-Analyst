@@ -18,7 +18,7 @@ export const MOODS = {
 export const CLAIMS = { max: 'is not worth more than', never: 'will never be bought by', change: 'I change teams if he goes to', unsold: 'will go unsold', sure: 'is definitely going to' };
 export const CHEERS = ['🔥', '😂', '👏', '😭', '🤡', '💰', '🍿', '🔨'];
 export const VOTED = { troll: 'Professional Troller', voice: 'Best Commentator', delusion: 'Most Delusional Fan' };
-export const LIMIT = { people: 20, events: 6000, text: 600, name: 18, room: 40, words: 140, price: 10000, purse: 40000 };
+export const LIMIT = { people: 20, events: 20000, desk: 2000, text: 600, name: 18, room: 40, words: 140, price: 10000, purse: 40000 };
 export const LOCKS = [0, 30, 60, 90];
 
 const clean = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : ''), has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
@@ -105,6 +105,9 @@ export const attend = (s, { host, seated, banned = [] }) => ({ ...s, host, banne
 export const locked = (lot, at) => !lot || lot.locked || (lot.locks > 0 && at >= lot.locks);
 
 const HOST = ['room', 'kick', 'mute', 'pause', 'end', 'purse', 'lot', 'cancel', 'bid', 'lock', 'sold', 'unsold', 'fix', 'drop', 'battle'];
+/* A long party can always be finished. The last LIMIT.desk places on the list are kept for the auction itself, and what ends a sale or the day has no limit here.
+   The database keeps space in the same way: private.desk in supabase/migrations. */
+const DESK = HOST.filter(k => !['kick', 'battle'].includes(k)), ENDS = ['lock', 'cancel', 'sold', 'unsold'];
 /** How often one person may do things: [how many, in how many milliseconds]. */
 const RATE = { say: [6, 1e4], claim: [4, 3e4], meme: [5, 3e4], mtalk: [6, 1e4], mshare: [3, 1e4], mood: [4, 1e4], other: [25, 1e4] };
 export const SLOW = 'Slow down a little.';
@@ -115,7 +118,8 @@ export const newSecret = () => ({ tips: {}, rate: {} });
 export function authority(s, secret, { by, at, b }) {
   const no = why => ({ no: why }), ok = (...list) => ({ events: list.map(x => ({ by, at, b: x })) }), me = s.people[by], boss = by === s.host, k = b?.k;
   if (typeof k !== 'string' || typeof by !== 'string' || !by) return no('That was not understood.');
-  if (s.seq >= LIMIT.events) return no('This party is full of history. Start a new one.');
+  const ends = ENDS.includes(k) || (k === 'end' && b.on === true), kept = (boss && DESK.includes(k)) || (k === 'me' && !me);
+  if (!ends && s.seq >= LIMIT.events - (kept ? 0 : LIMIT.desk)) return no(kept ? 'This hall is full. Finish this player, end the day and open a new hall.' : 'This hall is full. The host can still finish the auction, and you can watch.');
   if (s.banned.includes(by)) return no('The host removed you from this party.');
   if (!boss || !HOST.includes(k)) {                                    // the host's desk is never slowed down
     const kind = has(RATE, k) ? k : 'other', [most, span] = RATE[kind], slot = `${by}/${kind}`, recent = (secret.rate[slot] ?? []).filter(t => Math.abs(at - t) < span);

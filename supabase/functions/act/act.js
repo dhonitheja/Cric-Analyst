@@ -4,6 +4,7 @@
    db: a client with the service role. Everything here may be asked twice: an action has a number of its own and counts once. */
 import { attend as inHall, authority, START as HALL, step as hallStep } from '../../../src/adda/engine.js';
 import { attend as inClub, fold, judge, step as clubStep } from '../../../src/community/club.js';
+import { publish, seal } from '../../../src/community/predict.js';
 import { plain } from '../../../src/rooms/invite.js';
 import { LOTS } from './lots.js';
 
@@ -14,7 +15,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, MOST = 3600, LITTLE 
 const sound = x => JSON.parse(JSON.stringify(x).replace(/(\\\\)|\\u(?:0000|d[89a-f][0-9a-f]{2})/g, (_, slash) => slash ?? ''));
 const GONE = 'You are not in this room any more.';
 
-/** Each kind of room: its empty state, one entry applied, and the decision: {no: why} or {list: entries, hidden: what nobody may see yet}. */
+/** Each kind of room: its empty state, one entry applied, and the decision: {no: why} or {list: entries, hidden: what nobody may see yet}. rpc: asks the database. */
 const KINDS = {
   party: {
     start: HALL, step: (s, e) => hallStep(s, { seq: e.seq, by: e.who, at: e.at, b: e.body, host: e.body.boss === true }),
@@ -29,7 +30,14 @@ const KINDS = {
   },
   club: {
     start: fold([]), step: (c, e) => { try { return clubStep(c, { a: e.who, n: e.seq, at: e.at, b: e.body, host: e.body.boss === true }, null); } catch { return c; } },
-    decide(c, { by, at, b, view }) { const no = judge(inClub(c, view), { a: by, b, at }, PLAYERS, view.here); return no ? { no } : { list: [b] }; },
+    async decide(c, { by, at, b, view, room, rpc }) {
+      const no = judge(inClub(c, view), { a: by, b, at }, PLAYERS, view.here); if (no) return { no };
+      if (!['tip', 'reveal'].includes(b.k)) return { list: [b] };
+      // A call is kept apart, where only its owner can read it. The list says that there is one. When it closes, the first page that asks has all of them published.
+      const calls = await rpc('calls_of', { in_room: room, in_match: b.match });
+      if (b.k === 'tip') return { list: [{ k: 'called', match: b.match }], hidden: { match: b.match, body: { ...calls[by], ...seal(c, b, at).call } } };
+      const { list, done } = publish(c, b.match, at, Object.fromEntries(view.seated.filter(p => calls[p]).map(p => [p, calls[p]]))); return { list, ...(done && { hidden: { match: b.match } }) };
+    },
   },
 };
 
@@ -41,6 +49,7 @@ export async function act(db, { person, room, tab, request, body, address = '' }
   if (![person, room, tab, request].every(x => UUID.test(x)) || typeof body?.k !== 'string') return { how: 'no', why: 'That was not understood.' };
   const rpc = async (name, args) => { const { data, error } = await db.rpc(name, args); if (error) throw Object.assign(new Error(error.message), { code: error.code }); return data; };
   for (let i = 0; i < 12; i++) {
+    if (i > 1) await new Promise(r => setTimeout(r, Math.random() * 15 * i));      // several at once: not all of them again at the same moment
     let was = folded.get(room), view;
     for (;;) {
       view = await rpc('act_view', { in_room: room, person, action: request, after: was?.seq ?? 0 });
@@ -52,7 +61,7 @@ export async function act(db, { person, room, tab, request, body, address = '' }
       remember(room, was); if (was.seq >= view.last || !view.events.length) break;
     }
     const { boss: _, was: __, ...b } = sound(body); if ('name' in b) b.name = plain(b.name, 40);
-    const host = view.host === person, got = KINDS[view.kind].decide(was.state, { by: person, at: view.now, b, view });
+    const host = view.host === person, got = await KINDS[view.kind].decide(was.state, { by: person, at: view.now, b, view, room, rpc });
     if (got.no) return { how: 'no', why: got.no };
     const list = sound(got.list).map(x => (host ? { ...x, boss: true } : x)); if (list.some(x => new TextEncoder().encode(JSON.stringify(x)).length > (FEW.includes(x.k) ? LITTLE : MOST))) return { how: 'no', why: 'That is too long.' };
     try {

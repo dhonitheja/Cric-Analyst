@@ -5,12 +5,12 @@
 import { SHORT } from '../analyst/helpers.js';
 import { GAMES, tidyRules } from '../engine/sim.js';
 import { cannot, full, open as openAuction, reduce as auctionStep } from './auction.js';
-import { step as predict } from './predict.js';
+import { due, mayList, seal, step as predict } from './predict.js';
 import { LIMIT, REACTIONS, tidy } from './store.js';
 import { time } from '../shared/safe.js';
 
 const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : ''), CODE = /^[A-Z]{6}$/;
-const START = { name: '', founder: '', members: {}, order: [], rooms: {}, dares: [], results: {}, leagues: {}, auctions: {}, matches: {}, tips: {}, outcomes: {}, removed: [], halls: [], flag: 0, colour: 0 };
+const START = { name: '', founder: '', members: {}, order: [], rooms: {}, dares: [], results: {}, leagues: {}, auctions: {}, matches: {}, tips: {}, called: {}, opened: {}, outcomes: {}, removed: [], halls: [], flag: 0, colour: 0 };
 /** What a club's flag can look like: how many patterns there are, and the cloths. The drawings are in Flag.jsx. */
 export const FLAGS = 8, PAINTS = ['#c53524', '#1f5fae', '#0f7a4f', '#7a3fa0', '#d98200', '#0f8a94', '#b0306f', '#14213d', '#8a5a2b', '#4b5710'];
 const pick = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
@@ -68,7 +68,7 @@ function step(c, { a: by, b, at, n, host }, players) {
     const L = has(c.leagues, b.league) && c.leagues[b.league], f = clean(b.fixture, 60);
     return L && L.members.includes(by) && f.startsWith(L.id) && (b.at === 0 || time(b.at)) ? { ...c, leagues: { ...c.leagues, [L.id]: { ...L, when: { ...L.when, [f]: b.at } } } } : c;
   }
-  if (['match', 'match-off', 'tip', 'outcome'].includes(b.k)) return predict(c, by, b, at);
+  if (['match', 'match-off', 'tip', 'outcome'].includes(b.k) || (sure && ['called', 'calls'].includes(b.k))) return predict(c, by, b, at);
   if (b.k === 'auction') return { ...c, auctions: { ...c.auctions, [id]: { ...openAuction(id, by, b.cfg), at } } };
   if (has(c.auctions, b.auction) && (players || sure)) {
     const A = c.auctions[b.auction], next = auctionStep(A, by, b, players, sure);
@@ -78,7 +78,7 @@ function step(c, { a: by, b, at, n, host }, players) {
 }
 
 /* ---------- the server's side: may this be written? ---------- */
-const KINDS = ['me', 'club', 'hall', 'say', 'del', 'vote', 'react', 'match', 'match-off', 'tip', 'outcome', 'auction', 'enter', 'open-sale', 'lot', 'bid', 'gone', 'close-sale', 'chair'];
+const KINDS = ['me', 'club', 'hall', 'say', 'del', 'vote', 'react', 'match', 'match-off', 'tip', 'reveal', 'outcome', 'auction', 'enter', 'open-sale', 'lot', 'bid', 'gone', 'close-sale', 'chair'];
 /** The club as the server's seats have it: who left, and who is the captain. */
 export const attend = (c, { host, seated }) => ({ ...c, founder: host, members: Object.fromEntries(Object.entries(c.members).map(([id, m]) => [id, { ...m, left: !seated.includes(id) }])) });
 /** Why an entry may not be written now, or ''. c: the club, attended. here: who has it open. players: base prices and passports, from the server's own list. */
@@ -87,6 +87,9 @@ export function judge(c, { a: by, b, at }, players, here = []) {
   if (b.k !== 'me' && !c.members[by]) return 'Say who you are first.';
   const A = has(c.auctions, b.auction) ? c.auctions[b.auction] : null, L = A?.lot;
   if (b.k === 'club' && by !== c.founder) return 'Only the captain can do that.';
+  if (b.k === 'tip') return seal(c, b, at).no ?? '';
+  if (b.k === 'reveal') return due(c, b.match, at).length ? '' : 'Those calls are not open yet.';
+  if (b.k === 'match' || b.k === 'match-off') { const no = mayList(c, b, at); if (no) return no; }
   if (b.k === 'chair') return !A || A.phase === 'done' || A.by === by ? 'There is nothing to take over.' : by !== c.founder && here.includes(A.by) ? 'The auctioneer is here.' : '';
   if (b.k === 'bid') { const who = by === A?.by && typeof b.as === 'string' && b.as.startsWith('cpu') ? b.as : by, no = !A || b.lot !== L?.n ? 'That player is gone' : cannot(A, who, b.amount, players); if (no) return `${no}.`; }
   // The hammer falls on the top bid and on nothing else, and not before the time everybody was promised. The server's clock counts from its own last entry.

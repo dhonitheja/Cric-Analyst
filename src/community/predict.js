@@ -10,6 +10,9 @@ const teamsOf = id => { const m = /^20\d\d-\d\d-\d\d-([a-z]+)-([a-z]+)$/.exec(id
 const runs = v => Number.isInteger(v) && v >= 0 && v <= 400;
 const eleven = v => (Array.isArray(v) && v.length === 11 && v.every(p => typeof p === 'string' && p && p.length <= 40) && new Set(v).size === 11 ? [...v].sort() : null);
 
+/** The calls in an entry that make sense for this match: {part: value}. */
+const callsIn = (b, teams) => Object.fromEntries(Object.entries({ toss: teams.includes(b.toss) && b.toss, win: teams.includes(b.win) && b.win, score: runs(b.score) && b.score, xi: teams.includes(b.xi?.team) && eleven(b.xi.names) && { team: b.xi.team, names: eleven(b.xi.names) } }).filter(([, v]) => v !== false && v != null));
+
 /** One entry of the club's notebook. Anything against the rules changes nothing. */
 export function step(c, by, b, at) {
   if (b.k === 'match') {
@@ -26,11 +29,17 @@ export function step(c, by, b, at) {
   }
   if (b.k === 'tip') {
     if (said) return c;                                                       // somebody already wrote the result down
-    const v = { toss: teams.includes(b.toss) && b.toss, win: teams.includes(b.win) && b.win, score: runs(b.score) && b.score, xi: teams.includes(b.xi?.team) && eleven(b.xi.names) && { team: b.xi.team, names: eleven(b.xi.names) } };
-    const mine = { ...c.tips[b.match]?.[by] };
+    const v = callsIn(b, teams), mine = { ...c.tips[b.match]?.[by] };
     // Older calls stay, so one changed too late does not wipe out the one made in time.
-    for (const k in PARTS) if (v[k] !== false && v[k] != null) mine[k] = [...(mine[k] ?? []).slice(-9), { v: v[k], at }];
+    for (const k in v) mine[k] = [...(mine[k] ?? []).slice(-9), { v: v[k], at }];
     return { ...c, tips: { ...c.tips, [b.match]: { ...c.tips[b.match], [by]: mine } } };
+  }
+  // These two are written by the server alone. "called" says that somebody made or changed a call, and nothing about it. "calls" is what everybody called, once it is closed.
+  if (b.k === 'called') return { ...c, called: { ...c.called, [b.match]: { ...c.called[b.match], [by]: at } } };
+  if (b.k === 'calls') {
+    const all = { ...c.tips[b.match] };
+    for (const [who, x] of Object.entries(b.tips)) all[who] = { ...all[who], ...Object.fromEntries(Object.entries(x).map(([k, [v, when]]) => [k, [...(all[who]?.[k] ?? []), { v, at: when }]])) };
+    return { ...c, tips: { ...c.tips, [b.match]: all }, opened: { ...c.opened, [b.match]: [...new Set([...(c.opened[b.match] ?? []), ...b.parts])] } };
   }
   if (b.k === 'outcome') {
     if (!M || at < M.starts || (b.win !== 'none' && !teams.includes(b.win)) || (b.toss !== null && !teams.includes(b.toss)) || (b.score !== null && !runs(b.score)) || (b.win !== 'none' && (b.toss === null || b.score === null))) return c;
@@ -39,6 +48,35 @@ export function step(c, by, b, at) {
   }
   return c;
 }
+
+/* ---------- the server's side: calls stay with it until nobody can change theirs ---------- */
+const AHEAD = 200, CALL = 700, PIECE = 3000, bytes = x => new TextEncoder().encode(JSON.stringify(x)).length;      // matches still to come, bytes of one person's calls on a match, bytes of one entry when they are published
+/** Why a match may not be added or taken off now, or ''. A match with calls on it, or one that has started, stays: taken off and added again it could be called with the result known. */
+export function mayList(c, b, at) {
+  if (b.k === 'match') return b.starts <= at ? 'That match has started already, so nobody can call it any more.' : Object.values(c.matches).filter(m => m.starts > at).length >= AHEAD ? 'There are enough matches to call for now.' : '';
+  const M = own(c.matches, b.match) && c.matches[b.match];
+  return !M ? '' : at >= M.starts ? 'That match has started, so it stays on the list.' : Object.keys(c.called[b.match] ?? c.tips[b.match] ?? {}).length ? 'Somebody has called that match already, so it stays on the list.' : '';
+}
+/** One person's call: {no: why}, or {call: {part: [value, time]}} with the parts that are still open. */
+export function seal(c, b, at) {
+  const M = own(c.matches, b.match) && c.matches[b.match]; if (!M) return { no: 'That match is not on the list.' };
+  const all = Object.entries(callsIn(b, M.teams)); if (!all.length || bytes(all) > CALL - 100) return { no: 'That was not understood.' };
+  const open = all.filter(([k]) => at < M.starts - PARTS[k].shut); return open.length ? { call: Object.fromEntries(open.map(([k, v]) => [k, [v, at]])) } : { no: 'Too late: that has closed.' };
+}
+/** The parts of a match that nobody can change any more and that are not on the list yet. The server's clock decides. */
+export const due = (c, id, at) => (own(c.matches, id) && own(c.called, id) ? Object.keys(PARTS).filter(k => at >= c.matches[id].starts - PARTS[k].shut && !c.opened[id]?.includes(k)) : []);
+/** The entries that publish them. calls: everybody's sealed calls, {who: {part: [value, time]}}. done: nothing is left to hide. */
+export function publish(c, id, at, calls) {
+  const parts = due(c, id, at), list = [{ k: 'calls', match: id, parts, tips: {} }];
+  for (const [who, x] of Object.entries(calls)) {
+    const mine = Object.fromEntries(Object.entries(x).filter(([k]) => parts.includes(k))); if (!Object.keys(mine).length) continue;
+    if (Object.keys(list.at(-1).tips).length && bytes(list.at(-1)) + bytes(mine) > PIECE) list.push({ ...list[0], tips: {} });
+    list.at(-1).tips[who] = mine;
+  }
+  return { list, done: Object.keys(PARTS).every(k => parts.includes(k) || c.opened[id]?.includes(k)) };
+}
+/** The club with my own sealed calls in it, for my own page. mine: {match: {part: [value, time]}} */
+export const withMine = (c, me, mine) => ({ ...c, tips: { ...c.tips, ...Object.fromEntries(Object.entries(mine).map(([id, x]) => [id, { ...c.tips[id], [me]: { ...Object.fromEntries(Object.entries(x).map(([k, [v, at]]) => [k, [{ v, at }]])), ...c.tips[id]?.[me] } }])) } });
 
 /** The result two members both wrote down. An eleven counts once two agree on it too. */
 export function agreedOutcome(said) {
@@ -51,11 +89,11 @@ export function agreedOutcome(said) {
 
 /** The club's matches with the live ones laid over them, first to last. The live feed has the last word on times and results. */
 export function matches(club, live = []) {
-  const all = Object.fromEntries(Object.values(club.matches).map(m => [m.id, { ...m, result: agreedOutcome(club.outcomes[m.id]) }]));
+  const all = Object.fromEntries(Object.values(club.matches).map(m => [m.id, { ...m, result: agreedOutcome(club.outcomes[m.id]), opened: club.opened[m.id] }]));
   for (const m of live) { const id = matchId(m.teams, m.starts); all[id] = { ...all[id], ...m, id, live: true, result: m.result ?? all[id]?.result ?? null }; }
   return Object.values(all).sort((a, b) => a.starts - b.starts || (a.id < b.id ? -1 : 1));
 }
-export const isOpen = (m, part, now) => now < m.starts - PARTS[part].shut && !m.result;
+export const isOpen = (m, part, now) => now < m.starts - PARTS[part].shut && !m.result && !m.opened?.includes(part);
 /** The last call somebody made in time. */
 export const callOf = (club, m, by, part) => (club.tips[m.id]?.[by]?.[part] ?? []).filter(x => x.at < m.starts - PARTS[part].shut).at(-1)?.v;
 

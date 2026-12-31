@@ -2,9 +2,10 @@
    deployed, and just enough of sign-in, table requests and live channels for the real Supabase client. For tests and dev/friends.mjs. Never built or deployed:
    it lets in anybody who asks, as long as they are on this computer.
 
-   start({ modules, dir, port }) => { url, key, sql, faults, heard, forget, cut, stop }
+   start({ modules, dir, port }) => { url, key, sql, clock, faults, heard, forget, cut, stop }
      modules  a node_modules folder with embedded-postgres
      dir      where the database is kept. If it is there already, it is opened again
+     clock    by a room's number: milliseconds that the server's clock is ahead
      faults   by a page's origin: { delay: milliseconds each way, cut: true for no line at all, lose: share of answers and live messages that get lost } */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -44,7 +45,8 @@ export async function start({ modules, dir, port = 0, pgPort }) {
   }
   const name = x => { if (!/^\w+$/.test(x)) throw new Error('bad name'); return `"${x}"`; }, call = (f, args) => `select to_json(public.${name(f)}(${Object.keys(args).map((k, i) => `${name(k)} => $${i + 1}`).join(', ')})) x`;
   const plainArgs = args => Object.values(args).map(v => (v && typeof v === 'object' ? JSON.stringify(v) : v));
-  const admin = { rpc: async (f, args) => { try { return { data: (await as('service_role', null, '', call(f, args), plainArgs(args)))[0].x, error: null }; } catch (e) { return { data: null, error: { message: e.message, code: e.code } }; } } };
+  const clock = {};      // milliseconds by room: how far ahead the server says it is, so that a test need not wait for a match to start
+  const admin = { rpc: async (f, args) => { try { const data = (await as('service_role', null, '', call(f, args), plainArgs(args)))[0].x; if (f === 'act_view' && data) data.now += clock[args.in_room] ?? 0; return { data, error: null }; } catch (e) { return { data: null, error: { message: e.message, code: e.code } }; } } };
   /** The few kinds of table request that src/rooms makes. */
   function table(path, params) {
     const args = [], field = f => { const m = /^(\w+)->>(\w+)$/.exec(f); return m ? `${name(m[1])} ->> '${m[2]}'` : name(f); }, put = v => `$${args.push(v)}`;
@@ -62,7 +64,7 @@ export async function start({ modules, dir, port = 0, pgPort }) {
     if (p === '/auth/v1/logout') return [204];
     if (!id) return [401, { message: 'JWT expired' }];
     if (p === '/functions/v1/act') return [200, await act(admin, { ...body, person: id, address })];
-    if (p.startsWith('/rest/v1/rpc/')) return [200, (await as('authenticated', id, address, call(p.slice(13), body), plainArgs(body)))[0].x];
+    if (p.startsWith('/rest/v1/rpc/')) { const x = (await as('authenticated', id, address, call(p.slice(13), body), plainArgs(body)))[0].x; if (x?.now) x.now += clock[body.in_room] ?? 0; return [200, x]; }
     if (p.startsWith('/rest/v1/') && req.method === 'GET') { const got = (await as('authenticated', id, address, ...table(p.slice(9), u.searchParams)))[0].x; const o = heard[req.headers.origin] ??= { rows: 0, bytes: 0 }; if (p === '/rest/v1/events') { o.rows += got.length; o.bytes += JSON.stringify(got).length; } return [200, got]; }
     return [404, {}];
   }
@@ -105,7 +107,7 @@ export async function start({ modules, dir, port = 0, pgPort }) {
   }).catch(() => {}); });
   await new Promise(ok => server.listen(port, '127.0.0.1', ok));
   return {
-    url: `http://127.0.0.1:${server.address().port}`, key: KEY, sql, admin, faults, asked, heard, forget,
+    url: `http://127.0.0.1:${server.address().port}`, key: KEY, sql, admin, clock, faults, asked, heard, forget,
     /** The line of a page breaks now: what is open is closed, and nothing opens until cut is false again. */
     cut(origin, cut) { (faults[origin] ??= {}).cut = cut; if (cut) for (const l of lines) if (l.origin === origin) l.socket.destroy(); },
     async stop() { for (const l of lines) l.socket.destroy(); server.closeAllConnections(); server.close(); await ear.end().catch(() => {}); await pool.end().catch(() => {}); await data.stop().catch(() => {}); },
