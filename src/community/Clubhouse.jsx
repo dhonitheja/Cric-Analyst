@@ -2,7 +2,7 @@
    Which part is shown comes from the address. Which club it is, this browser remembers. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SHORT } from '../analyst/helpers.js';
-import { create, inviteOf, join, keepInvite, kindOf, leaveRoom, myRooms, newInvite, PAGES, passHost, removeMember } from '../rooms/live.js';
+import { create, firstOf, inviteOf, join, keepFirst, keepInvite, kindOf, myCalls, leaveRoom, myRooms, newInvite, PAGES, passHost, removeMember } from '../rooms/live.js';
 import { CLUB_NAME, CUT, cutOff, invitationIn, invitationLink } from '../rooms/invite.js';
 import { useRoom } from '../rooms/useRoom.js';
 import { Archive } from '../shared/Archive.jsx';
@@ -20,6 +20,7 @@ import { Predictions } from './Predict.jsx';
 import { Rooms, when } from './Rooms.jsx';
 import { PAINTS, attend, fold, step } from './club.js';
 import { pool } from './auction.js';
+import { withMine } from './predict.js';
 import { LIMIT } from './store.js';
 
 const LAST = 'rooms-club', WEEK = 7 * 24, DAY = 24;
@@ -73,7 +74,7 @@ function CreateClub({ onIn }) {
   const [p, setP, keep] = usePerson(), [c, setC] = useState(() => ({ name: '', flag: Math.floor(Math.random() * FLAG_NAMES.length), colour: Math.floor(Math.random() * PAINTS.length) })), [say, setSay] = useState(''), [busy, setBusy] = useState(false), set = part => setC(x => ({ ...x, ...part }));
   return (
     <div className="clubdoor">
-      <form className="pass" aria-label="Create Club" onSubmit={async e => { e.preventDefault(); if (busy || !c.name.trim() || !p.name.trim()) return; setBusy(true); setSay(''); keep(); const got = await create('club', p.name); setBusy(false); if (got.say) setSay(got.say); else onIn(got.room, { k: 'club', ...c, name: c.name.trim() }); }}>
+      <form className="pass" aria-label="Create Club" onSubmit={async e => { e.preventDefault(); if (busy || !c.name.trim() || !p.name.trim()) return; setBusy(true); setSay(''); keep(); const first = { k: 'club', ...c, name: c.name.trim() }, got = await create('club', p.name, first); setBusy(false); if (got.say) setSay(got.say); else onIn(got.room, first); }}>
         <fieldset disabled={busy}>
           <legend className="sr-only">Your club</legend>
           <label>Club name<input required {...SOME} maxLength={CLUB_NAME} placeholder="Block C Cricket Board" autoComplete="off" value={c.name} onChange={e => set({ name: e.target.value })} /></label>
@@ -140,7 +141,7 @@ function Home({ C, onLeave, onEdit }) {
         <section aria-labelledby="invite"><h2 id="invite">Invite friends</h2>
           {boss ? <Invite room={code} full={!free} onNote={tell} text={`Join ${name} on Gully Cric. No sign-up, just your name.`} /> : <p>{captain ? `${club.members[host]?.name ?? captain.name} is the captain and can invite friends.` : 'The captain can invite friends.'} Ask them for a link.</p>}</section>
         <section aria-labelledby="club-settings"><h2 id="club-settings">The club</h2>
-          <div className="btns">{boss && <button type="button" className="btn line" onClick={onEdit}>Change name or flag</button>}{!boss && captain && !captain.here && <Do className="btn line" run={() => act(async () => { const got = await passHost(code, me); if (got.why) tell(got.why === 'slow' ? 'Too many tries. Wait ten minutes.' : 'The captain was here in the last 30 days. After that, anybody in the club can take over.'); return {}; })}>Take over as captain</Do>}<button type="button" className="btn line" onClick={onLeave}>Leave the club</button></div>
+          <div className="btns">{boss && <button type="button" className="btn line" onClick={onEdit}>Change name or flag</button>}{!boss && captain && !captain.here && <Do className="btn line" run={() => act(async () => { const got = await passHost(code, me); if (got.why) tell(got.why === 'slow' ? 'Too many tries. Wait ten minutes.' : 'The captain was here in the last seven days. After that, anybody in the club can take over.'); return {}; })}>Take over as captain</Do>}<button type="button" className="btn line" onClick={onLeave}>Leave the club</button></div>
           <p className="fine">The club is kept on this site&rsquo;s server. Only its members can read it, and it is deleted twelve months after anybody last used it.</p></section>
       </div>
       {sure && <Dialog title={club.members[sure.who]?.name ?? sure.name} onClose={() => setSure(null)}>
@@ -179,14 +180,26 @@ function ClubAdda({ C }) {
   );
 }
 
-function Inside({ room, first, onFirst, hash, data, photos, players, mine, open, onGone, onNew }) {
-  const C = useClubRoom(room, players), { club, me, send, line, boss, ready, size } = C, [dialog, setDialog] = useState(''), [edit, setEdit] = useState({}), [long, setLong] = useState(false), tab = isTalk(hash) ? 'pavilion' : TABS.some(([k]) => k === hash) ? hash : '';
-  useEffect(() => { if (first && ready && line === 'live' && boss && C.mine && !club.name) send(first).then(ok => ok && onFirst()); }, [first, ready, line, boss, !!C.mine, club.name]);
-  const names = Object.fromEntries(mine.map(c => [c.id, c.body.name])), token = boss ? inviteOf(room, WEEK) : '', shared = { ...C, all: mine.map(c => c.id), open, invite: token && invitationLink(location.href, token) };
+/** The club with my own sealed calls in it. The server shows them to me alone, and to nobody else before they close. */
+function useSealed({ club, me, code, line, send: put }) {
+  const [mine, setMine] = useState({}), stamp = JSON.stringify(Object.values(club.called).map(x => x[me])), load = useCallback(() => myCalls(code).then(setMine, () => {}), [code]);
+  useEffect(() => { if (me && line === 'live') load(); }, [stamp, me, line, load]);
+  const send = useCallback(async (b, quiet) => { const ok = await put(b, quiet); if (ok && b.k === 'tip') await load(); return ok; }, [put, load]);
+  return { sealed: true, club: useMemo(() => withMine(club, me, mine), [club, me, mine]), send };
+}
+
+function Inside({ room, onFirst, hash, data, photos, players, mine, open, onGone, onNew }) {
+  const C = useClubRoom(room, players), { me, send, line, boss, ready, size } = C, [, look] = useState(0), [dialog, setDialog] = useState(''), [edit, setEdit] = useState({}), [long, setLong] = useState(false), tab = isTalk(hash) ? 'pavilion' : TABS.some(([k]) => k === hash) ? hash : '';
+  // The name and flag chosen for a new club, until the club has them. Under "club" when the answer that would have told its number was lost
+  const { name } = C.club, key = firstOf(room) || !ready || !boss || name || C.people.length > 1 ? room : 'club', first = firstOf(key), club = name || !first || !boss ? C.club : { ...C.club, name: first.name, flag: first.flag, colour: first.colour };
+  const named = () => { keepFirst(key, null); look(n => n + 1); onFirst(); };
+  useEffect(() => { if (!first || !ready || line !== 'live' || !boss || !C.mine) return; if (name) named(); else send(first).then(ok => ok && named()); }, [!!first, ready, line, boss, !!C.mine, name]);
+  const names = Object.fromEntries(mine.map(c => [c.id, c.body.name])), token = boss ? inviteOf(room, WEEK) : '', shared = { ...C, ...useSealed(C), all: mine.map(c => c.id), open, invite: token && invitationLink(location.href, token) };
   const nav = <nav className="dug-tabs" aria-label="Club">{TABS.map(([k, l]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>;
   const chair = useCallback(a => send({ k: 'chair', auction: a.id }), [send]);
   const notes = (
     <>
+      {C.late && line === 'live' && <p className="sending" role="status">Sending. Many are writing at once&hellip;</p>}
       {C.note && <p className="slip" role="alert">{C.note}</p>}
       {line === 'connecting' && ready && <p className="slip" role="status">The connection is gone. This page keeps trying, and what you send goes out when it is back.</p>}
       {line === 'elsewhere' && <p className="slip" role="status">You have this club open in another window, so this one only shows it. <button type="button" className="btn line" onClick={C.here}>Use it here</button></p>}
@@ -224,7 +237,7 @@ function Front({ mine, saved, open, note }) {
       <header className="colony"><div><h1>Community</h1><p>Everyone is a cricket expert until it&rsquo;s their turn to bat.</p></div><Terrace /></header>
       {note && <p className="slip" role="alert">{note}</p>}
       <section className="your-clubs" aria-labelledby="your-clubs"><h2 id="your-clubs">Your clubs</h2>
-        <ul>{mine?.map(c => <li key={c.id}><button type="button" className="club-card" onClick={() => open(c.id)}><Flag flag={c.body.flag} colour={c.body.colour} /><b>{c.body.name ?? 'Unnamed club'}</b><small>{c.people} of 10 players{c.mine ? ', you are captain' : ''}</small></button></li>)}
+        <ul>{mine?.map(c => <li key={c.id}><button type="button" className="club-card" onClick={() => open(c.id)}><Flag flag={c.body.flag} colour={c.body.colour} /><b>{c.body.name ?? (c.mine && (firstOf(c.id) ?? firstOf('club'))?.name) ?? 'Unnamed club'}</b><small>{c.people} of 10 players{c.mine ? ', you are captain' : ''}</small></button></li>)}
           <li><a className="club-card new" href="#create"><span aria-hidden="true">+</span><b>Create a club</b><small>A name, a flag, ten seats</small></a></li><li><a className="club-card new" href="#join"><span aria-hidden="true">&rarr;</span><b>Join a club</b><small>With a friend&rsquo;s link</small></a></li></ul>
         {mine === null && <p role="status">Looking for your clubs&hellip;</p>}
       </section>
@@ -235,7 +248,7 @@ function Front({ mine, saved, open, note }) {
 }
 
 export function Clubhouse() {
-  const [data, setData] = useState(null), [photos, setPhotos] = useState({}), [hash, setHash] = useState(read), [room, setRoom] = useState(last), [mine, setMine] = useState(null), [first, setFirst] = useState(null), [note, setNote] = useState('');
+  const [data, setData] = useState(null), [photos, setPhotos] = useState({}), [hash, setHash] = useState(read), [room, setRoom] = useState(last), [mine, setMine] = useState(null), [note, setNote] = useState('');
   const players = useMemo(() => (data ? pool(data) : null), [data]), saved = useMemo(() => (data ? savedClubs({ data, players }) : savedClubs()), [data, players]);
   const refresh = useCallback(() => myRooms('club').then(l => { setMine(l); setNote(''); }, () => { setMine(m => m ?? []); setNote('Could not reach the server, so your clubs are not listed. Check your connection and load the page again.'); }), []);
   const open = useCallback(id => { setLast(id); setRoom(id); if (location.hash) history.pushState(null, '', location.pathname + location.search); setHash(''); scrollTo(0, 0); }, []);
@@ -246,14 +259,14 @@ export function Clubhouse() {
   useEffect(() => { refresh(); }, [room, refresh]);
   useEffect(() => { const id = roomIn(hash); if (id) open(id); }, [hash, open]);
   /** In. Somebody may have pasted the link of an auction party here: that has its own page. */
-  const entered = async (id, club) => { try { const kind = club ? 'club' : await kindOf(id); if (kind === 'party') { location.href = `${PAGES.party}#room=${id}`; return; } } catch { /* it opens and says so itself */ } setFirst(club ?? null); history.replaceState(null, '', location.pathname + location.search); open(id); };
+  const entered = async (id, club) => { try { const kind = club ? 'club' : await kindOf(id); if (kind === 'party') { location.href = `${PAGES.party}#room=${id}`; return; } } catch { /* it opens and says so itself */ } history.replaceState(null, '', location.pathname + location.search); open(id); };
   const door = hash === 'create' ? 'create' : hash === 'join' || hash.startsWith('invite=') ? 'join' : '', front = hash === 'clubs' || !room;
   return (
     <>
       <Chrome page="community" />
       {door ? <main id="main" className="page dugout"><p className="way-back"><a href="#clubs">Back to Community</a></p><h1>{door === 'create' ? 'Create Club' : 'Join Club'}</h1>{door === 'create' ? <CreateClub onIn={entered} /> : <JoinClub key={hash} hash={hash} onIn={entered} />}</main>
         : front ? <main id="main" className="page dugout">{hash === 'analyst' ? <><p className="way-back"><a href="#clubs">Back to Community</a></p>{data && <BeatTheAnalyst data={data} />}</> : <Front mine={mine} saved={saved} open={open} note={note} />}</main>
-          : <Inside key={room} room={room} first={first} onFirst={() => { setFirst(null); refresh(); }} hash={hash} data={data} photos={photos} players={players} mine={mine ?? []} open={open} onNew={() => go('create')} onGone={() => { setLast(''); setRoom(''); go('clubs'); refresh(); }} />}
+          : <Inside key={room} room={room} onFirst={refresh} hash={hash} data={data} photos={photos} players={players} mine={mine ?? []} open={open} onNew={() => go('create')} onGone={() => { setLast(''); setRoom(''); go('clubs'); refresh(); }} />}
       {!(isTalk(hash) && room) && <Foot />}
     </>
   );

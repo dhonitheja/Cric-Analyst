@@ -8,12 +8,12 @@
               info(what enter_room answered, how far the server's clock is ahead, how long the answer took). cheer(what, who)
      post     (request, body, tab) => { how }: hands an action to the server function for this kind of room. It throws when there was no answer.
    Returns send(body), which ends in { how, maybe }. maybe: it went out and nobody answered, so it may have counted: look at the list before offering it again. Also here() to play in this window after all, sync() and close(). */
-export const PAGE = 200;
+const PAGE = 200, WHOLE = 1000;      // entries asked for at once: few at first, more when the line is quick. The API gives no more than a thousand
 
 export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), retry = 1000, most = 30000, look = 5000, lookLive = 20000, patience = 10000, fresh = 15000 } = {}) {
   const later = new Map(), unsent = [];
   let last = 0, topic, channel, live = false, since = 0, shut = 0, openAt = 0;      // the list and the live channel
-  let want = true, turn = null, wish = Date.now() + fresh, mine = false, known, again = false, busy, timer, fails = 0, missed = 0, stopped = false, sending = false;      // want: to play in this window. turn: what the server said when this window looked. wish: how long that wish may push another window aside
+  let want = true, turn = null, wish = Date.now() + fresh, mine = false, known, again = false, busy, timer, fails = 0, missed = 0, crowd = 0, stopped = false, sending = false;      // want: to play in this window. turn: what the server said when this window looked. wish: how long that wish may push another window aside
 
   const pause = n => Math.min(most, retry * 2 ** (n - 1)) * (0.5 + Math.random() / 2);   // longer each time, and uneven, so that not everybody returns at the same moment
   /** On a half-dead line a request can hang for minutes. Everything here may be asked twice. */
@@ -44,10 +44,10 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
   }
 
   async function read() {
-    for (;;) {
-      const { data, error } = await soon(db.from('events').select('seq, who, at, body').eq('room', room).gt('seq', last).order('seq').limit(PAGE));
+    for (let page = PAGE; ;) {
+      const from = Date.now(), { data, error } = await soon(db.from('events').select('seq, who, at, body').eq('room', room).gt('seq', last).order('seq').limit(page));
       if (error) throw error; if (stopped) return;
-      data.forEach(take); if (data.length < PAGE) return;
+      data.forEach(take); if (data.length < page) return; if (Date.now() - from < 1000) page = Math.min(WHOLE, page * 2);
     }
   }
 
@@ -81,7 +81,8 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
     try {
       while (unsent.length && mine && !stopped) {
         const a = unsent[0]; a.maybe = true; const got = await soon(post(a.request, a.body, tab)); a.maybe = false; missed = 0;
-        if (got.how === 'slow') { setTimeout(push, retry * 2); return; }
+        if (got.how === 'slow') { setTimeout(push, Math.min(retry * 3, retry * 0.5 * 2 ** crowd++) * (0.5 + Math.random() / 2)); return; }      // many write at once: again soon, then less often, and not all at the same moment
+        crowd = 0;
         if (got.how === 'elsewhere') { lose(); tell(); sync(); return; }
         if (unsent[0] === a) unsent.shift(); a.done(got); if (got.seq > last) sync();
       }

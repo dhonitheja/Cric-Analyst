@@ -124,6 +124,12 @@ dialog .tick { display: flex; align-items: center; gap: .5rem; min-height: 44px;
   .c-field { grid-template-columns: 6.5rem 1fr; }
 }
 @media (max-height: 34rem) { .ground3d { height: 5rem; } .community { padding-top: 3.2rem; } }
+@media (max-height: 34rem) { /* a phone held sideways: the words and the box to write in, and the club's own tabs in place of the menu */
+  .community:has(.over-talk) { padding: 2.9rem 0 0; } .community:has(.over-talk) .ground3d { display: none; } body:has(.over-talk) .tabbar { display: none; }
+  .community:has(.over-talk) .composer { padding-block: .4rem calc(.4rem + env(safe-area-inset-bottom)); gap: .4rem .7rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; } .community:has(.over-talk) .extras { grid-column: auto; } .community:has(.over-talk) .composer > :not(.extras, textarea, .solid) { grid-column: 1 / -1; }
+  .community:has(.over-talk) .room-head { display: flex; align-items: center; gap: 1rem; padding: 0 1rem; } .community:has(.over-talk) .back { position: static; order: -1; } .community:has(.over-talk) .board { padding: 0; border: 0; background: none; } .community:has(.over-talk) .board h2 { font-size: 1.15rem; }
+  .community .dug-tabs a { min-height: 44px; } .over-talk .slip { margin: .3rem 1rem; padding-block: .3rem; }
+}
 @media (prefers-reduced-motion: reduce) { .fun { display: none; } }
 
 /* ---------- the Dugout ---------- */

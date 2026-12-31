@@ -11,6 +11,7 @@ import { cloudOn } from './cloud.js';
 import { BattleBar, Compose, Dugout, NowBar, useNow } from './Memes.jsx';
 import { Media } from './Post.jsx';
 import { Meme, useKept } from './useMeme.js';
+import { LIMIT } from './engine.js';
 import { phase } from './meme.js';
 import { incoming, install, watchInstall } from './shareIn.js';
 import { kept, parties } from './room.js';
@@ -77,7 +78,7 @@ function Room({ code, hosting, first, books, onLeave, gift, onGift, kit }) {
   const words = { joining: 'Finding the hall\u2026', live: '', sync: 'Catching up with the host\u2026', away: 'Lost the host. This page keeps trying. What you send now waits here for up to ten minutes and goes out when they are back.', none: `Nobody is hosting ${code} right now. Check the code, or ask the host to open their page. This page keeps trying.`, off: 'Could not connect. You may be offline, or this network may be blocking it. Try mobile data or another Wi-Fi. This page keeps trying.' };
   const banned = s.banned.includes(me), hostGone = ROOMS && status === 'live' && s.host && !boss && !online.includes(s.host);
   if (ROOMS) words.away = 'Lost the connection. This page keeps trying, and what you send goes out when it is back.';
-  const say = words[status];
+  const say = words[status], room = LIMIT.events - LIMIT.desk - s.seq, keeper = P.people?.find(p => p.who === s.host)?.name;
   return (
     <Meme.Provider value={ctx}>
       <header className="bar">
@@ -94,10 +95,12 @@ function Room({ code, hosting, first, books, onLeave, gift, onGift, kit }) {
       {P.back !== null && <p className="notice" role="status">The newest saved copy of this party was damaged. This is the last good one, from {when(P.back)}; anything after that may be missing. The damaged copy has not been deleted.</p>}
       {hostGone && <p className="notice" role="status">The host, {s.people[s.host]?.name ?? 'your friend'}, is away. Chat and predictions go on. <button type="button" onClick={() => ask(async () => { const got = await passHost(code, me); if (got.why) P.tell(got.why === 'slow' ? 'Too many tries. Wait ten minutes.' : 'The host was here a moment ago. After five minutes anybody can take over.'); return {}; })}>Take over as host</button></p>}
       {P.note && <p className="notice bad" role="alert">{P.note}</p>}
+      {P.late && status === 'live' && <p className="sending" role="status">Sending. Many are writing at once&hellip;</p>}
+      {mine && s.seq > LIMIT.events * .75 && <p className="notice" role="status">{room > 0 ? `This hall is filling up: there is space for about ${room} more actions and messages. ${boss ? 'Finish the big names, end the day, and open a new hall for the rest.' : 'After that only the host can go on, to finish the auction.'}` : boss ? 'This hall is full for your friends. You can still sell players and end the day. Then open a new hall.' : 'This hall is full. The host can still finish the auction, and you can watch.'}</p>}
       {status === 'gone' ? <main id="main" className="gate"><h1>You are not in this party any more</h1><p>You left, the host removed you, or the party was deleted after 30 days.</p><button type="button" className="gold" onClick={onLeave}>Go to the front door</button></main>
         : ROOMS && boss && !s.name && !first && status === 'live' ? <main id="main" className="gate"><h1>Name your hall</h1><Start onOpen={(_, room) => send(room)} /></main>
         : banned ? <main id="main" className="gate"><h1>The host has shown you the door</h1><button type="button" className="gold" onClick={onLeave}>Go to the front door</button></main>
-        : !mine || mine.left ? <main id="main" className="gate"><h1>{s.name ? `You are at the door of ${s.name}` : 'Finding the hall'}</h1>{s.name ? <><p>{s.order.filter(id => !s.people[id].left).length || 'Nobody'} inside so far. Everybody in the party sees your name, shirt, messages, moods and predictions.</p><Kit onDone={x => send({ k: 'me', ...x })} /></> : <Hammer className="swing" />}{!s.name && <button type="button" className="quiet" onClick={onLeave}>Go back</button>}</main> : (
+        : !mine || mine.left ? <main id="main" className="gate"><h1>{s.name ? `You are at the door of ${s.name}` : ROOMS && status === 'live' ? 'You are early' : 'Finding the hall'}</h1>{s.name ? <><p>{s.order.filter(id => !s.people[id].left).length || 'Nobody'} inside so far. Everybody in the party sees your name, shirt, messages, moods and predictions.</p><Kit onDone={x => send({ k: 'me', ...x })} /></> : <>{ROOMS && status === 'live' && <p role="status">{keeper ? `${keeper} is still setting up the hall.` : 'The host is still setting up the hall.'} Your seat is kept, and this page goes on by itself as soon as the hall has a name.</p>}<Hammer className="swing" /></>}{!s.name && <button type="button" className="quiet" onClick={onLeave}>Go back</button>}</main> : (
           <main id="main" className={`room tab-${tab}`} style={paint(s.lot?.team || s.lots.at(-1)?.team)}>
             <section className="col-left" aria-label="Franchise tables"><Tables s={s} team={tab === 'teams' ? team : ''} onTeam={k => { setTeam(k); setTab('teams'); }} /></section>
             <div className="col-mid">
