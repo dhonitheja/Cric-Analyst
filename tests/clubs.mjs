@@ -196,7 +196,7 @@ const SCENES = {
     // Full of words before it is full of entries, and a host who has done a day's work: the desk has space and a day of its own
     const two = await asha.create('party'); await dev.join(two.invite); const h2 = await asha.open(two.room, HALL), g2 = await dev.open(two.room, HALL); await h2.send({ k: 'room', name: 'Loud hall', purse: 0, lock: 0, source: 'manual' }); await h2.send({ k: 'me', name: 'Asha', team: 'mi' }); await g2.send({ k: 'me', name: 'Dev', team: 'csk' });
     const heavy = b => S.sql('update public.rooms set bytes = $2 where id = $1', [two.room, b]), stage = () => h2.send({ k: 'lot', player: { name: `Loud ${++n}`, role: 'bat' }, base: 100 }); await heavy(5000000); o.words = [(await g2.send({ k: 'say', text: 'more' })).how, (await stage()).how, (await h2.send({ k: 'sold', team: 'mi', amount: 100 })).how, (await stage()).how]; await heavy(6000000); o.brim = [(await h2.send({ k: 'bid', team: 'mi', amount: 200 })).how, (await h2.send({ k: 'sold', team: 'mi', amount: 200 })).how, (await stage()).how, (await h2.send({ k: 'end', on: true })).how, (await h2.send({ k: 'end', on: false })).how];
-    await heavy(1000); await S.sql(`update private.days set entries = 3000 where who = any($1::uuid[])`, [[h2.me, g2.me]]); await h2.send({ k: 'end', on: false }); o.day = [(await g2.send({ k: 'say', text: 'x' })).how, (await h2.send({ k: 'say', text: 'x' })).how, (await stage()).how, (await h2.send({ k: 'cancel' })).how]; return o;
+    await heavy(1000); await S.sql(`update private.days set entries = 3000 where who = any($1::uuid[])`, [[h2.me, g2.me]]); await h2.send({ k: 'end', on: false }); o.day = [(await g2.send({ k: 'say', text: 'x' })).how, (await h2.send({ k: 'say', text: 'x' })).how, (await stage()).how, (await h2.send({ k: 'cancel' })).how]; [h, g, m, h2, g2].forEach(w => w.room.close()); return o;
   },
   /* ---------- links, a captain who is gone, one network, many at once ---------- */
   async seats() {
@@ -241,5 +241,7 @@ const SCENES = {
   },
 };
 const only = process.argv[4]?.split(','); let failed;
-try { await Promise.all(Object.entries(SCENES).filter(([k]) => !only || only.includes(k)).map(async ([k, f]) => { const t = Date.now(); try { out[k] = await f(); } catch (e) { out[k] = { error: String(e?.stack ?? e) }; } out[k].ms = Date.now() - t; })); } catch (e) { failed = e; }
+// All scenes at the same time, and after them the one that is timed: twenty people and the server share this one process with everything else in it
+const scene = async ([k, f]) => { const t = Date.now(); try { out[k] = await f(); } catch (e) { out[k] = { error: String(e?.stack ?? e) }; } out[k].ms = Date.now() - t; }, mine = Object.entries(SCENES).filter(([k]) => !only || only.includes(k));
+try { await Promise.all(mine.filter(([k]) => k !== 'rush').map(scene)); await Promise.all(mine.filter(([k]) => k === 'rush').map(scene)); } catch (e) { failed = e; }
 await Promise.race([S.stop(), nap(5000)]); fs.rmSync(process.argv[3], { recursive: true, force: true, maxRetries: 5 }); console.log(JSON.stringify({ ...out, loud, failed: failed && String(failed) }, null, process.argv[4] ? 1 : 0)); process.exit();

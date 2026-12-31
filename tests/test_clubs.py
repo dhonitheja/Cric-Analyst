@@ -131,7 +131,7 @@ def test_a_missing_captain_and_one_loud_network(r):
 
 def test_twenty_people_at_the_same_moment_all_get_through(r):
     x = r["rush"]
-    assert x["ok"] and x["once"] and x["slowest"] < 8000
+    assert x["ok"] and x["once"] and x["slowest"] < 3000
 
 
 def test_a_server_function_beside_the_database_that_does_not_answer():
