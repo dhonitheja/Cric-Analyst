@@ -10,7 +10,7 @@ import { LIMIT, REACTIONS, tidy } from './store.js';
 import { time } from '../shared/safe.js';
 
 const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : ''), CODE = /^[A-Z]{6}$/;
-const START = { name: '', founder: '', members: {}, order: [], rooms: {}, dares: [], results: {}, leagues: {}, auctions: {}, matches: {}, tips: {}, called: {}, opened: {}, outcomes: {}, removed: [], halls: [], flag: 0, colour: 0 };
+const START = { name: '', founder: '', members: {}, order: [], rooms: {}, dares: [], results: {}, leagues: {}, auctions: {}, matches: {}, tips: {}, called: {}, opened: {}, gone: {}, outcomes: {}, removed: [], halls: [], flag: 0, colour: 0 };
 /** What a club's flag can look like: how many patterns there are, and the cloths. The drawings are in Flag.jsx. */
 export const FLAGS = 8, PAINTS = ['#c53524', '#1f5fae', '#0f7a4f', '#7a3fa0', '#d98200', '#0f8a94', '#b0306f', '#14213d', '#8a5a2b', '#4b5710'];
 const pick = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
@@ -89,7 +89,7 @@ export function judge(c, { a: by, b, at }, players, here = []) {
   if (b.k === 'club' && by !== c.founder) return 'Only the captain can do that.';
   if (b.k === 'tip') return seal(c, b, at).no ?? '';
   if (b.k === 'reveal') return due(c, b.match, at).length ? '' : 'Those calls are not open yet.';
-  if (b.k === 'match' || b.k === 'match-off') { const no = mayList(c, b, at); if (no) return no; }
+  if (b.k === 'match' || b.k === 'match-off') { const no = mayList(c, by, b, at); if (no) return no; }
   if (b.k === 'chair') return !A || A.phase === 'done' || A.by === by ? 'There is nothing to take over.' : by !== c.founder && here.includes(A.by) ? 'The auctioneer is here.' : '';
   if (b.k === 'bid') { const who = by === A?.by && typeof b.as === 'string' && b.as.startsWith('cpu') ? b.as : by, no = !A || b.lot !== L?.n ? 'That player is gone' : cannot(A, who, b.amount, players); if (no) return `${no}.`; }
   // The hammer falls on the top bid and on nothing else, and not before the time everybody was promised. The server's clock counts from its own last entry.

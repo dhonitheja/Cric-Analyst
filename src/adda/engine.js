@@ -18,7 +18,7 @@ export const MOODS = {
 export const CLAIMS = { max: 'is not worth more than', never: 'will never be bought by', change: 'I change teams if he goes to', unsold: 'will go unsold', sure: 'is definitely going to' };
 export const CHEERS = ['🔥', '😂', '👏', '😭', '🤡', '💰', '🍿', '🔨'];
 export const VOTED = { troll: 'Professional Troller', voice: 'Best Commentator', delusion: 'Most Delusional Fan' };
-export const LIMIT = { people: 20, events: 20000, desk: 2000, text: 600, name: 18, room: 40, words: 140, price: 10000, purse: 40000 };
+export const LIMIT = { people: 20, events: 20000, desk: 2000, bytes: 5e6, text: 600, name: 18, room: 40, words: 140, price: 10000, purse: 40000 };
 export const LOCKS = [0, 30, 60, 90];
 
 const clean = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : ''), has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);

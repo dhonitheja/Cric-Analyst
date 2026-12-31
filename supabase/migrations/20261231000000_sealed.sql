@@ -28,10 +28,10 @@ alter table private.kinds add column spare integer not null default 0;
 update private.kinds set spare = 1000000 where kind in ('party', 'club');
 
 -- Does this entry carry an auction on? In a party the same kinds as DESK in src/adda/engine.js, and anybody's page may open the predictions when their time is up.
--- In a club the hammer and the end of a mock auction.
+-- In a club the hammer and the end of a mock auction, and the calls that have closed.
 create function private.desk(r public.rooms, person uuid, what jsonb) returns boolean language sql immutable set search_path = '' as $$
   select case r.kind when 'party' then what ->> 'k' = 'open' or (r.host is not distinct from person and what ->> 'k' in ('room', 'mute', 'pause', 'end', 'purse', 'lot', 'cancel', 'bid', 'sold', 'unsold', 'fix', 'drop'))
-    when 'club' then what ->> 'k' in ('gone', 'close-sale') else false end
+    when 'club' then what ->> 'k' in ('gone', 'close-sale', 'calls') else false end
 $$;
 
 -- As in 20261229000000_rooms.sql, with more space and a longer day for the desk, and a way in for somebody new when the room is full of words.
@@ -64,11 +64,12 @@ begin
 end $$;
 
 -- As in 20261230000000_clubs.sql, and new: 30 MB a day from one network (the desk 40), so that many guest accounts behind one address cannot fill the database;
+-- five entries at once in place of three;
 -- and what is hidden in a club: {match, body} is this person's call, {match} alone means that all of them are on the list now.
 create or replace function public.add_events(in_room uuid, person uuid, from_tab uuid, action uuid, at_seq integer, what jsonb, hidden jsonb, as_host boolean, address text) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare r public.rooms; got jsonb; n integer := jsonb_array_length(what); home bytea := private.net_of(address); size integer := octet_length(what::text) + coalesce(octet_length(hidden::text), 0);
 begin
-  if n is null or n not between 1 and 3 then return jsonb_build_object('how', 'no'); end if;
+  if n is null or n not between 1 and 5 then return jsonb_build_object('how', 'no'); end if;
   if exists (select 1 from jsonb_array_elements(what) x where octet_length(x::text) > 3900) then return jsonb_build_object('how', 'long'); end if;      -- the table takes 4,000: "unnamed" below needs the rest
   select * into r from public.rooms where id = in_room for update;
   if not found then return jsonb_build_object('how', 'no'); end if;

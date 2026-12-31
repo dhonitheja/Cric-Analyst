@@ -13,5 +13,5 @@ export function useHall(room) {
   // Pictures need a place on the server that checks them first. Until then links, stickers and words do the job.
   const link = useRef({ send, pic: async () => null, put: async () => { throw new Error('Your own pictures cannot be shared here yet. Links, stickers and captions work.'); } }); link.current.send = send;
   const cheer = useCallback(what => { call('cheer', { in_room: room, what }).catch(() => {}); }, [room]);      // it comes back to this page too, like everybody else's
-  return { float, floats, s, online: R.online, status, me: R.me, note: R.note, tell, late: R.late, ahead: R.ahead, link, send, cheer, saving: true, back: null, takeOver: R.here, boss: R.boss && status !== 'other', people: R.people, size: R.size, kind: R.kind };
+  return { float, floats, s, online: R.online, status, me: R.me, note: R.note, tell, late: R.late, bytes: R.bytes, ahead: R.ahead, link, send, cheer, saving: true, back: null, takeOver: R.here, boss: R.boss && status !== 'other', people: R.people, size: R.size, kind: R.kind };
 }

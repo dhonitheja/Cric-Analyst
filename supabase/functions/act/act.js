@@ -32,11 +32,13 @@ const KINDS = {
     start: fold([]), step: (c, e) => { try { return clubStep(c, { a: e.who, n: e.seq, at: e.at, b: e.body, host: e.body.boss === true }, null); } catch { return c; } },
     async decide(c, { by, at, b, view, room, rpc }) {
       const no = judge(inClub(c, view), { a: by, b, at }, PLAYERS, view.here); if (no) return { no };
+      if (b.k === 'match-off') return { list: [b], hidden: { match: b.match } };      // its calls go with it
       if (!['tip', 'reveal'].includes(b.k)) return { list: [b] };
       // A call is kept apart, where only its owner can read it. The list says that there is one. When it closes, the first page that asks has all of them published.
       const calls = await rpc('calls_of', { in_room: room, in_match: b.match });
       if (b.k === 'tip') return { list: [{ k: 'called', match: b.match }], hidden: { match: b.match, body: { ...calls[by], ...seal(c, b, at).call } } };
-      const { list, done } = publish(c, b.match, at, Object.fromEntries(view.seated.filter(p => calls[p]).map(p => [p, calls[p]]))); return { list, ...(done && { hidden: { match: b.match } }) };
+      const { list, done } = publish(c, b.match, at, Object.fromEntries([...view.seated, ...Object.keys(calls).filter(p => !view.seated.includes(p) && !view.banned.includes(p))].filter(p => calls[p]).slice(0, 15).map(p => [p, calls[p]])));      // also of those who left and may come back. Fifteen always fit in five entries
+      return { list, ...(done && { hidden: { match: b.match } }) };
     },
   },
 };
