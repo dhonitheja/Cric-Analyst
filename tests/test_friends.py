@@ -43,6 +43,11 @@ def test_predictions_are_sealed_until_the_first_ball(r):
     assert r["mineStays"] and r["opened"], "my own call is there after a refresh, and at the first ball both see both"
 
 
+def test_the_live_feed_puts_a_wrong_day_right(r):
+    assert r["wrongDay"] == [[False, True], [False, False]], "no calls that the server would refuse, and a way out for who added it"
+    assert r["rightDay"], "the first call puts the match down with the time of the live feed"
+
+
 def test_small_things_that_stood_in_the_way(r):
     assert r["early"] == "You are early" and r["letIn"], "a friend who comes before the hall has a name is told so, and goes on by itself"
     assert r["sideways"] == [[True] * 4] * 5, "a phone held sideways: the box to write in, Send, the last words, no scrolling sideways"

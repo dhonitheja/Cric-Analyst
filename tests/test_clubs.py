@@ -105,7 +105,9 @@ def test_calls_open_for_everybody_when_they_close(r):
 def test_a_match_that_was_called_or_has_started_is_not_played_again(r):
     s = r["sealed"]
     assert s["first"] == "That match is not on the list." and s["stays"] == ["Only the captain, or whoever added it, can take a match off.", "Those two teams are on the list already, on that day or the one beside it."]
-    assert s["slip"] == ["Somebody has called that match already. Only the captain can take it off now.", "ok", 0, "That match was taken off after somebody had called it, so it cannot come back with a later time.", "no", "ok", "The first calls have closed, so it stays on the list."]
+    assert s["slip"] == ["Somebody has called that match already. Only the captain can take it off now.", "ok", 0, "You took that match off after somebody had called it. With a later time, another member has to add it.", "no", "ok", "ok", "ok", "The first calls have closed, so it stays on the list.",
+        "That match was taken off after somebody had called it, and its first time has passed. It cannot come back with a later one."], "a wrong time can be put right by two members, and by nobody once the match was to start"
+    assert s["odd"] == "That was not understood."
     assert s["share"] == ["You have added enough matches for now.", "ok"], "one member cannot use up the list for the others"
     assert s["played"] == ["no", "no"] and s["free"] == ["ok"] * 3 and s["gone"] == ["That match has started, so it stays on the list.", "no"]
     assert s["past"] == "That match has started already, so nobody can call it any more."
@@ -116,10 +118,10 @@ def test_the_live_feed_and_a_match_somebody_typed_in():
     code = f"import * as P from {json.dumps((ROOT / 'src/community/predict.js').as_uri())};" + """
       const H = 36e5, T = Date.parse('2027-04-05T10:00:00Z'), typed = (teams, starts) => ({ id: P.matchId(teams, starts), teams, starts, by: 'x' }), club = l => ({ matches: Object.fromEntries(l.map(m => [m.id, m])), outcomes: {}, opened: {}, called: {}, tips: {}, gone: {}, founder: 'x' }), live = [{ teams: ['csk', 'mi'], starts: T }];
       const twin = P.matches(club([typed(['mi', 'csk'], T + 9 * H), typed(['gt', 'rr'], T)]), live), early = P.matches(club([typed(['csk', 'mi'], T - 8 * H)]), live)[0], late = P.matches(club([typed(['csk', 'mi'], T + 5 * H)]), live)[0];
-      console.log(JSON.stringify([twin.map(m => m.teams.join()).sort(), [early.starts === T, P.isOpen(early, 'win', T - 9 * H), P.isOpen(early, 'win', T - 7 * H)], [P.isOpen(late, 'win', T - H), P.isOpen(late, 'win', T + H)]]));"""
+      console.log(JSON.stringify([twin.map(m => [m.teams.join(), m.twin?.starts - T || 0]).sort(), [early.starts === T, P.isOpen(early, 'win', T - 9 * H), P.isOpen(early, 'win', T - 7 * H)], [P.isOpen(late, 'win', T - H), P.isOpen(late, 'win', T + H)]]));"""
     x = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=ROOT)
     assert x.returncode == 0, x.stderr
-    assert json.loads(x.stdout) == [["csk,mi", "gt,rr"], [True, True, False], [True, False]]
+    assert json.loads(x.stdout) == [[["csk,mi", 9 * 3600000], ["gt,rr", 0]], [True, True, False], [True, False]]
 
 
 def test_a_very_long_party_can_always_be_finished(r):
