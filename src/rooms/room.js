@@ -47,7 +47,7 @@ export function openRoom(db, room, on, { me, post, tab = crypto.randomUUID(), re
     for (let page = PAGE; ;) {
       const from = Date.now(), { data, error } = await soon(db.from('events').select('seq, who, at, body').eq('room', room).gt('seq', last).order('seq').limit(page));
       if (error) throw error; if (stopped) return;
-      data.forEach(take); if (data.length < page) return; if (Date.now() - from < 1000) page = Math.min(WHOLE, page * 2);
+      data.forEach(take); if (data.length < page) return; if (Date.now() - from < 3000) page = Math.min(WHOLE, page * 2);
     }
   }
 

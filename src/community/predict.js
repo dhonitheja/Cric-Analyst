@@ -26,7 +26,7 @@ export function step(c, by, b, at) {
   if (b.k === 'match-off') {
     if (!M || (by !== M.by && by !== c.founder) || agreedOutcome(said)) return c;
     const { [b.match]: _, ...matches } = c.matches, { [b.match]: __, ...outcomes } = c.outcomes, { [b.match]: was, ...called } = c.called;
-    return { ...c, matches, outcomes, called, gone: was || c.tips[b.match] ? { ...c.gone, [b.match]: M } : c.gone };      // gone: it had calls, see mayList
+    return { ...c, matches, outcomes, called, gone: was || c.tips[b.match] ? { ...c.gone, [b.match]: { ...M, off: by } } : c.gone };      // gone: it had calls, see mayList
   }
   if (b.k === 'tip') {
     if (said) return c;                                                       // somebody already wrote the result down
@@ -54,13 +54,16 @@ export function step(c, by, b, at) {
 const AHEAD = 100, CALL = 700, PIECE = 3000, bytes = x => new TextEncoder().encode(JSON.stringify(x)).length;      // matches one person may add ahead of time, bytes of one person's calls on a match, bytes of one entry when they are published
 const NEAR = 36 * 60 * MIN, near = (list, teams, starts) => Object.values(list).filter(m => [...m.teams].sort().join() === [...teams].sort().join() && Math.abs(m.starts - starts) < NEAR);      // two teams never meet twice within a day and a half: another day is another name for the same match
 /** Why a match may not be added or taken off now, or ''. One that has started stays, and one with calls on it only the captain takes off, before the first calls close.
-    It never comes back with a later time or under the next day's name: so nobody can call a match with its result known. */
+    It comes back with a later time, or under the next day's name, only through somebody else than who took it off, and only until it was to start:
+    so a wrong time can be put right, and nobody alone can call a match with its result known. */
 export function mayList(c, by, b, at) {
   if (b.k === 'match') {
-    if (!Array.isArray(b.teams) || !Number.isFinite(b.starts)) return 'That was not understood.';
+    if (!Array.isArray(b.teams) || b.teams.length !== 2 || !b.teams.every(t => own(SHORT, t)) || !Number.isFinite(b.starts)) return 'That was not understood.';
     if (b.starts <= at) return 'That match has started already, so nobody can call it any more.';
     if (near(c.matches, b.teams, b.starts).length) return 'Those two teams are on the list already, on that day or the one beside it.';
-    if (near(c.gone, b.teams, b.starts).some(m => b.starts > m.starts)) return 'That match was taken off after somebody had called it, so it cannot come back with a later time.';
+    const was = near(c.gone, b.teams, b.starts).filter(m => b.starts > m.starts);
+    if (was.some(m => at >= m.starts)) return 'That match was taken off after somebody had called it, and its first time has passed. It cannot come back with a later one.';
+    if (was.some(m => m.off === by)) return 'You took that match off after somebody had called it. With a later time, another member has to add it.';
     return Object.values(c.matches).filter(m => m.by === by && m.starts > at).length >= AHEAD ? 'You have added enough matches for now.' : '';
   }
   const M = own(c.matches, b.match) && c.matches[b.match], captain = by === c.founder, callers = Object.keys(c.called[b.match] ?? c.tips[b.match] ?? {});
@@ -105,8 +108,8 @@ export function agreedOutcome(said) {
 export function matches(club, live = []) {
   const all = Object.fromEntries(Object.values(club.matches).map(m => [m.id, { ...m, result: agreedOutcome(club.outcomes[m.id]), opened: club.opened[m.id] }]));
   for (const m of live) {
-    const id = matchId(m.teams, m.starts), typed = all[id]; for (const x of near(all, m.teams, m.starts)) if (!x.live && x.id !== id) delete all[x.id];      // the same match, put down for another day
-    all[id] = { ...typed, ...m, id, live: true, result: m.result ?? typed?.result ?? null, ...(typed && { listed: typed.starts }) };
+    const id = matchId(m.teams, m.starts), typed = all[id], twin = near(all, m.teams, m.starts).find(x => !x.live && x.id !== id); if (twin) delete all[twin.id];      // the same match, put down for another day. The server has only that one
+    all[id] = { ...typed, ...m, id, live: true, result: m.result ?? typed?.result ?? null, ...(typed && { listed: typed.starts }), ...(twin && { twin }) };
   }
   return Object.values(all).sort((a, b) => a.starts - b.starts || (a.id < b.id ? -1 : 1));
 }

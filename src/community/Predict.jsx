@@ -107,16 +107,19 @@ function Outcome({ data, m, onSend }) {
 }
 const told = r => (r.win === 'none' ? 'No result' : `${SHORT[r.win]} won. ${SHORT[r.toss] ?? 'Nobody we know of'} won the toss${r.score === null ? '' : `, ${r.score} in the first innings`}.`);
 
-function Match({ data, m, club, me, send, now }) {
+function Match({ data, m, club, me, send, now, sealed }) {
   const [asking, setAsking] = useState(false), said = club.outcomes[m.id] ?? {}, other = Object.entries(said).find(([id]) => id !== me), started = now >= m.starts, by = !m.live && club.members[m.by]?.name, named = r => Object.keys(r.xi).map(t => SHORT[t]).join(' and ');
-  const drop = !m.result && (!m.live || (m.listed && m.listed !== m.starts)) && !mayList(club, me, { k: 'match-off', match: m.id }, now);
+  // What the club's own list has for this match, when that is not what the live feed says: only that can be taken off, and not once the match is about to start
+  const own = !m.live ? m : m.twin ?? (m.listed && Math.abs(m.listed - m.starts) >= 6e4 ? { id: m.id, starts: m.listed } : null), drop = !!own && !m.result && now < m.starts - PARTS.toss.shut && !mayList(club, me, { k: 'match-off', match: own.id }, now);
+  const no = sealed && m.live && !m.listed && !started ? mayList(club, me, { k: 'match', teams: m.teams, starts: m.starts }, now) : '';      // the server would not put it on the list, so it takes no calls
   return (
     <article className={`tie ${m.result ? 'settled' : ''}`}>
       <header><h3><Swatch team={m.teams[0]} />{SHORT[m.teams[0]]} <span>v</span> <Swatch team={m.teams[1]} />{SHORT[m.teams[1]]}</h3><p className="mono">{when(m.starts)}</p></header>
       {by && <p className="fine">Added by {by}. The calls close by the time above, so say so if it is wrong. The captain can take it off until the first calls close.</p>}
-      {m.live && m.listed && Math.abs(m.listed - m.starts) >= 6e4 && !started && <p className="fine">Your club has this match down for {when(m.listed)}, and calls close by the earlier time. The captain can take it off and add it again.</p>}
+      {m.live && own && !started && <p className="fine">Your club has this match down for {when(own.starts)}. {m.twin ? 'It takes calls again once that one is off the list.' : 'Calls close by the earlier time.'} The captain can take it off, and whoever calls it next puts it down with the right time.</p>}
+      {no && !m.twin && <p className="fine">{no}</p>}
       {m.result && <p className="told">{told(m.result)}</p>}
-      {!started && !m.result && <Slip data={data} m={m} club={club} me={me} send={send} now={now} />}
+      {!started && !m.result && !no && <Slip data={data} m={m} club={club} me={me} send={send} now={now} />}
       <Everyone m={m} club={club} now={now} />
       {started && !m.result && (m.live ? <p className="fine">The result comes in by itself after the match.</p> : (
         <div className="verdict">
@@ -125,7 +128,7 @@ function Match({ data, m, club, me, send, now }) {
           <div className="btns">{other && JSON.stringify(said[me]) !== JSON.stringify(other[1]) && <button type="button" className="btn red" onClick={() => send({ k: 'outcome', match: m.id, ...other[1] })}>{said[me] ? `Agree with ${club.members[other[0]].name}` : 'That is right'}</button>}
             <button type="button" className="btn line" onClick={() => setAsking(true)}>{said[me] || other ? 'Write a different result' : 'Write down the result'}</button></div>
         </div>))}
-      {drop && <button type="button" className="quiet" onClick={() => send({ k: 'match-off', match: m.id })}>Remove this match</button>}
+      {drop && <button type="button" className="quiet" onClick={() => send({ k: 'match-off', match: own.id })}>{own === m ? 'Remove this match' : 'Take the wrong one off'}</button>}
       {asking && <Dialog title={`${SHORT[m.teams[0]]} v ${SHORT[m.teams[1]]}`} onClose={() => setAsking(false)}><Outcome data={data} m={m} onSend={async o => { if (await send({ k: 'outcome', match: m.id, ...o })) setAsking(false); }} /></Dialog>}
     </article>
   );
@@ -139,7 +142,7 @@ function AddMatch({ club, me, send, now }) {
       <h2>Add an IPL match</h2><div>{pick(a, setA, 'Home')}{pick(b, setB, 'Away')}</div>
       <label>First ball, in your time<input type="datetime-local" required value={at} onChange={e => setAt(e.target.value)} /></label>
       <button className="btn" type="submit" disabled={!good || !!no}>Add the match</button>
-      <p className="fine">{a === b ? 'Pick two different teams.' : no || 'Check the time: calls close by it, and once somebody has called the match it can only be made earlier.'}</p>
+      <p className="fine">{a === b ? 'Pick two different teams.' : no || 'Check the time: calls close by it. A wrong one can be taken off and added again, but not once the match was to start.'}</p>
     </form>
   );
 }
@@ -165,9 +168,9 @@ export function Predictions({ data, C, groups, onNew }) {
       <section className="board"><div className="board-head"><h2>{club.name || 'Your group'}, IPL {season}</h2><div className="tabs" role="group" aria-label="When">{[['all', 'Whole IPL'], ['week', 'Last 7 days']].map(([k, l]) => <button key={k} type="button" aria-pressed={span === k} onClick={() => setSpan(k)}>{l}</button>)}</div></div>
         <TipTable club={club} me={me} list={span === 'week' ? list.filter(m => m.starts > now - WEEK) : list} />
         <details><summary>How points work</summary><ul><li>🪙 Toss: 1</li><li>🏆 Winner: 3</li><li>🧮 First innings total: 5 exactly right, 3 within 5 runs, 1 within 15</li><li>📋 Playing eleven: 5 for all 11, 3 for 10, 2 for 9, 1 for 8. The Impact Player does not count.</li><li>No result: only the toss counts.</li></ul></details></section>
-      <section><h2>Next up</h2>{ahead.length ? ahead.map(m => <Match key={m.id} {...{ data, m, club, me, send, now }} />) : <p>No matches to call. Add the next one below.</p>}{next.length > 6 && <p className="fine">{next.length - 6} more {next.length === 7 ? 'match' : 'matches'} to come.</p>}</section>
+      <section><h2>Next up</h2>{ahead.length ? ahead.map(m => <Match key={m.id} {...{ data, m, club, me, send, now, sealed }} />) : <p>No matches to call. Add the next one below.</p>}{next.length > 6 && <p className="fine">{next.length - 6} more {next.length === 7 ? 'match' : 'matches'} to come.</p>}</section>
       {!live.length && <AddMatch club={club} me={me} send={send} now={now} />}
-      {done.length > 0 && <section><h2>Finished</h2>{done.slice(0, 4).map(m => <Match key={m.id} {...{ data, m, club, me, send, now }} />)}{done.length > 4 && <details><summary>{done.length - 4} earlier</summary>{done.slice(4).map(m => <Match key={m.id} {...{ data, m, club, me, send, now }} />)}</details>}</section>}
+      {done.length > 0 && <section><h2>Finished</h2>{done.slice(0, 4).map(m => <Match key={m.id} {...{ data, m, club, me, send, now, sealed }} />)}{done.length > 4 && <details><summary>{done.length - 4} earlier</summary>{done.slice(4).map(m => <Match key={m.id} {...{ data, m, club, me, send, now, sealed }} />)}</details>}</section>}
     </div>
   );
 }
