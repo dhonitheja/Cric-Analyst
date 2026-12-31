@@ -86,6 +86,21 @@ def test_there_is_only_one_way_out_and_it_is_shut():
     assert all("const open = () => (PAUSED ? Promise.reject" in code[f] and code[f].count("createClient(") == 1 for f in clouds)
 
 
+def test_the_build_itself_refuses_to_publish_an_open_door(tmp_path):
+    """Vercel publishes what "npm run build" makes and runs no tests. So the build looks at the switches and at its own pages, and fails."""
+    scripts = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["scripts"]
+    assert scripts["postbuild"] == "node scripts/check_paused.mjs" and json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))["buildCommand"] == "npm run build"
+    good, page = (SRC / "shared/paused.js").read_text(encoding="utf-8"), "console.log('hello')"
+    (tmp_path / "src/shared").mkdir(parents=True), (tmp_path / "dist/assets").mkdir(parents=True)
+
+    def fit(switches, code):
+        (tmp_path / "src/shared/paused.js").write_text(switches, encoding="utf-8"), (tmp_path / "dist/assets/a.js").write_text(code, encoding="utf-8")
+        return subprocess.run(["node", ROOT / "scripts/check_paused.mjs", tmp_path], capture_output=True, timeout=30).returncode == 0
+    assert fit(good, page)
+    assert not fit(good.replace("PAUSED = true", "PAUSED = false"), page) and not fit(good.replace("ROOMS = null", "ROOMS = { url: 'x' }"), page)
+    assert not fit(good, "rpc('create_room')") and not fit(good, "'https://abcdefghijklmnopqrst.supabase.co'") and not fit(good, "'sb_secret_x'")
+
+
 @pytest.mark.parametrize("page,name,at", [
     *[("adda/Closed.jsx", "Closed", f"auction-adda.html{x}") for x in ("", f"#{CODE}", "#qwerty", "?share=1&url=https%3A%2F%2Fexample.com%2Fa")],
     *[("community/Closed.jsx", "Closed", f"community.html{x}") for x in ("", f"#join-{CODE}", "#play", "#pavilion", "#m-csk-mi", "#p-V%20Kohli", "#predict", "#league", "#auction", "#%")]])

@@ -36,3 +36,14 @@ def test_the_same_two_in_one_auction_party(r):
 def test_the_mock_auction_is_a_mode_of_its_own(r):
     assert r["mock"] == [["bid", 1], ["gone", 1]] and r["bidInReach"] is True and r["ended"]
     assert r["oneHall"] == [["Go in"], 1], "inviting the club again replaces the old entry"
+
+
+def test_predictions_are_sealed_until_the_first_ball(r):
+    assert r["called"] == [False, False], "a friend sees that there is a call and not what it is, and the match cannot be removed any more"
+    assert r["mineStays"] and r["opened"], "my own call is there after a refresh, and at the first ball both see both"
+
+
+def test_small_things_that_stood_in_the_way(r):
+    assert r["early"] == "You are early" and r["letIn"], "a friend who comes before the hall has a name is told so, and goes on by itself"
+    assert r["sideways"] == [[True] * 4] * 5, "a phone held sideways: the box to write in, Send, the last words, no scrolling sideways"
+    assert r["newClubs"].count(1) >= 3 and set(r["newClubs"]) <= {1, "not made"}, "the page loaded again while the club was being made: its name is not lost"

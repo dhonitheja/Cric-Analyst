@@ -227,5 +227,5 @@ def test_no_secret_key_is_in_the_repository_or_the_built_site():
 
 def test_the_old_server_code_cannot_be_deployed_by_accident():
     """Supabase's tools take what is in migrations and functions. The old code lives elsewhere, for its tests only."""
-    assert sorted(p.name for p in (ROOT / "supabase/migrations").iterdir()) == ["20261229000000_rooms.sql", "20261230000000_clubs.sql"] and sorted(p.name for p in (ROOT / "supabase/functions").iterdir()) == ["act", "tidy"]
+    assert sorted(p.name for p in (ROOT / "supabase/migrations").iterdir()) == ["20261229000000_rooms.sql", "20261230000000_clubs.sql", "20261231000000_sealed.sql"] and sorted(p.name for p in (ROOT / "supabase/functions").iterdir()) == ["act", "tidy"]
     assert "[A-Z]{6}" not in SQL.read_text(encoding="utf-8")

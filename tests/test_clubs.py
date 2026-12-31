@@ -87,6 +87,64 @@ def test_strange_input_limits_and_a_deleted_account(r):
     assert e["deleted"] == [False, "Guest", True, 1]
 
 
+def test_nobody_can_read_a_call_before_it_closes(r):
+    s = r["sealed"]
+    assert s["called"] == ["ok", "ok", "ok", "no", "no"] and s["peek"] == [[False, 1, True], [False, 0, True], [True, 1, True]], "a friend and the captain find nothing in the list, the table or the function, and everybody reads their own"
+    assert s["live"] is False and s["pages"] is False, "not in a live message and not in anybody's page"
+    assert s["write"] == [True, "no", "no"] and s["early"] == "no", "no browser writes a call or opens the calls before the time"
+
+
+def test_calls_open_for_everybody_when_they_close(r):
+    s, late = r["sealed"], "Too late: that has closed."
+    assert s["half"] == [late, "ok", "no", "ok", "no"], "toss and eleven close 35 minutes before; of a mixed call only the open part counts, and one page opens them for all"
+    assert s["tossOpen"] == ["csk", 11, 2, 0, ["toss", "xi"], False, 1], "the winner and the total are still hidden"
+    assert s["open"] == [late, "ok", "no"] and s["all"] == ["csk", 180, "mi", 180, 0], "at the first ball the rest, and no copy stays behind"
+    assert s["big"] and s["own"] == "srh" and s["tooBig"] == "no" and s["bigOpen"] == ["ok", True, True, 4], "ten full elevens at once"
+
+
+def test_a_match_that_was_called_or_has_started_is_not_played_again(r):
+    s = r["sealed"]
+    assert s["first"] == "That match is not on the list." and s["stays"] == ["Somebody has called that match already, so it stays on the list.", "no"]
+    assert s["played"] == ["no", "no"] and s["free"] == ["ok"] * 3 and s["gone"] == ["That match has started, so it stays on the list.", "no"]
+    assert s["past"] == "That match has started already, so nobody can call it any more."
+
+
+def test_a_very_long_party_can_always_be_finished(r):
+    x = r["long"]
+    assert x["past6000"] == [["ok"] * 4, "ok"] and x["opens"] == [True, True], "past the old limit of 6,000 it goes on, and 18,000 entries open in a page"
+    assert x["lastWord"] == ["ok", "This hall is full.", "no"] and x["newcomer"] == "ok" and x["deskGoesOn"] == ["ok", "no", "ok", "ok", "ok"], "talk stops, the host's desk does not"
+    assert x["edge"] == ["ok", "no", "ok", "no", "ok", "no"] and x["ended"] == [True, True, 3, True, 39700], "at the last place the player is sold and the day ends"
+    assert x["words"] == ["full", "ok", "ok", "ok"] and x["brim"] == ["full", "ok", "full", "ok", "ok"] and x["day"] == ["enough", "enough", "ok", "ok"], "the same when space or a person's day runs out"
+
+
+def test_an_invitation_lasts_as_long_as_there_are_seats(r):
+    s = r["seats"]
+    assert s["guests"] == [1] * 12 and s["kept"] == 9, "twelve new people came and went"
+    assert s["ten"] == ["full"] + ["in"] * 9 and s["none"] == 0 and s["loop"] and s["people"] == 10, "and still not one more than the seats"
+
+
+def test_a_missing_captain_and_one_loud_network(r):
+    s = r["seats"]
+    assert s["captain"] == [False, True], "not after six days, but after seven"
+    assert s["counted"] and s["network"] == ["crowded", "ok", "ok", "ok", "ok"], "one network's share for a day ends its talk, nobody else's, and a host still finishes"
+
+
+def test_twenty_people_at_the_same_moment_all_get_through(r):
+    x = r["rush"]
+    assert x["ok"] and x["once"] and x["slowest"] < 8000
+
+
+def test_a_server_function_beside_the_database_that_does_not_answer():
+    code = f"import {{ poster }} from {json.dumps((ROOT / 'src/rooms/live.js').as_uri())};" + """
+      const asked = []; let down = true, far = false; const db = { functions: { invoke: async name => { const near = name.includes('Region=ap-south-1'); asked.push(near ? 'near' : 'any'); return (near ? down : far) ? { data: null, error: { context: { status: 503 } } } : { data: { how: 'ok' } }; } } };
+      const send = poster(db, 'r', 'ap-south-1'), one = async id => { for (let i = 0; i < 4; i++) try { return (await send(id, {}, 't')).how; } catch { /* the page asks again */ } return 'lost'; };
+      const how = [await one('a'), await one('b')]; down = false; far = true; how.push(await one('c'), await one('d')); const none = []; await poster({ functions: { invoke: async n => { none.push(n); return { data: { how: 'ok' } }; } } }, 'r')('a', {}, 't');
+      console.log(JSON.stringify({ how, asked, none }));"""
+    x = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=ROOT)
+    assert x.returncode == 0, x.stderr
+    assert json.loads(x.stdout) == {"how": ["ok"] * 4, "asked": ["near", "any", "any", "any", "near", "near"], "none": ["act"]}, "one failure, then the way round; and back when that fails"
+
+
 def test_what_the_independent_review_found(r):
     v = r["review"]
     assert v["resale"] == ["no", "ok", "no", "ok", 1, True, 1000], "a correction cannot sell a player twice"
