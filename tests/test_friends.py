@@ -22,6 +22,7 @@ def test_two_friends_make_and_join_one_club(r):
     assert r["clubsMade"] == 1, "two presses in one moment make one club"
     assert r["link"] and r["whatsapp"] and r["seats"] == [8, ["Asha", "Dev"], "Asha", "", False], "free seats, both names, the captain, no link left in the address, and no link for a friend who is not the captain"
     assert r["saidOnce"] == 1 and r["focus"] == "Leave the club" and r["dialogFits"] and r["cut"]
+    assert r["beside"], "the server function is asked to run beside the database: three times faster on the hosted project"
     assert r["widePhone"] == [0] * 4 and r["removed"] and r["shut"]
 
 
