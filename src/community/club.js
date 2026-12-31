@@ -5,7 +5,7 @@
 import { SHORT } from '../analyst/helpers.js';
 import { GAMES, tidyRules } from '../engine/sim.js';
 import { cannot, full, open as openAuction, reduce as auctionStep } from './auction.js';
-import { due, mayList, seal, step as predict } from './predict.js';
+import { due, mayList, seal, step as predict, unsettles } from './predict.js';
 import { LIMIT, REACTIONS, tidy } from './store.js';
 import { time } from '../shared/safe.js';
 
@@ -99,7 +99,10 @@ export function judge(c, { a: by, b, at }, players, here = []) {
   }
   if (b.k === 'lot' && A && full(A)) return 'Every squad is full.';
   const host = b.k === 'del' && by === c.founder ? true : undefined;         // the captain may delete what others wrote
-  try { return step(c, { a: by, b, at, n: 0, host }, players) === c ? 'That cannot be done now.' : ''; } catch { return 'That was not understood.'; }
+  try {
+    const next = step(c, { a: by, b, at, n: 0, host }, players); if (next === c) return 'That cannot be done now.';
+    return b.k === 'outcome' && unsettles(c.outcomes[b.match], next.outcomes[b.match]) ? 'Two of you agreed on that result, so it stays.' : '';
+  } catch { return 'That was not understood.'; }
 }
 /** Seconds that a player stays on the stage from here. A new bid never shortens it below eight, however long the lots are. */
 export const waitFor = A => (A.lot?.bid ? Math.min(A.cfg.secs, 8) : A.cfg.secs);

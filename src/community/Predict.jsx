@@ -129,7 +129,7 @@ function Match({ data, m, club, me, send, now, sealed }) {
             <button type="button" className="btn line" onClick={() => setAsking(true)}>{said[me] || other ? 'Write a different result' : 'Write down the result'}</button></div>
         </div>))}
       {drop && <button type="button" className="quiet" onClick={() => send({ k: 'match-off', match: own.id })}>{own === m ? 'Remove this match' : 'Take the wrong one off'}</button>}
-      {asking && <Dialog title={`${SHORT[m.teams[0]]} v ${SHORT[m.teams[1]]}`} onClose={() => setAsking(false)}><Outcome data={data} m={m} onSend={async o => { if (await send({ k: 'outcome', match: m.id, ...o })) setAsking(false); }} /></Dialog>}
+      {asking && !m.result && <Dialog title={`${SHORT[m.teams[0]]} v ${SHORT[m.teams[1]]}`} onClose={() => setAsking(false)}><Outcome data={data} m={m} onSend={async o => { if (await send({ k: 'outcome', match: m.id, ...o })) setAsking(false); }} /></Dialog>}
     </article>
   );
 }

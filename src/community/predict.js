@@ -104,6 +104,12 @@ export function agreedOutcome(said) {
   return { toss: o.toss, win: o.win, score: o.score, xi };
 }
 
+/** Would this change a result that two members have agreed on? An eleven that is still missing may be added. */
+export function unsettles(was, now) {
+  const a = agreedOutcome(was), b = agreedOutcome(now), main = o => JSON.stringify([o.toss, o.win, o.score]);
+  return !!a && (!b || main(a) !== main(b) || Object.keys(a.xi).some(t => a.xi[t].join() !== b.xi[t]?.join()));
+}
+
 /** The club's matches with the live ones laid over them, first to last. The live feed has the last word on times and results. */
 export function matches(club, live = []) {
   const all = Object.fromEntries(Object.values(club.matches).map(m => [m.id, { ...m, result: agreedOutcome(club.outcomes[m.id]), opened: club.opened[m.id] }]));
