@@ -124,6 +124,21 @@ def test_the_live_feed_and_a_match_somebody_typed_in():
     assert json.loads(x.stdout) == [[["csk,mi", 9 * 3600000], ["gt,rr", 0]], [True, True, False], [True, False]]
 
 
+def test_a_result_that_two_members_agreed_on_stays():
+    """Nobody takes it back or turns it round: not one of the two, not a third with a first one's old version. An eleven that is still missing may be added."""
+    code = f"import * as P from {json.dumps((ROOT / 'src/community/predict.js').as_uri())}; import * as K from {json.dumps((ROOT / 'src/community/club.js').as_uri())};" + """
+      const T = Date.parse('2027-04-05T14:00:00Z'), teams = ['csk', 'mi'], match = P.matchId(teams, T), at = T + 5 * 36e5, xi = Array.from({ length: 11 }, (_, i) => `p${i}`), id = 'abcd'.split('');
+      let c = K.fold([]); const put = (a, b, when = at) => { const no = K.judge(c, { a, b, at: when }, new Map()); if (!no) c = K.step(c, { a, b, at: when, n: 1 }, new Map()); return no; };
+      for (const w of id) put(w, { k: 'me', name: w, team: 'csk' }, T - 9e6); put('a', { k: 'match', teams, starts: T }, T - 9e6);
+      const say = (a, o = {}) => put(a, { k: 'outcome', match, win: 'csk', toss: 'mi', score: 180, xi: {}, ...o }), now = () => { const r = P.agreedOutcome(c.outcomes[match]); return r && [r.win, r.score, Object.keys(r.xi)]; };
+      const open = [say('a', { score: 170 }), now(), say('b'), say('c'), now()], shut = [say('b', { score: 181 }), say('d', { score: 170 }), say('c', { win: 'none', toss: null, score: null }), now()];
+      const more = [say('b', { xi: { mi: xi } }), say('c', { xi: { mi: xi } }), now(), say('c'), now()]; console.log(JSON.stringify([open, shut, more]));"""
+    x = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=ROOT)
+    assert x.returncode == 0, x.stderr
+    no = "Two of you agreed on that result, so it stays."
+    assert json.loads(x.stdout) == [["", None, "", "", ["csk", 180, []]], [no, no, no, ["csk", 180, []]], ["", "", ["csk", 180, ["mi"]], no, ["csk", 180, ["mi"]]]]
+
+
 def test_every_time_a_match_was_taken_off_is_remembered():
     """The captain alone takes a called match off, puts it down earlier, calls it, takes that off too: the first time still counts."""
     code = f"import * as P from {json.dumps((ROOT / 'src/community/predict.js').as_uri())}; import * as K from {json.dumps((ROOT / 'src/community/club.js').as_uri())};" + """
