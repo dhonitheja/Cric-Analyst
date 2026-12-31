@@ -26,7 +26,7 @@ export function step(c, by, b, at) {
   if (b.k === 'match-off') {
     if (!M || (by !== M.by && by !== c.founder) || agreedOutcome(said)) return c;
     const { [b.match]: _, ...matches } = c.matches, { [b.match]: __, ...outcomes } = c.outcomes, { [b.match]: was, ...called } = c.called;
-    return { ...c, matches, outcomes, called, gone: was || c.tips[b.match] ? { ...c.gone, [b.match]: { ...M, off: by } } : c.gone };      // gone: it had calls, see mayList
+    return { ...c, matches, outcomes, called, gone: was || c.tips[b.match] ? [...c.gone, { ...M, off: by }] : c.gone };      // gone: it had calls, see mayList
   }
   if (b.k === 'tip') {
     if (said) return c;                                                       // somebody already wrote the result down

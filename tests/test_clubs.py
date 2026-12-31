@@ -116,12 +116,23 @@ def test_a_match_that_was_called_or_has_started_is_not_played_again(r):
 def test_the_live_feed_and_a_match_somebody_typed_in():
     """The same two teams put down for the day beside it are the same match, and the earlier of the two times closes the calls, as the server does."""
     code = f"import * as P from {json.dumps((ROOT / 'src/community/predict.js').as_uri())};" + """
-      const H = 36e5, T = Date.parse('2027-04-05T10:00:00Z'), typed = (teams, starts) => ({ id: P.matchId(teams, starts), teams, starts, by: 'x' }), club = l => ({ matches: Object.fromEntries(l.map(m => [m.id, m])), outcomes: {}, opened: {}, called: {}, tips: {}, gone: {}, founder: 'x' }), live = [{ teams: ['csk', 'mi'], starts: T }];
+      const H = 36e5, T = Date.parse('2027-04-05T10:00:00Z'), typed = (teams, starts) => ({ id: P.matchId(teams, starts), teams, starts, by: 'x' }), club = l => ({ matches: Object.fromEntries(l.map(m => [m.id, m])), outcomes: {}, opened: {}, called: {}, tips: {}, gone: [], founder: 'x' }), live = [{ teams: ['csk', 'mi'], starts: T }];
       const twin = P.matches(club([typed(['mi', 'csk'], T + 9 * H), typed(['gt', 'rr'], T)]), live), early = P.matches(club([typed(['csk', 'mi'], T - 8 * H)]), live)[0], late = P.matches(club([typed(['csk', 'mi'], T + 5 * H)]), live)[0];
       console.log(JSON.stringify([twin.map(m => [m.teams.join(), m.twin?.starts - T || 0]).sort(), [early.starts === T, P.isOpen(early, 'win', T - 9 * H), P.isOpen(early, 'win', T - 7 * H)], [P.isOpen(late, 'win', T - H), P.isOpen(late, 'win', T + H)]]));"""
     x = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=ROOT)
     assert x.returncode == 0, x.stderr
     assert json.loads(x.stdout) == [[["csk,mi", 9 * 3600000], ["gt,rr", 0]], [True, True, False], [True, False]]
+
+
+def test_every_time_a_match_was_taken_off_is_remembered():
+    """The captain alone takes a called match off, puts it down earlier, calls it, takes that off too: the first time still counts."""
+    code = f"import * as P from {json.dumps((ROOT / 'src/community/predict.js').as_uri())}; import * as K from {json.dumps((ROOT / 'src/community/club.js').as_uri())};" + """
+      const H = 36e5, T = Date.parse('2027-04-05T14:00:00Z'), now = T - 40 * H, teams = ['csk', 'mi'], early = T - 15 * H; let c = { ...K.fold([]), founder: 'cap' };
+      const go = b => { c = P.step(c, 'cap', b, now); }; for (const starts of [T, early]) { const match = P.matchId(teams, starts); go({ k: 'match', teams, starts }); go({ k: 'called', match }); go({ k: 'match-off', match }); }
+      console.log(JSON.stringify([c.gone.length, ...['cap', 'dev'].map(by => P.mayList(c, by, { k: 'match', teams, starts: T + 32 * H }, now).slice(0, 23)), P.mayList(c, 'cap', { k: 'match', teams, starts: T + 40 * H }, now)]));"""
+    x = subprocess.run(["node", "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=ROOT)
+    assert x.returncode == 0, x.stderr
+    assert json.loads(x.stdout) == [2, "You took that match off", "", ""]
 
 
 def test_a_very_long_party_can_always_be_finished(r):

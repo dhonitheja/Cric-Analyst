@@ -10,7 +10,7 @@ import { LIMIT, REACTIONS, tidy } from './store.js';
 import { time } from '../shared/safe.js';
 
 const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : ''), CODE = /^[A-Z]{6}$/;
-const START = { name: '', founder: '', members: {}, order: [], rooms: {}, dares: [], results: {}, leagues: {}, auctions: {}, matches: {}, tips: {}, called: {}, opened: {}, gone: {}, outcomes: {}, removed: [], halls: [], flag: 0, colour: 0 };
+const START = { name: '', founder: '', members: {}, order: [], rooms: {}, dares: [], results: {}, leagues: {}, auctions: {}, matches: {}, tips: {}, called: {}, opened: {}, gone: [], outcomes: {}, removed: [], halls: [], flag: 0, colour: 0 };
 /** What a club's flag can look like: how many patterns there are, and the cloths. The drawings are in Flag.jsx. */
 export const FLAGS = 8, PAINTS = ['#c53524', '#1f5fae', '#0f7a4f', '#7a3fa0', '#d98200', '#0f8a94', '#b0306f', '#14213d', '#8a5a2b', '#4b5710'];
 const pick = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
